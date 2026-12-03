@@ -694,7 +694,7 @@ msgstr "Druga linia adresu"
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Admin only"
-msgstr ""
+msgstr "Tylko administratorzy"
 
 #: src/pages/onboarding/managed-model-setup.tsx
 #: src/pages/ServerAISettings.tsx
@@ -1970,7 +1970,7 @@ msgstr "Połączono {0}."
 
 #: src/components/integrations/plugin-marketplace.tsx
 msgid "Connected by your organization"
-msgstr ""
+msgstr "Połączono przez Twoją organizację"
 
 #: src/pages/ServerAISettings.tsx
 msgid "Connected, but could not activate the model in this workspace."
@@ -5247,7 +5247,7 @@ msgstr "Wpisz tylko kod wysłany przez {codeHost}."
 
 #: src/components/integrations/plugin-marketplace.tsx
 msgid "Only organization administrators can connect integrations."
-msgstr ""
+msgstr "Tylko administratorzy organizacji mogą łączyć integracje."
 
 #: src/components/markdown-link-prompt.tsx
 #: src/components/pages/PagesList.tsx
