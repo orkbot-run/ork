@@ -192,6 +192,8 @@ export function PluginsOverlay({
   } | null>(null);
   const connectionAttempt = useRef<AbortController | null>(null);
   const queries = useSpaceQueries();
+  const organizationManagementQuery = useQuery(queries.serverAI.status.queryOptions());
+  const canManageOrganization = organizationManagementQuery.data?.canManageServer === true;
   const queryClient = useQueryClient();
   const mcpOptions = queries.mcp.servers.list.queryOptions();
   const mcpQuery = useQuery(mcpOptions);
@@ -516,6 +518,7 @@ export function PluginsOverlay({
       logo: item.logo,
       connected: itemConnected(item),
       connecting: pending === catalogItemKey(item),
+      canManage: canManageOrganization,
       onConnect: () => void connect(item),
       onManage: () => {
         setPlugin(null);
@@ -835,6 +838,14 @@ export function PluginsOverlay({
     const key = catalogItemKey(item);
     const connected = itemConnected(item);
     const connecting = pending === key;
+    const managed = item.connectorId === "managed-integration" || pluginForApp.has(key);
+    if (managed && !canManageOrganization && !connected) {
+      return (
+        <span className="text-right text-xs text-muted-foreground" role="status">
+          <Trans>Admin only</Trans>
+        </span>
+      );
+    }
     if (connected) {
       return (
         <Button
