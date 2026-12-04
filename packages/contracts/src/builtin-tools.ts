@@ -55,6 +55,7 @@ export const BUILTIN_TOOL_NAMES = [
   "meeting_read",
   "meeting_schedule",
   "computer_observe",
+  "computer_screenshot",
   "computer_act",
   "browser_navigate",
   "browser_snapshot",

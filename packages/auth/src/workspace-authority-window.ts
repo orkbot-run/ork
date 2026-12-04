@@ -7,6 +7,7 @@ import { IDENTITY_ACCESS_SECONDS } from "@orkbot/contracts";
 type ProjectedWorkspace = WorkspaceProjection["workspaces"][number];
 interface Window {
   workspace: ProjectedWorkspace;
+  organizationType: WorkspaceProjection["organizationType"];
   deadline: number;
   requestStartedAt: number;
   workspaceExpiresAt: number;
@@ -77,6 +78,7 @@ export class WorkspaceAuthorityWindow {
       timer.unref?.();
       this.windows.set(workspace.id, {
         workspace: structuredClone(workspace),
+        organizationType: projection.organizationType,
         deadline,
         requestStartedAt,
         workspaceExpiresAt: projection.expiresAt * 1000,
@@ -131,6 +133,15 @@ export class WorkspaceAuthorityWindow {
       Date.now() < current.workspaceExpiresAt
       ? structuredClone(current.workspace)
       : null;
+  }
+
+  organizationType(workspaceId: string): WorkspaceProjection["organizationType"] {
+    const current = this.windows.get(workspaceId);
+    return current &&
+      performance.now() < current.deadline &&
+      Date.now() < current.workspaceExpiresAt
+      ? current.organizationType
+      : undefined;
   }
 
   /** A stream or running task keeps this signal for its entire lifetime. */

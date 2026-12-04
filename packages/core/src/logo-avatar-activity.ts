@@ -75,6 +75,7 @@ const READING_TOOLS = new Set(["read_file", "web_fetch", "read_history", "skill_
 const WRITING_TOOLS = new Set(["write_file"]);
 const COMPUTER_TOOLS = new Set([
   "computer_observe",
+  "computer_screenshot",
   "computer_act",
   "browser_navigate",
   "browser_snapshot",

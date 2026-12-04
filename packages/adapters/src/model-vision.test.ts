@@ -165,6 +165,7 @@ describe("model vision gating for computer tools", () => {
     for (const name of IMAGE_RETURNING_COMPUTER_TOOLS) {
       expect(names).not.toContain(name);
     }
+    expect(names).toContain("computer_screenshot");
     expect(names).toContain("shell");
     expect(names).toContain("list_files");
   });

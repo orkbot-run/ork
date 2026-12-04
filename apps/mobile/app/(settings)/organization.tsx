@@ -96,6 +96,11 @@ export default function OrganizationSettings() {
               }}
             />
             <SettingsRow
+              title={t("Workspaces")}
+              chevron="right"
+              onPress={() => openFromSettingsSheet(router, "/organization-workspaces")}
+            />
+            <SettingsRow
               title={t("Organization models")}
               chevron="right"
               onPress={() => openFromSettingsSheet(router, "/models?organization=1")}

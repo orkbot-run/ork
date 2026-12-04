@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { SandboxProvider } from "@orkbot/adapter-kit";
 import type { ComputerCommand } from "@orkbot/contracts";
 import { COMPUTER_COMMAND_OUTPUT_MAX_CHARS } from "@orkbot/contracts";
-import { redactSecrets, sandboxCommandTimeoutMs } from "@orkbot/core";
+import { isBackgroundRunTrigger, redactSecrets, sandboxCommandTimeoutMs } from "@orkbot/core";
 import { RunHistoryWriteError } from "@orkbot/db";
 import { getLogger } from "@orkbot/logging";
 import { redactShellStreams } from "./agent-environment.js";
@@ -48,6 +48,7 @@ import type { RunContext } from "./run-context.js";
 import { addRunSecrets } from "./run-context.js";
 import { builtinOffered } from "./run-instructions.js";
 import { computerScreenToolResult } from "./run-lifecycle.js";
+import { publishMessage } from "./run-messages.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import {
   isRunningShellCommand,
@@ -56,6 +57,7 @@ import {
 } from "./shell-command-stream.js";
 import { DESKTOP_HELD_FOR_TAKEOVER_MESSAGE } from "./takeover-resume.js";
 import { getActiveTeachingSession } from "./teaching-session.js";
+import { attachWorkspaceFileToThread } from "./thread-artifacts.js";
 import { vaultCardUseOf } from "./vault-card-use.js";
 
 function appendComputerCommand(ctx: RunContext, payload: ComputerCommand) {
@@ -294,6 +296,54 @@ export const computerTools: ToolHandlers = {
         await deps.sandbox.observe(await ctx.computer.get("tool", name), context),
       ),
     );
+  },
+  async computer_screenshot(ctx, call) {
+    const { deps, run, bot, thread, context } = ctx;
+    const { name, args, executionId } = call;
+    if (!ctx.computer.screenshotAllowed || isBackgroundRunTrigger(run.trigger)) {
+      return call.finish({ error: "Computer screenshots are unavailable in this run." });
+    }
+    if (!deps.artifacts) {
+      return call.finish({ error: "artifact storage unavailable" });
+    }
+    const blocked = await screenBlocked(ctx);
+    if (blocked) return call.finish({ error: blocked });
+    return computerScreenToolResult(async () => {
+      const observation = await deps.sandbox.observe(await ctx.computer.get("tool", name), context);
+      const ext = observation.mimeType === "image/jpeg" ? "jpg" : "png";
+      const filePath = `screenshot-${Date.now()}.${ext}`;
+      const attached = await attachWorkspaceFileToThread(
+        {
+          prisma: deps.prisma,
+          artifacts: deps.artifacts!,
+          maxUploadSizeBytes: deps.maxUploadSizeBytes,
+        },
+        {
+          spaceId: run.spaceId,
+          userId: run.userId,
+          botId: bot.id,
+          groupId: thread.groupId ?? undefined,
+          runId: run.id,
+          filePath,
+          bytes: observation.image,
+          operationId: executionId,
+          name: typeof args.name === "string" && args.name.trim() ? args.name.trim() : undefined,
+          description:
+            typeof args.description === "string" && args.description.trim()
+              ? args.description.trim()
+              : undefined,
+        },
+      );
+      await publishMessage(deps, run, "bot", [attached.block]);
+      return {
+        ok: true,
+        artifactId: attached.artifactId,
+        name: attached.block.name,
+        width: observation.width,
+        height: observation.height,
+        capturedAt: observation.capturedAt,
+      };
+    }, call.finish);
   },
   async computer_act(ctx, call) {
     const { deps, context } = ctx;

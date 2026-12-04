@@ -58,6 +58,8 @@ export function selectBuiltinToolsForRun(options: {
   graphicalToolsAllowed: boolean;
   /** Page browser tools need a graphical computer (Chrome), not model vision. */
   pageBrowserAllowed?: boolean;
+  /** Taking and sending a computer screenshot on explicit user request requires a graphical computer with artifact storage. */
+  computerScreenshotAllowed?: boolean;
   groupId: string | null;
   hasOtherGroups?: boolean;
   trigger: string;
@@ -117,6 +119,7 @@ export function selectBuiltinToolsForRun(options: {
       (ownerStartedRun || (tool.name !== "update_preferences" && tool.name !== "feedback")) &&
       (tool.name !== "post_to_group" || (options.hasOtherGroups && !options.messagingChannelRun)) &&
       (options.paymentWalletEnabled || !PURCHASE_TOOL_NAMES.has(tool.name)) &&
+      (Boolean(options.computerScreenshotAllowed) || tool.name !== "computer_screenshot") &&
       (options.mediaImagesEnabled || tool.name !== "generate_image") &&
       (options.mediaVideoEnabled || tool.name !== "generate_video") &&
       (options.ticketBoardEnabled ||
@@ -128,6 +131,7 @@ export function selectBuiltinToolsForRun(options: {
           "handoff_to_bot",
           "post_to_group",
           "message_agent",
+          "computer_screenshot",
           "generate_image",
           "generate_video",
         ].includes(tool.name)) &&

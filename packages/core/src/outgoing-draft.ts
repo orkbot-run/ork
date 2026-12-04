@@ -37,12 +37,12 @@ export function outgoingDraftBindingForTool(name: string): OutgoingDraftBinding 
   const parts = normalized.split("__");
   const operation =
     parts.findLast((part) =>
-      /^(gmail|outlook|microsoft_outlook|msoutlook|microsoft365|slack|telegram|discord|teams)_/.test(
+      /^(gmail|outlook|microsoft_outlook|msoutlook|microsoft365|mail|slack|telegram|discord|teams)_/.test(
         part,
       ),
     ) ?? normalized;
   if (
-    /^(gmail|outlook|microsoft_outlook|msoutlook|microsoft365)_(send_email|send_mail|send_message)$/.test(
+    /^(gmail|outlook|microsoft_outlook|msoutlook|microsoft365|mail)_(send_email|send_mail|send_message)$/.test(
       operation,
     )
   )

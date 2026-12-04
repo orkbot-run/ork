@@ -101,6 +101,65 @@ export function isDesktopMenuCommand(value: unknown): value is DesktopMenuComman
   return (DESKTOP_MENU_COMMANDS as readonly unknown[]).includes(value);
 }
 
+export type ManagedWorkspaceRole = "admin" | "member";
+export type ManagedOrganizationRole = "admin" | "manager" | "member";
+export type ManagedWorkspaceLifecycleError =
+  | "external_memory"
+  | "nonpersistent_storage"
+  | "cleanup_failed"
+  | "archive_failed";
+
+export interface ManagedWorkspaceMemberGrant {
+  userId: string;
+  role: ManagedWorkspaceRole;
+}
+
+export interface ManagedWorkspaceCreateOptions {
+  description?: string | null;
+  members?: ManagedWorkspaceMemberGrant[];
+}
+
+export interface ManagedOrganizationPerson {
+  id: string;
+  name: string;
+  email: string;
+  role: ManagedOrganizationRole;
+  isOwner: boolean;
+}
+
+export interface ManagedWorkspaceMember {
+  userId: string;
+  name: string;
+  organizationRole: ManagedOrganizationRole;
+  role: ManagedWorkspaceRole | null;
+}
+
+export interface ManagedWorkspaceSummary {
+  id: string;
+  serverId: string;
+  serverName: string;
+  serverState: "pending" | "ready" | "disconnected" | "update-required";
+  name: string;
+  description: string | null;
+  state: "provisioning" | "ready" | "disabled";
+  role: ManagedWorkspaceRole | null;
+  canOpen: boolean;
+  archivedAt: string | null;
+  lifecycleKind: "archive" | "delete" | null;
+  lifecycleStatus: "pending" | "complete" | null;
+  lifecycleError: ManagedWorkspaceLifecycleError | null;
+}
+
+export interface ManagedOrganizationWorkspaces {
+  organizationId: string;
+  organizationName: string;
+  organizationType: "personal" | "shared";
+  organizationRole: ManagedOrganizationRole;
+  currentServerId: string;
+  currentWorkspaceId: string;
+  workspaces: ManagedWorkspaceSummary[];
+}
+
 export interface OrkDesktop {
   /** Optional native identity connection, separate from the selected server's session. */
   accounts?: {
@@ -110,7 +169,26 @@ export interface OrkDesktop {
     /** Checks the current managed session against a fresh Accounts directory. */
     workspaceAccess?: () => Promise<boolean | null>;
     /** Creates a managed organization workspace; null means the current organization is personal. */
-    createWorkspace?: (name: string, operationId: string) => Promise<string | null>;
+    createWorkspace?: (
+      name: string,
+      operationId: string,
+      options?: ManagedWorkspaceCreateOptions,
+    ) => Promise<string | null>;
+    organizationWorkspaces?: () => Promise<ManagedOrganizationWorkspaces | null>;
+    organizationPeople?: () => Promise<ManagedOrganizationPerson[] | null>;
+    workspaceMembers?: (workspaceId: string) => Promise<ManagedWorkspaceMember[]>;
+    setWorkspaceMember?: (
+      workspaceId: string,
+      userId: string,
+      role: ManagedWorkspaceRole | null,
+    ) => Promise<void>;
+    updateWorkspace?: (
+      workspaceId: string,
+      details: { name?: string; description: string | null },
+    ) => Promise<void>;
+    archiveWorkspace?: (workspaceId: string) => Promise<void>;
+    restoreWorkspace?: (workspaceId: string) => Promise<void>;
+    deleteWorkspace?: (workspaceId: string, confirmation: string) => Promise<void>;
     logout: () => Promise<void>;
     /** Retry only captured retired credentials; live credentials remain native. */
     retryRevocations?: () => Promise<void>;

@@ -200,6 +200,8 @@ describe("startsTyping", () => {
   });
 
   it("leaves chords, Space, named keys, composition and text fields alone", () => {
+    const appSurface = document.createElement("div");
+    appSurface.setAttribute("role", "application");
     expect(startsTyping(keyEvent({ key: "h", metaKey: true }))).toBe(false);
     expect(startsTyping(keyEvent({ key: "h", ctrlKey: true }))).toBe(false);
     expect(startsTyping(keyEvent({ key: "h", altKey: true }))).toBe(false);
@@ -207,6 +209,7 @@ describe("startsTyping", () => {
     expect(startsTyping(keyEvent({ key: "Enter" }))).toBe(false);
     expect(startsTyping(keyEvent({ key: "h", isComposing: true }))).toBe(false);
     expect(startsTyping(keyEvent({ key: "h", target: textarea }))).toBe(false);
+    expect(startsTyping(keyEvent({ key: "h", target: appSurface }))).toBe(false);
   });
 });
 

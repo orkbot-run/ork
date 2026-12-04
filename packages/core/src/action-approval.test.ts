@@ -78,6 +78,7 @@ describe("toolRequiresApproval", () => {
     for (const name of [
       "list_files",
       "computer_observe",
+      "computer_screenshot",
       "read_file",
       "write_file",
       "shell",
@@ -1038,4 +1039,31 @@ describe("repeatsDeniedAction", () => {
     ).toBe(false);
     expect(repeatsDeniedAction({ toolName: WRAPPER, args: {}, denied: [sent] })).toBe(false);
   });
+});
+
+it("classifies mail MCP tools under email approval category while keeping read-only reads open", () => {
+  expect(connectorKindFromToolName("mail_send_email")).toBe("mail");
+  expect(connectorToolRequiresApproval("mail_search_emails", true)).toBe(false);
+  expect(connectorToolRequiresApproval("mail_get_email", true)).toBe(false);
+  expect(connectorToolRequiresApproval("mail_send_email", false)).toBe(true);
+  expect(connectorToolRequiresApproval("mail_save_draft", false)).toBe(true);
+  const rules: ActionApprovalRule[] = [
+    { effect: "require_approval", matchKind: "category", matchValue: "email" },
+  ];
+  expect(
+    resolveActionApprovalDetail({
+      toolName: "mail_send_email",
+      connectorKind: "mail",
+      readOnly: false,
+      rules,
+    }),
+  ).toMatchObject({ decision: "ask" });
+  expect(
+    resolveActionApprovalDetail({
+      toolName: "mail_search_emails",
+      connectorKind: "mail",
+      readOnly: true,
+      rules,
+    }),
+  ).toMatchObject({ decision: "allow" });
 });

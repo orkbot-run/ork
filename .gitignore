@@ -40,6 +40,7 @@ verify-report
 .astro
 .deploy.lock
 .last-deployed-revision
+.ork-dev-deploy*.json
 design/
 PRODUCT_PLAN.md
 

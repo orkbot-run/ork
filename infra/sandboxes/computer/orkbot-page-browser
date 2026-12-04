@@ -750,6 +750,122 @@ SAVE_PDF = r"""(() => {
   return true;
 })()"""
 
+DISMISS_COOKIE_BANNER = r"""(() => {
+  if (window.__orkbotCookieChecked || document.contentType === "application/pdf" || !document.body) {
+    return false;
+  }
+  window.__orkbotCookieChecked = true;
+  const visible = (el) => {
+    if (!el || !el.isConnected) return false;
+    if (el.hasAttribute("disabled") || el.getAttribute("aria-disabled") === "true") return false;
+    for (let cur = el; cur && cur.nodeType === 1; cur = cur.parentElement) {
+      if (cur.hasAttribute("hidden") || cur.getAttribute("aria-hidden") === "true") return false;
+      const st = getComputedStyle(cur);
+      if (st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity || "1") === 0) {
+        return false;
+      }
+    }
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+  const labelOf = (el) =>
+    [el.getAttribute("aria-label"), el.getAttribute("title"), el.tagName === "INPUT" ? el.value : "", el.textContent]
+      .find((s) => s && s.trim())
+      ?.replace(/\s+/g, " ")
+      .trim() || "";
+  const shadowRoots = () => {
+    const roots = [];
+    const collect = (node) => {
+      for (const el of node.querySelectorAll("*")) {
+        if (el.shadowRoot) {
+          roots.push(el.shadowRoot);
+          collect(el.shadowRoot);
+        }
+      }
+    };
+    collect(document);
+    return roots;
+  };
+  const shadows = shadowRoots();
+  const queryAll = (selector) => {
+    const out = [...document.querySelectorAll(selector)];
+    for (const root of shadows) out.push(...root.querySelectorAll(selector));
+    return out;
+  };
+  const rejectPattern = /\b(?:reject|decline|deny|refuse|necessary only|essential only|only essential|manage|settings|preferences|customi[sz]e|options|more info|learn more|policy)\b|(?:odrzuc|odrzuć|nie zgadzam|tylko niezbędne|ustawienia|preferencje|zarządzaj|dostosuj|więcej informacji|polityk)/i;
+  const knownSelectors = [
+    "#onetrust-accept-btn-handler",
+    "#CybotCookiebotDialogBodyLevelButtonLevelOptinAllowAll",
+    "#CybotCookiebotDialogBodyButtonAccept",
+    "#didomi-notice-agree-button",
+    '.qc-cmp2-summary-buttons button[mode="primary"]',
+    'button[data-cky-tag="accept-button"]',
+    ".cmplz-accept",
+    ".klaro .cm-btn-accept",
+    ".klaro .cm-btn-accept-all",
+    ".osano-cm-accept-all",
+    ".osano-cm-accept",
+    "#L2AGLb",
+    'button[data-testid="uc-accept-all-button"]',
+  ];
+  for (const sel of knownSelectors) {
+    for (const el of queryAll(sel)) {
+      if (visible(el) && !rejectPattern.test(labelOf(el))) {
+        el.click();
+        return true;
+      }
+    }
+  }
+  for (const el of queryAll('button, [role="button"]')) {
+    const key = `${el.id || ""} ${el.getAttribute("data-testid") || ""}`.toLowerCase();
+    if (
+      (key.includes("cookie") || key.includes("consent")) &&
+      key.includes("accept") &&
+      visible(el) &&
+      !rejectPattern.test(labelOf(el))
+    ) {
+      el.click();
+      return true;
+    }
+  }
+  const strongAccept = /^(accept\s+(all(\s+cookies)?|everything|cookies)|allow\s+(all(\s+cookies)?|everything|cookies)|agree\s*(&|and)\s*(continue|close|proceed)|accept\s*&\s*continue|(?:zaakceptuj|akceptuj|akceptuję)\s+wszystk[a-z]*(?:\s+(?:pliki\s+cookie|ciasteczka|cookies|zgody))?|zezwalaj\s+na\s+(?:wszystk[a-z]*|pliki\s+cookie|ciasteczka)|zgadzam\s+się\s+na\s+wszystk[a-z]*|przejdź\s+do\s+serwisu|alle\s+akzeptieren)$/i;
+  const fallbackAccept = /^(accept|accept cookies|allow cookies|i agree|agree|consent|got it|ok|okay|akceptuj|akceptuję|zaakceptuj|zgadzam się|rozumiem|w porządku|אישור)$/i;
+  const idMatch = /(cookie|consent|gdpr|rodo|privacy[-_ ]?(banner|notice|modal|dialog|popup|overlay|consent)|onetrust|cookiebot|didomi|quantcast|usercentrics|\bcmp\b)/i;
+  const textMatch = /(cookies?|pliki(?:ów)? cookie|ciasteczk|zgoda na|prywatnoś|consent|gdpr|rodo)/i;
+  const containers = [
+    ...queryAll('[role="dialog"], [role="alertdialog"], [role="region"], aside, section, div, form'),
+    ...shadows,
+  ];
+  const scored = [];
+  for (const container of containers) {
+    if (container === document.body || container === document.documentElement || container.tagName === "MAIN") continue;
+    const isShadow = typeof ShadowRoot !== "undefined" && container instanceof ShadowRoot;
+    if (!isShadow && !visible(container)) continue;
+    if (container.querySelector('main, article, input[type="password"], input[autocomplete*="cc-"]')) continue;
+    const text = (container.textContent || "").replace(/\s+/g, " ").trim();
+    if (!text || text.length > 2500) continue;
+    const meta = isShadow
+      ? `${container.host?.id || ""} ${typeof container.host?.className === "string" ? container.host.className : ""}`
+      : `${container.id || ""} ${typeof container.className === "string" ? container.className : ""} ${container.getAttribute("aria-label") || ""} ${container.getAttribute("data-testid") || ""}`;
+    if (!idMatch.test(meta) && !textMatch.test(text)) continue;
+    const controls = container.querySelectorAll('button, [role="button"], input[type="button"], input[type="submit"], a[role="button"], a[href="#"], a[href^="javascript:"]');
+    for (const control of controls) {
+      if (!visible(control)) continue;
+      const label = labelOf(control);
+      if (!label || label.length > 80 || rejectPattern.test(label)) continue;
+      if (strongAccept.test(label)) {
+        scored.push([2, text.length, control]);
+      } else if (fallbackAccept.test(label) && textMatch.test(text)) {
+        scored.push([1, text.length, control]);
+      }
+    }
+  }
+  if (!scored.length) return false;
+  scored.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  scored[0][2].click();
+  return true;
+})()"""
+
 
 class PageBrowser:
     def __init__(self, port: int, target_id: str, browser: AgentBrowser) -> None:
@@ -819,8 +935,20 @@ class PageBrowser:
             if load:
                 load.close()
 
+    def dismiss_cookie_banner(self) -> bool:
+        """Click an obvious cookie-consent accept control once per document so banners do not block page work."""
+        try:
+            result = self.ab.batch([["eval", DISMISS_COOKIE_BANNER]], timeout=2.0)
+            clicked = bool((result[0] or {}).get("result"))
+        except Exception:  # noqa: BLE001
+            return False
+        if clicked:
+            time.sleep(0.25)
+        return clicked
+
     def snapshot(self, settle: float | None = None, query: str | None = None) -> dict[str, Any]:
         settled = self.settle(SETTLE_SECONDS if settle is None else settle)
+        self.dismiss_cookie_banner()
         state_result, snap = self.ab.batch([["eval", PAGE_STATE], ["snapshot"]])
         state = state_result.get("result") or {}
         roots = parse_tree(snap.get("snapshot") or "")

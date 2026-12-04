@@ -17,10 +17,25 @@ const SPECIAL_TEACH_KEYS = new Set([
   "Delete",
   "Home",
   "End",
+  "PageUp",
+  "PageDown",
+  "Insert",
   "ArrowLeft",
   "ArrowRight",
   "ArrowUp",
   "ArrowDown",
+  "F1",
+  "F2",
+  "F3",
+  "F4",
+  "F5",
+  "F6",
+  "F7",
+  "F8",
+  "F9",
+  "F10",
+  "F11",
+  "F12",
 ]);
 
 export function teachCaptureKey(
@@ -42,11 +57,53 @@ const X11_KEYSYM_BY_DOM_KEY: Record<string, string> = {
   Delete: "Delete",
   Home: "Home",
   End: "End",
+  PageUp: "Page_Up",
+  PageDown: "Page_Down",
+  Insert: "Insert",
   ArrowLeft: "Left",
   ArrowRight: "Right",
   ArrowUp: "Up",
   ArrowDown: "Down",
 };
+
+const X11_KEYSYM_BY_CHORD_PART: Record<string, string> = {
+  ctrl: "ctrl",
+  control: "ctrl",
+  alt: "alt",
+  shift: "shift",
+  meta: "super",
+  cmd: "super",
+  super: "super",
+  " ": "space",
+  "-": "minus",
+  "=": "equal",
+  "+": "plus",
+  "/": "slash",
+  "\\": "backslash",
+  ".": "period",
+  ",": "comma",
+  ";": "semicolon",
+  "'": "apostrophe",
+  "[": "bracketleft",
+  "]": "bracketright",
+  "`": "grave",
+};
+
+function splitKeyChord(chord: string): string[] {
+  const parts: string[] = [];
+  let current = "";
+  for (let i = 0; i < chord.length; i++) {
+    const ch = chord[i]!;
+    if (ch === "+" && current.length > 0 && i < chord.length - 1) {
+      parts.push(current);
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  if (current.length > 0) parts.push(current);
+  return parts;
+}
 
 /**
  * Turns a captured browser key into an input the sandbox can actually apply. Printable
@@ -57,6 +114,15 @@ export function computerInputForDomKey(
   key: string,
 ): { kind: "clipboard"; text: string } | { kind: "key"; key: string } {
   if (Array.from(key).length === 1) return { kind: "clipboard", text: key };
+  if (key.includes("+")) {
+    const mapped = splitKeyChord(key).map((part) => {
+      const fromDom = X11_KEYSYM_BY_DOM_KEY[part];
+      if (fromDom) return fromDom;
+      const normalized = X11_KEYSYM_BY_CHORD_PART[part.toLowerCase()];
+      return normalized ?? part;
+    });
+    return { kind: "key", key: mapped.join("+") };
+  }
   return { kind: "key", key: X11_KEYSYM_BY_DOM_KEY[key] ?? key };
 }
 

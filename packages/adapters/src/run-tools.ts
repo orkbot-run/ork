@@ -100,6 +100,9 @@ export async function applyTool(
     if (PAGE_BROWSER_TOOL_NAMES.has(name) && !ctx.computer.pageBrowserAllowed) {
       return { error: "Page browser is unavailable on this computer." };
     }
+    if (name === "computer_screenshot" && !ctx.computer.screenshotAllowed) {
+      return { error: "Computer screenshots are unavailable in this run." };
+    }
     if (IMAGE_RETURNING_COMPUTER_TOOLS.has(name) && !ctx.computer.acceptsImages) {
       return { error: MODEL_CANNOT_SEE_MESSAGE };
     }

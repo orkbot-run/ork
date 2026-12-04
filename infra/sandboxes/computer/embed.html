@@ -143,6 +143,7 @@
       rfb.addEventListener("connect", () => {
         root.classList.remove("noVNC_connecting");
         root.classList.add("noVNC_connected");
+        if (!rfb.viewOnly) rfb.focus?.();
       });
       rfb.addEventListener("securityfailure", (event) => {
         root.setAttribute("data-orkbot-screen-error", event.detail?.reason ?? "");
@@ -157,6 +158,11 @@
       rfb.scaleViewport = true;
       rfb.clipViewport = false;
       attachRemoteClipboardCopy(rfb);
+      window.addEventListener?.("message", (event) => {
+        if (event.data && event.data.orkbotScreenFocus === true && !rfb.viewOnly) {
+          rfb.focus?.();
+        }
+      });
       if (!rfb.viewOnly) attachHostClipboardPaste(rfb);
       if (!rfb.viewOnly && (isTouchBrowser() || window.__orkbotNativeKeys)) {
         const keyboardInput = document.getElementById("mobile-keyboard-input");

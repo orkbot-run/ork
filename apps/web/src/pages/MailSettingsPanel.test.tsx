@@ -1,0 +1,288 @@
+// SPDX-FileCopyrightText: 2026 Ork contributors
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// @vitest-environment jsdom
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MailSettingsPanel } from "./MailSettingsPanel";
+
+const mailApi = vi.hoisted(() => ({
+  accounts: {
+    list: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    remove: vi.fn(),
+    test: vi.fn(),
+  },
+  mcp: {
+    info: vi.fn(),
+    createToken: vi.fn(),
+    revokeToken: vi.fn(),
+  },
+}));
+
+vi.mock("@lingui/react/macro", () => ({
+  useLingui: () => ({
+    t: (parts: TemplateStringsArray, ...values: unknown[]) =>
+      parts.reduce((out, part, i) => `${out}${i ? values[i - 1] : ""}${part}`, ""),
+  }),
+  Trans: ({ children }: { children: ReactNode }) => children,
+}));
+
+vi.mock("../lib/space-rpc", () => ({ useBoundSpaceId: () => null, useSpaceRpc: () => mailApi }));
+
+vi.mock("../lib/rpc", () => ({
+  captureRpcContext: () => ({ client: { mail: mailApi }, isCurrent: () => true }),
+}));
+
+vi.mock("../lib/query", () => ({
+  useSpaceQueries: () => ({
+    mail: {
+      accounts: {
+        list: {
+          queryOptions: () => ({ queryKey: ["mail", "accounts", "list"] }),
+          queryKey: () => ["mail", "accounts", "list"],
+        },
+      },
+      mcp: {
+        info: {
+          queryOptions: () => ({ queryKey: ["mail", "mcp", "info"] }),
+          queryKey: () => ["mail", "mcp", "info"],
+        },
+      },
+    },
+  }),
+}));
+
+vi.mock("@orkbot/ui-web", () => {
+  const Container = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
+  return {
+    AlertDialog: ({ open, children }: { open?: boolean; children?: ReactNode }) =>
+      open ? <div>{children}</div> : null,
+    AlertDialogAction: ({ children, onClick }: { children?: ReactNode; onClick?: () => void }) => (
+      <button type="button" onClick={onClick}>
+        {children}
+      </button>
+    ),
+    AlertDialogCancel: ({ children }: { children?: ReactNode }) => (
+      <button type="button">{children}</button>
+    ),
+    AlertDialogContent: Container,
+    AlertDialogDescription: Container,
+    AlertDialogFooter: Container,
+    AlertDialogHeader: Container,
+    AlertDialogTitle: Container,
+    Badge: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
+    Button: ({ children, ...props }: React.ComponentProps<"button">) => (
+      <button type="button" {...props}>
+        {children}
+      </button>
+    ),
+    Dialog: ({ open, children }: { open?: boolean; children?: ReactNode }) =>
+      open ? <div>{children}</div> : null,
+    DialogContent: Container,
+    DialogDescription: Container,
+    DialogFooter: Container,
+    DialogHeader: Container,
+    DialogTitle: Container,
+    Input: (props: React.ComponentProps<"input">) => <input {...props} />,
+    Label: ({ children, htmlFor, ...props }: React.ComponentProps<"label">) => (
+      <label htmlFor={htmlFor} {...props}>
+        {children}
+      </label>
+    ),
+    NativeSelect: ({ children, ...props }: React.ComponentProps<"select">) => (
+      <select {...props}>{children}</select>
+    ),
+    NativeSelectOption: ({ children, ...props }: React.ComponentProps<"option">) => (
+      <option {...props}>{children}</option>
+    ),
+    Switch: ({
+      checked,
+      onCheckedChange,
+      ...props
+    }: {
+      checked: boolean;
+      onCheckedChange?: (value: boolean) => void;
+    } & React.ComponentProps<"button">) => (
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        onClick={() => onCheckedChange?.(!checked)}
+        {...props}
+      />
+    ),
+  };
+});
+
+async function renderPanel() {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={queryClient}>
+        <MailSettingsPanel />
+      </QueryClientProvider>,
+    );
+  });
+  return {
+    container,
+    cleanup: async () => {
+      await act(async () => root.unmount());
+      container.remove();
+    },
+  };
+}
+
+function findButton(container: HTMLElement, text: string) {
+  const match = [...container.querySelectorAll("button")].find((btn) =>
+    btn.textContent?.includes(text),
+  );
+  if (!match) throw new Error(`Missing button: ${text}`);
+  return match;
+}
+
+describe("MailSettingsPanel", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mailApi.accounts.list.mockResolvedValue([
+      {
+        id: "acc-1",
+        spaceId: "space-1",
+        label: "Work",
+        email: "work@example.com",
+        displayName: "Work",
+        imapHost: "imap.example.com",
+        imapPort: 993,
+        imapSecure: true,
+        imapUsername: "work@example.com",
+        sendMode: "smtp",
+        smtpHost: "smtp.example.com",
+        smtpPort: 465,
+        smtpSecure: true,
+        smtpUsername: "work@example.com",
+        relayUrl: null,
+        hasImapPassword: true,
+        hasSmtpPassword: true,
+        hasRelayApiKey: false,
+        enabled: true,
+        isDefault: true,
+        lastCheckedAt: null,
+        lastStatus: "unknown",
+        lastError: null,
+        createdAt: "2026-12-04T00:00:00.000Z",
+        updatedAt: "2026-12-04T00:00:00.000Z",
+      },
+    ]);
+    mailApi.mcp.info.mockResolvedValue({
+      endpointPath: "/api/mcp/mail",
+      tokens: [],
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("renders accounts, tests connections, creates accounts, and manages MCP Bearer tokens", async () => {
+    mailApi.accounts.test.mockResolvedValue({
+      ok: false,
+      imap: { ok: true, folders: 4 },
+      send: {
+        ok: false,
+        mode: "smtp",
+        error: "connect ETIMEDOUT smtp.example.com:465",
+        hint: "Switch outgoing mode to HTTPS Relay or IMAP Drafts.",
+      },
+    });
+    mailApi.accounts.create.mockResolvedValue({ id: "acc-2" });
+    mailApi.mcp.createToken.mockResolvedValue({
+      token: {
+        id: "tok-1",
+        label: "Claude Desktop",
+        tokenPrefix: "ork_mail_abcd12",
+        lastUsedAt: null,
+        createdAt: "2026-12-04T00:00:00.000Z",
+      },
+      bearerToken: "ork_mail_abcd1234567890",
+    });
+    mailApi.mcp.revokeToken.mockResolvedValue({ ok: true });
+
+    const { container, cleanup } = await renderPanel();
+    try {
+      await vi.waitFor(() => expect(container.textContent).toContain("work@example.com"));
+
+      await act(async () => findButton(container, "Test").click());
+      await vi.waitFor(() => {
+        expect(container.textContent).toContain("IMAP connected (4 folders).");
+        expect(container.textContent).toContain("Switch outgoing mode to HTTPS Relay");
+      });
+
+      await act(async () => findButton(container, "Add account").click());
+      const labelInput = container.querySelector<HTMLInputElement>("#mail-label")!;
+      const emailInput = container.querySelector<HTMLInputElement>("#mail-email")!;
+      const imapHostInput = container.querySelector<HTMLInputElement>("#mail-imap-host")!;
+      const imapPassInput = container.querySelector<HTMLInputElement>("#mail-imap-pass")!;
+      const sendModeSelect = container.querySelector<HTMLSelectElement>("#mail-send-mode")!;
+
+      await act(async () => {
+        const setVal = (el: HTMLInputElement | HTMLSelectElement, val: string) => {
+          const proto =
+            el instanceof HTMLSelectElement
+              ? HTMLSelectElement.prototype
+              : HTMLInputElement.prototype;
+          Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, val);
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          el.dispatchEvent(new Event("change", { bubbles: true }));
+        };
+        setVal(labelInput, "Personal Drafts");
+        setVal(emailInput, "me@example.com");
+        setVal(imapHostInput, "imap.fastmail.com");
+        setVal(imapPassInput, "app-password-123");
+        setVal(sendModeSelect, "imap_draft");
+      });
+
+      await act(async () => findButton(container, "Save account").click());
+      expect(mailApi.accounts.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          label: "Personal Drafts",
+          email: "me@example.com",
+          imapHost: "imap.fastmail.com",
+          sendMode: "imap_draft",
+        }),
+      );
+
+      mailApi.mcp.info.mockResolvedValue({
+        endpointPath: "/api/mcp/mail",
+        tokens: [
+          {
+            id: "tok-1",
+            label: "Claude Desktop",
+            tokenPrefix: "ork_mail_abcd12",
+            lastUsedAt: null,
+            createdAt: "2026-12-04T00:00:00.000Z",
+          },
+        ],
+      });
+      await act(async () => findButton(container, "Create token").click());
+      await vi.waitFor(() => {
+        expect(container.textContent).toContain("ork_mail_abcd1234567890");
+        expect(container.textContent).toContain("Claude Desktop");
+      });
+
+      await act(async () => findButton(container, "Revoke").click());
+      expect(mailApi.mcp.revokeToken).toHaveBeenCalledWith({ id: "tok-1" });
+    } finally {
+      await cleanup();
+    }
+  });
+});

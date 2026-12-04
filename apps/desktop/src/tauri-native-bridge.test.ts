@@ -423,6 +423,18 @@ describe("Tauri native bridge", () => {
     await bridge.accounts?.session();
     await bridge.accounts?.workspaceAccess?.();
     await bridge.accounts?.createWorkspace?.("Team", "10000000-0000-4000-8000-000000000001");
+    await bridge.accounts?.createWorkspace?.("Team", "10000000-0000-4000-8000-000000000002", {
+      description: "Team workspace",
+      members: [{ userId: "user-2", role: "member" }],
+    });
+    await bridge.accounts?.organizationWorkspaces?.();
+    await bridge.accounts?.organizationPeople?.();
+    await bridge.accounts?.workspaceMembers?.("ws-1");
+    await bridge.accounts?.setWorkspaceMember?.("ws-1", "user-2", "admin");
+    await bridge.accounts?.updateWorkspace?.("ws-1", { name: "Renamed", description: "Updated" });
+    await bridge.accounts?.archiveWorkspace?.("ws-1");
+    await bridge.accounts?.restoreWorkspace?.("ws-1");
+    await bridge.accounts?.deleteWorkspace?.("ws-1", "Renamed");
     await bridge.accounts?.logout();
     await bridge.accounts?.retryRevocations?.();
     await bridge.pairing?.sync();
@@ -457,6 +469,31 @@ describe("Tauri native bridge", () => {
         name: "Team",
         operation_id: "10000000-0000-4000-8000-000000000001",
       },
+      {
+        type: "accounts.createWorkspace",
+        name: "Team",
+        operation_id: "10000000-0000-4000-8000-000000000002",
+        description: "Team workspace",
+        members: [{ userId: "user-2", role: "member" }],
+      },
+      { type: "accounts.organizationWorkspaces" },
+      { type: "accounts.organizationPeople" },
+      { type: "accounts.workspaceMembers", workspace_id: "ws-1" },
+      {
+        type: "accounts.setWorkspaceMember",
+        workspace_id: "ws-1",
+        user_id: "user-2",
+        role: "admin",
+      },
+      {
+        type: "accounts.updateWorkspace",
+        workspace_id: "ws-1",
+        name: "Renamed",
+        description: "Updated",
+      },
+      { type: "accounts.archiveWorkspace", workspace_id: "ws-1" },
+      { type: "accounts.restoreWorkspace", workspace_id: "ws-1" },
+      { type: "accounts.deleteWorkspace", workspace_id: "ws-1", confirmation: "Renamed" },
       { type: "accounts.logout" },
       { type: "accounts.retryRevocations" },
       { type: "pairing.sync" },

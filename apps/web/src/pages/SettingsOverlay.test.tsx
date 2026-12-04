@@ -208,8 +208,16 @@ it("separates organization and personal settings in a managed workspace", async 
         container.querySelector('[data-testid="settings-nav-organization-models"]'),
       ).not.toBeNull(),
     );
+    expect(
+      container.querySelector('[data-testid="settings-nav-organization-workspaces"]'),
+    ).not.toBeNull();
     expect(container.querySelector('[data-testid="settings-nav-models"]')).toBeNull();
     expect(container.textContent).toContain("Your settings");
+    const workspacesButton = [...container.querySelectorAll("button")].find(
+      (item) => item.textContent === "Workspaces" && !item.hasAttribute("data-testid"),
+    );
+    await act(async () => workspacesButton?.click());
+    expect(onSectionChange).toHaveBeenCalledWith("organization-workspaces");
     const modelsButton = [...container.querySelectorAll("button")].find(
       (item) => item.textContent === "Organization models" && !item.hasAttribute("data-testid"),
     );

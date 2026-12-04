@@ -30,7 +30,9 @@ vi.mock("./api", () => ({
 vi.mock("./session", () => ({ currentSessionGeneration: () => state.generation }));
 vi.mock("./installation-transport", () => ({ installationRevocationScope: () => state.managed }));
 vi.mock("./account-servers", () => ({ createAccountWorkspace: state.createAccount }));
-vi.mock("expo-crypto", () => ({ randomUUID: () => "00000000-0000-4000-8000-000000000001" }));
+vi.mock("expo-crypto", () => ({
+  randomUUID: vi.fn(() => "00000000-0000-4000-8000-000000000001"),
+}));
 
 const originalContext = {
   apiBase: "https://app.example.test",
@@ -193,6 +195,41 @@ describe("explicit new Space onboarding", () => {
     expect(await create("Clients", () => true)).toBe("stale");
     expect(state.rpc).toHaveBeenCalledTimes(2);
     expect(state.select).not.toHaveBeenCalled();
+  });
+
+  it("forwards managed workspace options and reuses or rotates operationId cleanly", async () => {
+    state.managed = { account: "owner", target: { workspaceId: "existing" } };
+    state.createAccount.mockRejectedValueOnce(new Error("timeout")).mockResolvedValue("central-id");
+    const { randomUUID } = await import("expo-crypto");
+    vi.mocked(randomUUID)
+      .mockReturnValueOnce("00000000-0000-4000-8000-000000000010")
+      .mockReturnValueOnce("00000000-0000-4000-8000-000000000011");
+
+    const create = newSpaceCreation();
+    const options = {
+      description: "Core product",
+      members: [{ userId: "u2", role: "admin" as const }],
+    };
+    await expect(create("Product", () => true, options)).rejects.toThrow("timeout");
+    await expect(create("Product", () => true, options)).resolves.toBe("directory");
+    await expect(
+      create("Product", () => true, { description: "Changed", members: [] }),
+    ).resolves.toBe("directory");
+
+    expect(state.createAccount).toHaveBeenNthCalledWith(
+      1,
+      "owner",
+      state.managed.target,
+      "Product",
+      "00000000-0000-4000-8000-000000000010",
+      expect.any(Function),
+      options,
+    );
+    expect(state.createAccount.mock.calls.map((call) => call[3])).toEqual([
+      "00000000-0000-4000-8000-000000000010",
+      "00000000-0000-4000-8000-000000000010",
+      "00000000-0000-4000-8000-000000000011",
+    ]);
   });
 
   it("does not navigate over a newer Space selection", async () => {

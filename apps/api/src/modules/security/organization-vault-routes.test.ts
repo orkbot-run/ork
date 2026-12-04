@@ -6,12 +6,17 @@ import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "#modules/platform/router";
 import { createRouter } from "#modules/platform/router";
 
-const fixture = vi.hoisted(() => ({ reveal: vi.fn(), record: vi.fn() }));
+const fixture = vi.hoisted(() => ({
+  reveal: vi.fn(),
+  record: vi.fn(),
+  policy: vi.fn(),
+}));
 vi.mock("@orkbot/adapters", async (original) => ({
   ...(await original<typeof import("@orkbot/adapters")>()),
   OrganizationVault: class {
     reveal = fixture.reveal;
   },
+  organizationVaultPolicy: (...args: unknown[]) => fixture.policy(...args),
 }));
 vi.mock("@orkbot/db", async (original) => ({
   ...(await original<typeof import("@orkbot/db")>()),
@@ -49,5 +54,51 @@ describe("organization vault reveal", () => {
     });
     expect(fixture.reveal).toHaveBeenCalledOnce();
     expect(JSON.stringify(fixture.record.mock.calls)).not.toContain("private-test-value");
+  });
+
+  it("synchronizes once when organization vault policy is unverified or stale, and skips sync when verified", async () => {
+    const actor = {
+      userId: "admin",
+      spaceId: "space",
+      email: "admin@test.invalid",
+      isDeploymentOwner: false,
+    };
+    const synchronize = vi.fn();
+    const deps = {
+      prisma: {},
+      secrets: {},
+      auth: { hasRecentIdentityConfirmation: vi.fn() },
+      workspaceAuthority: { session: vi.fn(), synchronize },
+      serverAIModels: { actor: async () => ({ ...actor, membershipVersion: "v1" }) },
+      env: { agentRuntime: "pi", defaultProvider: "openrouter", defaultModel: "example/model" },
+    } as unknown as RouterDeps;
+    const client = createRouterClient(createRouter(deps), {
+      context: { actor, sessionId: "session" } as never,
+    });
+
+    fixture.policy.mockReset().mockResolvedValueOnce({ kind: "shared" });
+    synchronize.mockReset();
+    expect(await client.organizationVault.context()).toEqual({ kind: "shared" });
+    expect(synchronize).not.toHaveBeenCalled();
+
+    fixture.policy
+      .mockReset()
+      .mockResolvedValueOnce({ kind: "unverified" })
+      .mockResolvedValueOnce({ kind: "shared" });
+    synchronize.mockReset().mockResolvedValueOnce({});
+    expect(await client.organizationVault.context()).toEqual({ kind: "shared" });
+    expect(synchronize).toHaveBeenCalledOnce();
+
+    fixture.policy
+      .mockReset()
+      .mockRejectedValueOnce(new Error("Workspace access denied"))
+      .mockResolvedValueOnce({ kind: "shared" });
+    synchronize.mockReset().mockResolvedValueOnce({});
+    expect(await client.organizationVault.context()).toEqual({ kind: "shared" });
+    expect(synchronize).toHaveBeenCalledOnce();
+
+    fixture.policy.mockReset().mockRejectedValueOnce(new Error("Workspace access denied"));
+    synchronize.mockReset().mockRejectedValueOnce(new Error("Accounts unreachable"));
+    await expect(client.organizationVault.context()).rejects.toThrow("Accounts unreachable");
   });
 });

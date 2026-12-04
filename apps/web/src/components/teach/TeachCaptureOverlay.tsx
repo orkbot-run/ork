@@ -77,6 +77,10 @@ export function TeachCaptureOverlay({
       await send({ botId, kind: "key", payload: { key } });
     }
 
+    async function sendClipboard(text: string) {
+      await send({ botId, kind: "clipboard", payload: { text } });
+    }
+
     async function sendScroll(
       direction: "up" | "down" | "left" | "right",
       amount: number,
@@ -156,7 +160,19 @@ export function TeachCaptureOverlay({
       enqueueInput(() => sendScroll(direction, amount, x, y));
     }
 
+    const isApple =
+      typeof navigator !== "undefined" &&
+      /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
+
     function onKeyDown(event: KeyboardEvent) {
+      if (
+        event.isComposing ||
+        event.key === "Process" ||
+        event.key === "Dead" ||
+        event.keyCode === 229
+      ) {
+        return;
+      }
       if (live && event.key === "Escape" && event.shiftKey) {
         event.preventDefault();
         event.stopPropagation();
@@ -171,8 +187,76 @@ export function TeachCaptureOverlay({
       ) {
         return;
       }
+      const isSingleChar = Array.from(event.key).length === 1;
+      // AltGr (Windows/Linux Right Alt) and Option diacritics emit localized printable text.
+      // Forward the resolved character via clipboard/type instead of an invalid modifier chord.
+      const isAltGrText =
+        live &&
+        isSingleChar &&
+        !event.metaKey &&
+        (event.getModifierState?.("AltGraph") || (event.altKey && /[^\x20-\x7e]/.test(event.key)));
+      if (isAltGrText) {
+        event.preventDefault();
+        event.stopPropagation();
+        enqueueInput(() => sendClipboard(event.key));
+        return;
+      }
+      const pasteShortcut =
+        live &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === "v" &&
+        (isApple ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey);
+      if (pasteShortcut) {
+        event.preventDefault();
+        event.stopPropagation();
+        enqueueInput(async () => {
+          const text = await navigator.clipboard?.readText?.().catch(() => "");
+          if (text) await sendClipboard(text);
+          else await sendKey("ctrl+v");
+        });
+        return;
+      }
+      if (live && isApple && event.metaKey && !event.ctrlKey && !event.altKey) {
+        const plain = teachCaptureKey(event.key);
+        if (plain) {
+          const mapped = computerInputForDomKey(plain);
+          const lower = plain.toLowerCase();
+          const cmdMapped =
+            mapped.kind === "key"
+              ? mapped.key
+              : [
+                    "c",
+                    "v",
+                    "x",
+                    "a",
+                    "z",
+                    "y",
+                    "f",
+                    "l",
+                    "t",
+                    "w",
+                    "r",
+                    "+",
+                    "=",
+                    "-",
+                    "0",
+                  ].includes(lower)
+                ? lower
+                : null;
+          if (cmdMapped) {
+            const chord = ["ctrl", event.shiftKey ? "shift" : "", cmdMapped]
+              .filter(Boolean)
+              .join("+");
+            event.preventDefault();
+            event.stopPropagation();
+            enqueueInput(() => sendKey(chord));
+            return;
+          }
+        }
+      }
       let key = teachCaptureKey(event.key, event);
-      if (live && !event.metaKey && !event.isComposing) {
+      if (live && !event.metaKey) {
         const plain = teachCaptureKey(event.key);
         if (plain) {
           const mapped = computerInputForDomKey(plain);
@@ -195,6 +279,20 @@ export function TeachCaptureOverlay({
       enqueueInput(() => sendKey(key));
     }
 
+    function onPaste(event: ClipboardEvent) {
+      if (!live) return;
+      const text = event.clipboardData?.getData("text/plain");
+      if (!text) return;
+      event.preventDefault();
+      event.stopPropagation();
+      enqueueInput(() => sendClipboard(text));
+    }
+
+    function onCompositionEnd(event: CompositionEvent) {
+      if (!live || !event.data) return;
+      enqueueInput(() => sendClipboard(event.data));
+    }
+
     function onContextMenu(event: Event) {
       event.preventDefault();
     }
@@ -207,6 +305,10 @@ export function TeachCaptureOverlay({
     target.addEventListener("contextmenu", onContextMenu);
     const keyboardTarget = live ? target : window;
     keyboardTarget.addEventListener("keydown", onKeyDown as EventListener);
+    if (live) {
+      target.addEventListener("paste", onPaste as EventListener);
+      target.addEventListener("compositionend", onCompositionEnd as EventListener);
+    }
     return () => {
       active = false;
       pendingMove = null;
@@ -217,6 +319,10 @@ export function TeachCaptureOverlay({
       target.removeEventListener("wheel", onWheel);
       target.removeEventListener("contextmenu", onContextMenu);
       keyboardTarget.removeEventListener("keydown", onKeyDown as EventListener);
+      if (live) {
+        target.removeEventListener("paste", onPaste as EventListener);
+        target.removeEventListener("compositionend", onCompositionEnd as EventListener);
+      }
     };
   }, [botId, enabled, height, skill, width, live, send, onInputError]);
 

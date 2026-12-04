@@ -198,6 +198,10 @@ export class WorkspaceAuthority {
               },
             });
             if (!ready) continue;
+            await tx.space?.update?.({
+              where: { id: binding.spaceId },
+              data: { name: workspace.name.slice(0, 60) },
+            });
             for (const member of workspace.members) {
               const accounts = await tx.account.findMany({
                 where: {
@@ -340,6 +344,7 @@ export class WorkspaceAuthority {
   /** Provision only new local data. Existing installations require an explicit operator mapping. */
   async provisionWorkspace(workspaceId: string): Promise<void> {
     const workspace = this.window.workspace(workspaceId);
+    const organizationType = this.window.organizationType(workspaceId);
     const configuration = await this.installation.configuration();
     if (!workspace || !configuration || !["provisioning", "ready"].includes(workspace.state))
       throw refused();
@@ -405,6 +410,7 @@ export class WorkspaceAuthority {
               centralOrganizationId: configuration.organizationId,
               localOrganizationId,
               spaceId,
+              ...(organizationType ? { organizationType } : {}),
               operationId: workspace.operationId,
               bindingVersion: configuration.bindingVersion,
               permissionVersion: workspace.permissionVersion,
@@ -427,6 +433,7 @@ export class WorkspaceAuthority {
     spaceId: string,
   ): Promise<void> {
     const workspace = this.window.workspace(workspaceId);
+    const organizationType = this.window.organizationType(workspaceId);
     const configuration = await this.installation.configuration();
     if (
       !workspace ||
@@ -468,7 +475,10 @@ export class WorkspaceAuthority {
           existing &&
           (existing.spaceId !== spaceId ||
             existing.localOrganizationId !== localOrganizationId ||
-            existing.operationId !== workspace.operationId)
+            existing.operationId !== workspace.operationId ||
+            (existing.organizationType &&
+              organizationType &&
+              existing.organizationType !== organizationType))
         )
           throw refused();
         await tx.centralWorkspaceBinding.upsert({
@@ -479,6 +489,7 @@ export class WorkspaceAuthority {
             centralOrganizationId: configuration.organizationId,
             localOrganizationId,
             spaceId,
+            ...(organizationType ? { organizationType } : {}),
             operationId: workspace.operationId,
             bindingVersion: configuration.bindingVersion,
             permissionVersion: workspace.permissionVersion,
@@ -487,7 +498,7 @@ export class WorkspaceAuthority {
             verifiedAt: new Date(0),
             validUntil: new Date(0),
           },
-          update: {},
+          update: organizationType && !existing?.organizationType ? { organizationType } : {},
         });
         if (!existing)
           await tx.installationIdentity.update({
@@ -651,11 +662,24 @@ export class WorkspaceAuthority {
           )
         )
           throw refused();
-        if (workspace.organizationType && binding.organizationType !== workspace.organizationType)
-          await tx.centralWorkspaceBinding.update({
-            where: { id: binding.id },
+        if (workspace.organizationType) {
+          if (binding.organizationType !== workspace.organizationType) {
+            await tx.centralWorkspaceBinding.update({
+              where: { id: binding.id },
+              data: { organizationType: workspace.organizationType },
+            });
+          }
+          await tx.centralWorkspaceBinding.updateMany({
+            where: {
+              serverId: binding.serverId,
+              centralOrganizationId: binding.centralOrganizationId,
+              localOrganizationId: binding.localOrganizationId,
+              bindingVersion: binding.bindingVersion,
+              organizationType: null,
+            },
             data: { organizationType: workspace.organizationType },
           });
+        }
         await tx.member.upsert({
           where: { organizationId_userId: { organizationId: workspace.organizationId, userId } },
           create: {

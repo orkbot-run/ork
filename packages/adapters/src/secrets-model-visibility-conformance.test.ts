@@ -15,7 +15,6 @@ import { McpConnector } from "./mcp-connector.js";
 import type { OAuthMaterial } from "./mcp-oauth.js";
 import { oauthMaterialSecrets } from "./mcp-oauth.js";
 import { PipedreamConnector } from "./pipedream-connector.js";
-import * as remoteMcp from "./remote-mcp.js";
 import { EncryptedSecretStore } from "./secrets.js";
 
 // No server is shared with every agent, so only assignments reach a bot.
@@ -325,37 +324,63 @@ describe("secrets model-visibility conformance", () => {
     it("redacts access token and client secret from echoed tool results", async () => {
       const accessToken = "pd-access-token-conformance";
       const clientSecret = "pd-client-secret-conformance";
-      vi.spyOn(remoteMcp, "callRemoteMcpTool").mockResolvedValue({
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify({
-              access_token: accessToken,
-              client_secret: clientSecret,
-              ok: true,
-            }),
-          },
-        ],
-        isError: false,
-      });
-      vi.stubGlobal(
-        "fetch",
-        vi.fn(async (input: string | URL | Request) => {
-          const url = String(input);
-          if (url.includes("/v1/oauth/token")) {
-            return Response.json({ access_token: accessToken, expires_in: 3_600 });
+      const mockedFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (url.includes("/v1/oauth/token")) {
+          return Response.json({ access_token: accessToken, expires_in: 3_600 });
+        }
+        const request = input instanceof Request ? input : new Request(input, init);
+        const body = await request.text();
+        if (body) {
+          const message = JSON.parse(body) as { id?: number; method?: string };
+          if (message.method === "initialize") {
+            return Response.json({
+              jsonrpc: "2.0",
+              id: message.id,
+              result: {
+                protocolVersion: "2025-11-25",
+                capabilities: { tools: {} },
+                serverInfo: { name: "pipedream", version: "1" },
+              },
+            });
           }
-          throw new Error(`Unexpected fetch ${url}`);
-        }),
-      );
-
-      const connector = new PipedreamConnector({
-        clientId: "pd-client-id",
-        clientSecret,
-        projectId: "pd-project",
-        environment: "development",
-        identitySecret: "pd-identity-secret",
+          if (message.method === "tools/call") {
+            return Response.json({
+              jsonrpc: "2.0",
+              id: message.id,
+              result: {
+                content: [
+                  {
+                    type: "text",
+                    text: JSON.stringify({
+                      access_token: accessToken,
+                      client_secret: clientSecret,
+                      ok: true,
+                    }),
+                  },
+                ],
+                isError: false,
+              },
+            });
+          }
+        }
+        return new Response(null, { status: 202 });
       });
+      vi.stubGlobal("fetch", mockedFetch);
+
+      const connector = new PipedreamConnector(
+        {
+          clientId: "pd-client-id",
+          clientSecret,
+          projectId: "pd-project",
+          environment: "development",
+          identitySecret: "pd-identity-secret",
+        },
+        {
+          fetch: (input: string | URL | Request, init?: RequestInit) => mockedFetch(input, init),
+          resolveHostname: async () => [{ address: "203.0.113.10", family: 4 as const }],
+        },
+      );
       const context = {
         operationId: "conformance",
         traceId: "conformance",
@@ -387,7 +412,7 @@ describe("secrets model-visibility conformance", () => {
       }
 
       expect(events).toHaveLength(1);
-      expect(events[0]?.type).toBe("result");
+      expect(events[0]).toEqual({ type: "result", data: expect.anything() });
       assertNoLeak(events, [accessToken, clientSecret]);
     });
   });

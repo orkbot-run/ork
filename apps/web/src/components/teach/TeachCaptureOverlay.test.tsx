@@ -139,3 +139,91 @@ it("discards queued native keys when control is released and leaves page shortcu
   act(() => root.unmount());
   container.remove();
 });
+
+it("forwards Polish AltGr diacritics, macOS Cmd shortcuts, and paste as usable desktop input", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const originalNavigator = window.navigator;
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const send = vi.fn(async () => ({ ok: true as const }));
+  await act(async () =>
+    root.render(<TeachCaptureOverlay botId="live-bot" skill={null} enabled live send={send} />),
+  );
+  const overlay = container.firstElementChild as HTMLElement;
+
+  const altGrKey = new KeyboardEvent("keydown", {
+    key: "ą",
+    altKey: true,
+    ctrlKey: true,
+    bubbles: true,
+    cancelable: true,
+  });
+  await act(async () => {
+    overlay.dispatchEvent(altGrKey);
+  });
+  expect(send).toHaveBeenLastCalledWith({
+    botId: "live-bot",
+    kind: "clipboard",
+    payload: { text: "ą" },
+  });
+
+  const pasteEvent = new Event("paste", { bubbles: true, cancelable: true }) as ClipboardEvent;
+  Object.defineProperty(pasteEvent, "clipboardData", {
+    value: { getData: (type: string) => (type === "text/plain" ? "zażółć gęślą jaźń" : "") },
+  });
+  await act(async () => {
+    overlay.dispatchEvent(pasteEvent);
+  });
+  expect(send).toHaveBeenLastCalledWith({
+    botId: "live-bot",
+    kind: "clipboard",
+    payload: { text: "zażółć gęślą jaźń" },
+  });
+
+  const compEvent = new CompositionEvent("compositionend", { data: "ł", bubbles: true });
+  await act(async () => {
+    overlay.dispatchEvent(compEvent);
+  });
+  expect(send).toHaveBeenLastCalledWith({
+    botId: "live-bot",
+    kind: "clipboard",
+    payload: { text: "ł" },
+  });
+
+  Object.defineProperty(window, "navigator", {
+    value: { ...originalNavigator, platform: "MacIntel" },
+    configurable: true,
+  });
+  act(() => root.unmount());
+  const macRoot = createRoot(container);
+  try {
+    await act(async () =>
+      macRoot.render(
+        <TeachCaptureOverlay botId="live-bot" skill={null} enabled live send={send} />,
+      ),
+    );
+    const macOverlay = container.firstElementChild as HTMLElement;
+    const cmdA = new KeyboardEvent("keydown", {
+      key: "a",
+      metaKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    await act(async () => {
+      macOverlay.dispatchEvent(cmdA);
+    });
+    expect(send).toHaveBeenLastCalledWith({
+      botId: "live-bot",
+      kind: "key",
+      payload: { key: "ctrl+a" },
+    });
+  } finally {
+    Object.defineProperty(window, "navigator", {
+      value: originalNavigator,
+      configurable: true,
+    });
+    act(() => macRoot.unmount());
+    container.remove();
+  }
+});

@@ -134,4 +134,26 @@ describe("built-in tool bridge", () => {
       describeToolActivity(USE_TOOL, { name: "create_space", arguments: { name: "Finance" } }),
     ).toBe("Creating space: Finance");
   });
+
+  it("defers computer_screenshot under media until requested via find_tool", () => {
+    const { listed, deferred } = partitionTools(
+      selectBuiltinToolsForRun({
+        graphicalToolsAllowed: true,
+        computerScreenshotAllowed: true,
+        groupId: null,
+        trigger: "user",
+        semanticMemoryEnabled: false,
+        messagingChannelRun: false,
+      }),
+    );
+    expect(listed.some((tool) => tool.name === "computer_screenshot")).toBe(false);
+    expect(deferred.some((tool) => tool.name === "computer_screenshot")).toBe(true);
+    expect(findTools(deferred, { query: "screenshot" }).tools.map((t) => t.name)).toContain(
+      "computer_screenshot",
+    );
+    expect(findTools(deferred, { names: ["computer_screenshot"] }).tools).toHaveLength(1);
+    expect(listed.find((tool) => tool.name === FIND_TOOL)!.description).toContain(
+      "computer_screenshot",
+    );
+  });
 });

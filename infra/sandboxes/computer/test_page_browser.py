@@ -88,6 +88,7 @@ class FakeAgentBrowser:
         # A JavaScript dialog the next click opens, then the one open on the page.
         self.opens = None
         self.dialog = None
+        self.cookie_dismissed = False
 
     def batch(self, commands, *, timeout=20.0, bail=True):
         results = []
@@ -127,6 +128,8 @@ class FakeAgentBrowser:
             return interactive(self.tree) if "-i" in command else {"snapshot": self.tree}
         if name == "eval":
             script = command[1]
+            if script == helper.DISMISS_COOKIE_BANNER:
+                return {"result": self.cookie_dismissed}
             if script == helper.PAGE_STATE:
                 return {"result": self.state}
             if script == helper.PAGE_LOAD:
@@ -2420,6 +2423,30 @@ class DownloadTest(unittest.TestCase):
             self.assertEqual(current.act([{"kind": "click", "ref": "e8"}])["completed"], 1)
         self.assertEqual(self.client.download_links, [1.0])
         self.assertIn(["click", "@e8"], browser.sent)
+
+    def test_snapshot_dismisses_cookie_banners_after_settle_and_ignores_failures(self):
+        browser = FakeAgentBrowser()
+        browser.cookie_dismissed = True
+        sleeps = []
+        with patch.object(helper.time, "sleep", side_effect=lambda secs: sleeps.append(secs)), \
+                patch.object(helper, "QUIET_SECONDS", 0.0):
+            result = page(browser).snapshot(settle=0.0)
+        self.assertEqual(result["ok"], True)
+        evals = [cmd[1] for cmd in browser.sent if cmd[0] == "eval"]
+        self.assertIn(helper.DISMISS_COOKIE_BANNER, evals)
+        self.assertLess(evals.index(helper.DISMISS_COOKIE_BANNER), evals.index(helper.PAGE_STATE))
+        self.assertIn(0.25, sleeps)
+
+        failing = FakeAgentBrowser()
+        original = failing.batch
+        def batch_with_cookie_error(commands, **kwargs):
+            if commands == [["eval", helper.DISMISS_COOKIE_BANNER]]:
+                raise RuntimeError("boom")
+            return original(commands, **kwargs)
+        with patch.object(failing, "batch", side_effect=batch_with_cookie_error), \
+                patch.object(helper.time, "sleep"), patch.object(helper, "QUIET_SECONDS", 0.0):
+            res = page(failing).snapshot(settle=0.0)
+        self.assertEqual(res["ok"], True)
 
 
 if __name__ == "__main__":
