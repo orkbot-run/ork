@@ -173,6 +173,7 @@ export const ES_MESSAGES: Record<string, string> = {
   "No available workspaces": "No hay espacios de trabajo disponibles",
   "No servers connected": "No hay servidores conectados",
   "Open sign-in page": "Abrir página de inicio de sesión",
+  "Preparing server": "Preparando servidor",
   "Preparing workspace": "Preparando espacio de trabajo",
   "Remove from workspace": "Quitar del espacio de trabajo",
   "Save budget": "Guardar presupuesto",

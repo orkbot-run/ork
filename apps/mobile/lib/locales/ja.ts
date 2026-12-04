@@ -172,6 +172,7 @@ export const JA_MESSAGES: Record<string, string> = {
   "No available workspaces": "利用可能なワークスペースがありません",
   "No servers connected": "接続済みのサーバーがありません",
   "Open sign-in page": "ログインページを開く",
+  "Preparing server": "サーバーを準備中",
   "Preparing workspace": "ワークスペースを準備中",
   "Remove from workspace": "ワークスペースから削除",
   "Save budget": "予算を保存",

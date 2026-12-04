@@ -1345,6 +1345,7 @@ export function AccountsGate({
                     entries={servers}
                     organizationId={organizationId}
                     pending={pending || !!pairing}
+                    mode={pickerOwner.current ? "workspaces" : "servers"}
                     onOrganization={(id) =>
                       void action(async () => {
                         const account = owner.current;

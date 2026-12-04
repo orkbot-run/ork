@@ -176,6 +176,7 @@ export const DE_MESSAGES: Record<string, string> = {
   "No available workspaces": "Keine verfügbaren Arbeitsbereiche",
   "No servers connected": "Keine Server verbunden",
   "Open sign-in page": "Anmeldeseite öffnen",
+  "Preparing server": "Server wird vorbereitet",
   "Preparing workspace": "Arbeitsbereich wird vorbereitet",
   "Remove from workspace": "Aus Arbeitsbereich entfernen",
   "Save budget": "Budget speichern",

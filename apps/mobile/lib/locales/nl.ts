@@ -173,6 +173,7 @@ export const NL_MESSAGES: Record<string, string> = {
   "No available workspaces": "Geen werkruimten beschikbaar",
   "No servers connected": "Geen servers verbonden",
   "Open sign-in page": "Aanmeldpagina openen",
+  "Preparing server": "Server voorbereiden",
   "Preparing workspace": "Werkruimte voorbereiden",
   "Remove from workspace": "Uit werkruimte verwijderen",
   "Save budget": "Budget opslaan",

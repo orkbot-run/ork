@@ -540,6 +540,105 @@ describe("bundled desktop setup", () => {
     expect(invoke).not.toHaveBeenCalledWith("connect_saved_server", expect.anything());
   });
 
+  it("lists servers instead of individual workspaces on the Choose server screen", async () => {
+    const alphaWorkspace = "11111111-1111-4111-8111-111111111111";
+    const opsWorkspace = "11111111-1111-4111-8111-111111111112";
+    const betaWorkspace = "22222222-2222-4222-8222-222222222222";
+    const { invoke } = await setup({
+      invoke: async (name) => {
+        if (name === "setup_accounts_session") return account;
+        if (name === "list_servers") return [];
+        if (name === "workspace_catalog")
+          return {
+            version: 2,
+            defaultOrganizationId: null,
+            organizations: [
+              {
+                id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                name: "Organization",
+                type: "shared",
+                role: "member",
+                servers: [
+                  {
+                    id: "33333333-3333-4333-8333-333333333333",
+                    name: "Alpha server",
+                    state: "ready",
+                    bindingVersion: 1,
+                    keyFingerprint: "a".repeat(64),
+                    routes: [
+                      {
+                        id: "44444444-4444-4444-8444-444444444444",
+                        kind: "direct",
+                        address: "https://alpha.example.com",
+                        deviceId: null,
+                      },
+                    ],
+                    workspaces: [
+                      {
+                        id: alphaWorkspace,
+                        name: "Research",
+                        state: "ready",
+                        canOpen: true,
+                        role: "member",
+                      },
+                      {
+                        id: opsWorkspace,
+                        name: "Operations",
+                        state: "ready",
+                        canOpen: true,
+                        role: "member",
+                      },
+                    ],
+                  },
+                  {
+                    id: "55555555-5555-4555-8555-555555555555",
+                    name: "Beta server",
+                    state: "ready",
+                    bindingVersion: 1,
+                    keyFingerprint: "b".repeat(64),
+                    routes: [
+                      {
+                        id: "66666666-6666-4666-8666-666666666666",
+                        kind: "direct",
+                        address: "https://beta.example.com",
+                        deviceId: null,
+                      },
+                    ],
+                    workspaces: [
+                      {
+                        id: betaWorkspace,
+                        name: "Finance",
+                        state: "ready",
+                        canOpen: true,
+                        role: "member",
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          };
+        return undefined;
+      },
+    });
+    node("organization-next").click();
+    expect(node("directory-title").textContent).toBe("Choose server");
+    const choices = [
+      ...node("workspaces").querySelectorAll<HTMLButtonElement>(".workspace-choice"),
+    ];
+    expect(choices).toHaveLength(2);
+    expect(choices.map((button) => button.querySelector("strong")?.textContent)).toEqual([
+      "Alpha server",
+      "Beta server",
+    ]);
+    expect(node("workspaces").textContent).not.toContain("Research");
+    expect(node("workspaces").textContent).not.toContain("Operations");
+    expect(node("workspaces").textContent).not.toContain("Finance");
+    choices[0]!.click();
+    await flush();
+    expect(invoke).toHaveBeenCalledWith("connect_workspace", { id: alphaWorkspace });
+  });
+
   it("refreshes an unreachable workspace status automatically", async () => {
     vi.useFakeTimers();
     let online = false;

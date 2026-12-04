@@ -161,6 +161,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "No available workspaces": "没有可用的工作区",
   "No servers connected": "未连接服务器",
   "Open sign-in page": "打开登录页面",
+  "Preparing server": "正在准备服务器",
   "Preparing workspace": "正在准备工作区",
   "Remove from workspace": "从工作区移除",
   "Save budget": "保存预算",

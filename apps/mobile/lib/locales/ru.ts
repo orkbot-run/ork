@@ -172,6 +172,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "No available workspaces": "Нет доступных рабочих пространств",
   "No servers connected": "Нет подключенных серверов",
   "Open sign-in page": "Открыть страницу входа",
+  "Preparing server": "Подготовка сервера",
   "Preparing workspace": "Подготовка рабочего пространства",
   "Remove from workspace": "Удалить из рабочего пространства",
   "Save budget": "Сохранить бюджет",
