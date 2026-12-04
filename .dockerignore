@@ -57,4 +57,5 @@ verify-report
 .playwright-cli
 .deploy.lock
 .last-deployed-revision
+.ork-dev-deploy*.json
 apps/web/server

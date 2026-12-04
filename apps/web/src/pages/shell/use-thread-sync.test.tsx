@@ -277,3 +277,43 @@ it("anchors Load earlier on the first visible row, not the whole height delta", 
   expect(scroller.scrollTop).toBe(900);
   act(() => root.unmount());
 });
+
+it("refreshes computer screen on computer status events in group chat for the active computer bot", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  let onEventHandler:
+    | ((event: ProductEvent, initial: { threadId: string; cursor: number }) => void)
+    | undefined;
+  vi.mocked(runThreadSubscription).mockImplementationOnce(async (options) => {
+    onEventHandler = options.onEvent as typeof onEventHandler;
+  });
+  const input = syncInput({
+    inGroup: true,
+    get: async () => ({ threadId: "group-thread" }) as never,
+    commitSnapshot: vi.fn(),
+  });
+  input.computerState.computerBotIdRef.current = "bot-1";
+  const root = createRoot(document.createElement("div"));
+  await act(async () =>
+    root.render(
+      createElement(() => {
+        useThreadSync(input);
+        return null;
+      }),
+    ),
+  );
+
+  onEventHandler?.(
+    {
+      seq: 1,
+      type: "computer.status",
+      botId: "bot-1",
+      spaceId: "space-1",
+      threadId: "group-thread",
+      createdAt: new Date().toISOString(),
+      payload: { status: "running" },
+    } as never,
+    { threadId: "group-thread", cursor: 0 },
+  );
+  expect(input.computerState.refreshComputerScreen).toHaveBeenCalledWith("bot-1");
+  act(() => root.unmount());
+});

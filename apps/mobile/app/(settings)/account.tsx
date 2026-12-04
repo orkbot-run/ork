@@ -741,6 +741,7 @@ export default function Account() {
           {(
             [
               { title: t("Vault"), href: "/vault" },
+              { title: t("Mail"), href: "/mail" },
               ...(me?.paymentWalletProvider
                 ? [{ title: t("Wallet"), href: "/wallet" } as const]
                 : []),

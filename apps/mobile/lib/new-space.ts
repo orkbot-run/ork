@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // SPDX-FileCopyrightText: 2026 Ork contributors
 
+import type { ManagedWorkspaceCreateOptions } from "@orkbot/contracts";
 import { createAccountWorkspace } from "./account-servers";
 import type { ApiRequestContext, RpcOptions } from "./api";
 import {
@@ -22,11 +23,12 @@ export function newSpaceCreation() {
   const selection = spaceSelectionSeq();
   let context: ApiRequestContext | undefined;
   let createdSpaceId: string | undefined;
-  let operation: { name: string; id: string } | undefined;
+  let operation: { fingerprint: string; id: string } | undefined;
 
   return async (
     name: string,
     isActive: () => boolean,
+    createOptions?: ManagedWorkspaceCreateOptions,
   ): Promise<"ready" | "directory" | "selection_failed" | "stale"> => {
     const sameSession = () =>
       isActive() && apiBase === currentApiBase() && generation === currentSessionGeneration();
@@ -39,18 +41,29 @@ export function newSpaceCreation() {
         const scope = JSON.stringify(managed);
         const managedCurrent = () =>
           current() && JSON.stringify(installationRevocationScope(apiBase)) === scope;
-        if (operation?.name !== name) {
+        const fingerprint = JSON.stringify([name, createOptions ?? null]);
+        if (operation?.fingerprint !== fingerprint) {
           const { randomUUID } = await import("expo-crypto");
-          operation = { name, id: randomUUID() };
+          operation = { fingerprint, id: randomUUID() };
         }
         if (!managedCurrent()) return "stale";
-        const created = await createAccountWorkspace(
-          managed.account,
-          managed.target,
-          name,
-          operation.id,
-          managedCurrent,
-        );
+        const created =
+          createOptions !== undefined
+            ? await createAccountWorkspace(
+                managed.account,
+                managed.target,
+                name,
+                operation.id,
+                managedCurrent,
+                createOptions,
+              )
+            : await createAccountWorkspace(
+                managed.account,
+                managed.target,
+                name,
+                operation.id,
+                managedCurrent,
+              );
         if (!managedCurrent()) return "stale";
         if (created) return "directory";
       }

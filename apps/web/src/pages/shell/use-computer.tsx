@@ -123,9 +123,12 @@ export function useComputerState({
   const screenAwaitsRetry = useRef(false);
   // Typing goes back into a reconnected screen that had the keyboard when it dropped.
   const screenRefocus = useRef(createScreenRefocus());
+  const requestScreenFocus = useCallback(() => {
+    screenRefocus.current.dropped(true);
+  }, []);
   useEffect(() => {
-    screenRefocus.current.forget();
-  }, [screenUrl, computerOpen]);
+    if (!computerOpen) screenRefocus.current.forget();
+  }, [computerOpen]);
   useEffect(() => {
     // Only a mounted frame resets the error: its own failure unmounts it, and Retry remounts it.
     if (!screenFrame) return;
@@ -462,6 +465,7 @@ export function useComputerState({
     setScreenLoadError,
     screenAwaitsRetry,
     resetScreenReconnect,
+    requestScreenFocus,
     computerVisible,
     refreshComputerScreen,
   };
@@ -528,6 +532,7 @@ export function useComputerControls({
     setScreenLoadError,
     screenAwaitsRetry,
     resetScreenReconnect,
+    requestScreenFocus,
     computerVisible,
     refreshComputerScreen,
   } = state;
@@ -581,13 +586,19 @@ export function useComputerControls({
     const targetComputer = computer?.botId === targetBotId ? computer : (cached?.computer ?? null);
     const needsBoot = force || targetComputer?.state !== "running";
     const capabilities = computerCapabilitiesFor(targetComputer, computerCapabilities);
-    if (needsBoot && !capabilities.start) return;
+    if (needsBoot && !capabilities.start) {
+      if (!takeControl) {
+        await refreshComputerFor(targetBotId).catch(() => undefined);
+        return;
+      }
+      if (!capabilities.control) return;
+    }
     if (takeControl && !capabilities.control) return;
-    if (showProgress && needsBoot) setBootingBotId(targetBotId);
+    if (showProgress && needsBoot && capabilities.start) setBootingBotId(targetBotId);
     setComputerError(null);
     setComputerErrorFromScreen(false);
     try {
-      if (needsBoot) {
+      if (needsBoot && capabilities.start) {
         const status = await bootComputerOnce(bootsInFlight.current, targetBotId, () =>
           rpc.computer.boot({ botId: targetBotId }),
         );
@@ -600,6 +611,7 @@ export function useComputerControls({
       if (takeControl) {
         await rpc.computer.takeover({ botId: targetBotId });
         if (!stillThisBoot() || !stillThisBot()) return;
+        requestScreenFocus();
       }
       await refreshComputerFor(targetBotId);
     } catch (error) {
@@ -705,7 +717,16 @@ export function useComputerControls({
   useEffect(() => {
     if (!computerOpen) return;
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape" && !event.isComposing && event.keyCode !== 229)
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        !event.isComposing &&
+        event.keyCode !== 229 &&
+        !(
+          document.activeElement instanceof HTMLElement &&
+          document.activeElement.closest('[data-testid="teach-capture-overlay"]')
+        )
+      )
         setComputerOpen(false);
     }
     window.addEventListener("keydown", onKey);

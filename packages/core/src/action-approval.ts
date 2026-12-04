@@ -2,6 +2,7 @@ import type { ActionApprovalRule as StoredActionApprovalRule } from "@orkbot/con
 
 const APPROVAL_EXEMPT_TOOLS = new Set([
   "computer_observe",
+  "computer_screenshot",
   "computer_act",
   "browser_navigate",
   "browser_snapshot",
@@ -83,7 +84,7 @@ const MUTATING_CONNECTOR_PATTERN =
   /(^|[_-])(accept|add|approve|archive|assign|buy|cancel|charge|checkout|close|commit|copy|create|delete|deploy|disable|enable|execute|forward|grant|invite|link|mark|merge|modify|move|patch|pay|post|publish|purchase|put|register|reject|remove|rename|replace|reply|reset|revoke|run|schedule|send|set|share|start|stop|submit|subscribe|trigger|unassign|unlink|unsubscribe|update|upload|upsert|write)([_-]|$)/i;
 const COMPOUND_CONNECTOR_ACTION_PATTERN = /[_-](and|or|then)[_-]/i;
 
-const EMAIL_CONNECTOR_SLUGS = new Set(["gmail", "outlook", "microsoft_outlook"]);
+const EMAIL_CONNECTOR_SLUGS = new Set(["gmail", "outlook", "microsoft_outlook", "mail"]);
 const PURCHASE_CONNECTOR_SLUGS = new Set(["stripe", "shopify", "paypal", "square"]);
 
 export type ActionApprovalRule = Pick<

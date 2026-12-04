@@ -6,8 +6,16 @@ import {
   accountDirectory,
   accountServers,
   addAccountServer,
+  archiveAccountWorkspace,
   createAccountWorkspace,
+  deleteAccountWorkspace,
+  organizationPeople,
+  organizationWorkspaces,
+  restoreAccountWorkspace,
   setDefaultAccountOrganization,
+  setWorkspaceMember,
+  updateAccountWorkspace,
+  workspaceMembers,
 } from "./account-servers";
 import { accountsAuthorization } from "./accounts";
 
@@ -350,4 +358,292 @@ it("saves the shared default through Accounts while leaving workspace history on
       credentials: "omit",
     }),
   );
+});
+
+it("forwards optional description and initial members when creating a managed workspace", async () => {
+  const organizationId = "00000000-0000-4000-8000-000000000002";
+  const serverId = "00000000-0000-4000-8000-000000000003";
+  const createdId = "00000000-0000-4000-8000-000000000004";
+  const operationId = "00000000-0000-4000-8000-000000000005";
+  const target = {
+    organizationId,
+    serverId,
+    workspaceId: remote.id,
+    bindingVersion: 1,
+    keyFingerprint: "a".repeat(64),
+  };
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({
+        version: 2,
+        defaultOrganizationId: organizationId,
+        organizations: [
+          {
+            id: organizationId,
+            name: "Company",
+            type: "shared",
+            role: "admin",
+            servers: [
+              {
+                id: serverId,
+                name: "Server",
+                state: "ready",
+                bindingVersion: 1,
+                keyFingerprint: target.keyFingerprint,
+                routes: [],
+                workspaces: [
+                  { id: remote.id, name: "Team", state: "ready", canOpen: true, role: "admin" },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({ workspace: { id: createdId, name: "Support", state: "provisioning" } }),
+    );
+  vi.stubGlobal("fetch", fetcher);
+
+  const owner = JSON.stringify(["https://api.ork.run", "subject-a"]);
+  const result = await createAccountWorkspace(owner, target, "Support", operationId, () => true, {
+    description: "  Customer tickets  ",
+    members: [
+      { userId: "user-1", role: "member" },
+      { userId: "user-1", role: "admin" },
+    ],
+  });
+
+  expect(result).toBe(createdId);
+  expect(JSON.parse(fetcher.mock.calls[1]![1].body)).toEqual({
+    name: "Support",
+    serverId,
+    operationId,
+    description: "Customer tickets",
+    members: [{ userId: "user-1", role: "admin" }],
+  });
+});
+
+it("loads organization workspaces with merged descriptions and skips disconnected servers", async () => {
+  const organizationId = "00000000-0000-4000-8000-000000000002";
+  const serverId = "00000000-0000-4000-8000-000000000003";
+  const disconnectedServerId = "00000000-0000-4000-8000-000000000006";
+  const archivedId = "00000000-0000-4000-8000-000000000004";
+  const hiddenId = "00000000-0000-4000-8000-000000000007";
+  const target = {
+    organizationId,
+    serverId,
+    workspaceId: remote.id,
+    bindingVersion: 1,
+    keyFingerprint: "a".repeat(64),
+  };
+  const owner = JSON.stringify(["https://api.ork.run", "subject-a"]);
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({
+        version: 2,
+        defaultOrganizationId: organizationId,
+        organizations: [
+          {
+            id: organizationId,
+            name: "Company",
+            type: "shared",
+            role: "admin",
+            servers: [
+              {
+                id: serverId,
+                name: "Primary EU",
+                state: "ready",
+                bindingVersion: 1,
+                keyFingerprint: target.keyFingerprint,
+                routes: [],
+                workspaces: [
+                  { id: remote.id, name: "Team", state: "ready", canOpen: true, role: "admin" },
+                  {
+                    id: archivedId,
+                    name: "Legacy",
+                    state: "disabled",
+                    canOpen: false,
+                    role: null,
+                  },
+                ],
+              },
+              {
+                id: disconnectedServerId,
+                name: "Offline",
+                state: "disconnected",
+                bindingVersion: 1,
+                keyFingerprint: target.keyFingerprint,
+                routes: [],
+                workspaces: [
+                  { id: hiddenId, name: "Hidden", state: "disabled", canOpen: false, role: null },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        workspaces: [
+          {
+            id: remote.id,
+            description: "Main hub",
+            archivedAt: null,
+            lifecycleKind: null,
+            lifecycleStatus: null,
+            lifecycleError: null,
+          },
+          {
+            id: archivedId,
+            description: null,
+            archivedAt: "2026-01-01T00:00:00Z",
+            lifecycleKind: "archive",
+            lifecycleStatus: "complete",
+            lifecycleError: null,
+          },
+        ],
+      }),
+    );
+  vi.stubGlobal("fetch", fetcher);
+
+  const summary = await organizationWorkspaces(owner, target);
+  expect(summary).toEqual({
+    organizationId,
+    organizationName: "Company",
+    organizationType: "shared",
+    organizationRole: "admin",
+    currentServerId: serverId,
+    currentWorkspaceId: remote.id,
+    workspaces: [
+      {
+        id: remote.id,
+        serverId,
+        serverName: "Primary EU",
+        serverState: "ready",
+        name: "Team",
+        description: "Main hub",
+        state: "ready",
+        role: "admin",
+        canOpen: true,
+        archivedAt: null,
+        lifecycleKind: null,
+        lifecycleStatus: null,
+        lifecycleError: null,
+      },
+      {
+        id: archivedId,
+        serverId,
+        serverName: "Primary EU",
+        serverState: "ready",
+        name: "Legacy",
+        description: null,
+        state: "disabled",
+        role: null,
+        canOpen: false,
+        archivedAt: "2026-01-01T00:00:00Z",
+        lifecycleKind: "archive",
+        lifecycleStatus: "complete",
+        lifecycleError: null,
+      },
+    ],
+  });
+});
+
+it("loads organization people and returns null on 403", async () => {
+  const organizationId = "00000000-0000-4000-8000-000000000002";
+  const target = {
+    organizationId,
+    serverId: "00000000-0000-4000-8000-000000000003",
+    workspaceId: remote.id,
+    bindingVersion: 1,
+    keyFingerprint: "a".repeat(64),
+  };
+  const owner = JSON.stringify(["https://api.ork.run", "subject-a"]);
+  const people = [
+    { id: "u1", name: "Alice", email: "a@example.test", role: "admin", isOwner: true },
+  ];
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ people }))
+    .mockResolvedValueOnce(new Response("Forbidden", { status: 403 }));
+  vi.stubGlobal("fetch", fetcher);
+
+  expect(await organizationPeople(owner, target)).toEqual(people);
+  expect(await organizationPeople(owner, target)).toBeNull();
+});
+
+it("manages workspace members, details, archive, restore, and delete", async () => {
+  const organizationId = "00000000-0000-4000-8000-000000000002";
+  const target = {
+    organizationId,
+    serverId: "00000000-0000-4000-8000-000000000003",
+    workspaceId: remote.id,
+    bindingVersion: 1,
+    keyFingerprint: "a".repeat(64),
+  };
+  const owner = JSON.stringify(["https://api.ork.run", "subject-a"]);
+  const members = [{ userId: "u2", name: "Bob", organizationRole: "member", role: "member" }];
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ members }))
+    .mockResolvedValueOnce(Response.json({ ok: true }))
+    .mockResolvedValueOnce(Response.json({ ok: true }))
+    .mockResolvedValueOnce(Response.json({ ok: true }))
+    .mockResolvedValueOnce(Response.json({ ok: true }))
+    .mockResolvedValueOnce(Response.json({ ok: true }))
+    .mockResolvedValueOnce(Response.json({ ok: true }));
+  vi.stubGlobal("fetch", fetcher);
+
+  expect(await workspaceMembers(owner, target, remote.id)).toEqual(members);
+  await setWorkspaceMember(owner, target, remote.id, "u2", "admin");
+  await updateAccountWorkspace(owner, target, remote.id, {
+    name: "Renamed",
+    description: "Scope",
+  });
+  await updateAccountWorkspace(owner, target, remote.id, { description: null });
+  await archiveAccountWorkspace(owner, target, remote.id);
+  await restoreAccountWorkspace(owner, target, remote.id);
+  await deleteAccountWorkspace(owner, target, remote.id, "Renamed");
+
+  expect(fetcher.mock.calls.map(([url, init]) => [url, (init as RequestInit).method])).toEqual([
+    [
+      `https://api.ork.run/api/identity/v2/organizations/${organizationId}/workspaces/${remote.id}/members`,
+      "GET",
+    ],
+    [
+      `https://api.ork.run/api/identity/v2/organizations/${organizationId}/workspaces/${remote.id}/members`,
+      "PUT",
+    ],
+    [
+      `https://api.ork.run/api/identity/v2/organizations/${organizationId}/workspaces/${remote.id}/details`,
+      "PUT",
+    ],
+    [
+      `https://api.ork.run/api/identity/v2/organizations/${organizationId}/workspaces/${remote.id}/description`,
+      "PUT",
+    ],
+    [
+      `https://api.ork.run/api/identity/v2/organizations/${organizationId}/workspaces/${remote.id}/archive`,
+      "POST",
+    ],
+    [
+      `https://api.ork.run/api/identity/v2/organizations/${organizationId}/workspaces/${remote.id}/restore`,
+      "POST",
+    ],
+    [
+      `https://api.ork.run/api/identity/v2/organizations/${organizationId}/workspaces/${remote.id}/delete`,
+      "POST",
+    ],
+  ]);
+  expect(JSON.parse(fetcher.mock.calls[1]![1].body)).toEqual({ userId: "u2", role: "admin" });
+  expect(JSON.parse(fetcher.mock.calls[2]![1].body)).toEqual({
+    name: "Renamed",
+    description: "Scope",
+  });
+  expect(JSON.parse(fetcher.mock.calls[3]![1].body)).toEqual({ description: null });
+  expect(JSON.parse(fetcher.mock.calls[6]![1].body)).toEqual({ confirmation: "Renamed" });
 });

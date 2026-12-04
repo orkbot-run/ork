@@ -1975,6 +1975,24 @@ describe("graphical computer spec", () => {
       "--clearmodifiers",
       "Return",
     ]);
+    expect(xdotoolCommand({ kind: "key", key: "ctrl+-" })).toEqual([
+      "xdotool",
+      "key",
+      "--clearmodifiers",
+      "ctrl+minus",
+    ]);
+    expect(xdotoolCommand({ kind: "key", key: "ctrl+/" })).toEqual([
+      "xdotool",
+      "key",
+      "--clearmodifiers",
+      "ctrl+slash",
+    ]);
+    expect(xdotoolCommand({ kind: "key", key: "ctrl+ " })).toEqual([
+      "xdotool",
+      "key",
+      "--clearmodifiers",
+      "ctrl+space",
+    ]);
     expect(xdotoolCommand({ kind: "pointer", x: 10, y: 20, type: "click" })).toEqual([
       "xdotool",
       "mousemove",

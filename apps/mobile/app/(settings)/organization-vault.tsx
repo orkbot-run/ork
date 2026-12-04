@@ -38,7 +38,11 @@ export default function OrganizationVaultScreen() {
   const owner = useMemo(() => captureSettingsContext(ACCOUNT_SETTINGS), []);
   const rpc = owner.send;
   const context = useQuery(
-    { ...rpcQuery("organizationVault/context"), queryFn: () => rpc("organizationVault/context") },
+    {
+      ...rpcQuery("organizationVault/context"),
+      queryFn: () => rpc("organizationVault/context"),
+      staleTime: 0,
+    },
     queryClient,
   );
   const shared = context.data?.kind === "shared";

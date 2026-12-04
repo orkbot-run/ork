@@ -30,6 +30,13 @@ pub struct Document {
     pub origin: Url,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WorkspaceMemberGrant {
+    pub user_id: String,
+    pub role: String,
+}
+
 #[derive(serde::Deserialize)]
 #[serde(tag = "type", deny_unknown_fields)]
 pub enum Command {
@@ -58,7 +65,42 @@ pub enum Command {
     #[serde(rename = "accounts.workspaceAccess")]
     AccountsWorkspaceAccess,
     #[serde(rename = "accounts.createWorkspace")]
-    AccountsCreateWorkspace { name: String, operation_id: String },
+    AccountsCreateWorkspace {
+        name: String,
+        operation_id: String,
+        #[serde(default)]
+        description: Option<String>,
+        #[serde(default)]
+        members: Option<Vec<WorkspaceMemberGrant>>,
+    },
+    #[serde(rename = "accounts.organizationWorkspaces")]
+    AccountsOrganizationWorkspaces,
+    #[serde(rename = "accounts.organizationPeople")]
+    AccountsOrganizationPeople,
+    #[serde(rename = "accounts.workspaceMembers")]
+    AccountsWorkspaceMembers { workspace_id: String },
+    #[serde(rename = "accounts.setWorkspaceMember")]
+    AccountsSetWorkspaceMember {
+        workspace_id: String,
+        user_id: String,
+        role: Option<String>,
+    },
+    #[serde(rename = "accounts.updateWorkspace")]
+    AccountsUpdateWorkspace {
+        workspace_id: String,
+        #[serde(default)]
+        name: Option<String>,
+        description: Option<String>,
+    },
+    #[serde(rename = "accounts.archiveWorkspace")]
+    AccountsArchiveWorkspace { workspace_id: String },
+    #[serde(rename = "accounts.restoreWorkspace")]
+    AccountsRestoreWorkspace { workspace_id: String },
+    #[serde(rename = "accounts.deleteWorkspace")]
+    AccountsDeleteWorkspace {
+        workspace_id: String,
+        confirmation: String,
+    },
     #[serde(rename = "accounts.logout")]
     AccountsLogout,
     #[serde(rename = "accounts.retryRevocations")]

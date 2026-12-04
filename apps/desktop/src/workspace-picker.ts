@@ -17,7 +17,7 @@ export function desktopWorkspaceRoute(
   );
 }
 
-/** Display the workspaces the member can use and keep their server routes internal. */
+/** Display the connected servers the member can open and keep their server routes internal. */
 export function renderWorkspacePicker(options: {
   document: Document;
   container: HTMLElement;
@@ -123,54 +123,56 @@ export function renderWorkspacePicker(options: {
   if (!organization) return entries;
   for (const server of organization.servers) {
     if (server.state === "disconnected") continue;
-    const route = desktopWorkspaceRoute(server.routes);
-    for (const workspace of server.workspaces.filter(
+    const visibleWorkspaces = server.workspaces.filter(
       (row) => row.role !== null && row.state !== "disabled",
-    )) {
-      const available =
-        route &&
-        catalogWorkspace(catalog, {
-          organizationId: organization.id,
-          serverId: server.id,
-          workspaceId: workspace.id,
-        });
-      const button = doc.createElement("button");
-      button.type = "button";
-      button.className = "choice workspace-choice";
-      button.dataset.directoryGroup = "servers";
-      button.dataset.serverId = server.id;
-      const text = doc.createElement("span");
-      const name = doc.createElement("strong");
-      name.textContent = workspace.name;
-      const status = doc.createElement("small");
-      if (available && route) {
-        entries.push({ id: workspace.id, name: workspace.name, url: route.address });
-        status.className = "workspace-availability";
-        status.dataset.workspaceId = workspace.id;
-        button.addEventListener("click", () => options.open(workspace.id));
-      } else {
-        button.disabled = true;
-        button.dataset.unavailable = "true";
-        status.textContent = t(
-          workspace.state === "provisioning"
-            ? "Preparing workspace"
-            : server.state === "update-required"
-              ? "Update Ork to connect to this server."
-              : server.state === "ready" && route && !workspace.canOpen
-                ? "Access required"
-                : "Server unavailable",
-        );
-      }
-      text.append(name, status);
-      button.append(text);
-      container.append(button);
+    );
+    if (!visibleWorkspaces.length) continue;
+    const route = desktopWorkspaceRoute(server.routes);
+    const entryWorkspace = route
+      ? visibleWorkspaces.find((workspace) =>
+          catalogWorkspace(catalog, {
+            organizationId: organization.id,
+            serverId: server.id,
+            workspaceId: workspace.id,
+          }),
+        )
+      : undefined;
+    const button = doc.createElement("button");
+    button.type = "button";
+    button.className = "choice workspace-choice";
+    button.dataset.directoryGroup = "servers";
+    button.dataset.serverId = server.id;
+    const text = doc.createElement("span");
+    const name = doc.createElement("strong");
+    name.textContent = server.name;
+    const status = doc.createElement("small");
+    if (entryWorkspace && route) {
+      entries.push({ id: entryWorkspace.id, name: server.name, url: route.address });
+      status.className = "workspace-availability";
+      status.dataset.workspaceId = entryWorkspace.id;
+      button.addEventListener("click", () => options.open(entryWorkspace.id));
+    } else {
+      button.disabled = true;
+      button.dataset.unavailable = "true";
+      status.textContent = t(
+        server.state === "update-required"
+          ? "Update Ork to connect to this server."
+          : visibleWorkspaces.some((row) => row.state === "provisioning")
+            ? "Preparing server"
+            : server.state === "ready" && route && visibleWorkspaces.every((row) => !row.canOpen)
+              ? "Access required"
+              : "Server unavailable",
+      );
     }
+    text.append(name, status);
+    button.append(text);
+    container.append(button);
   }
   if (!container.querySelector('[data-directory-group="servers"]')) {
     const empty = doc.createElement("p");
     empty.className = "hint";
     empty.dataset.directoryGroup = "servers";
-    empty.textContent = t("No workspaces available");
+    empty.textContent = t("No servers connected");
     container.append(empty);
   }
   if (catalog.defaultOrganizationId !== organization.id) {

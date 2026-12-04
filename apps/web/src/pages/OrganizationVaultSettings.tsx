@@ -39,6 +39,7 @@ export function OrganizationVaultSettings() {
   const context = useQuery({
     ...queries.organizationVault.context.queryOptions(),
     queryFn: () => rpc.organizationVault.context(),
+    staleTime: 0,
   });
   const shared = context.data?.kind === "shared";
   const items = useQuery({
@@ -108,9 +109,20 @@ export function OrganizationVaultSettings() {
     );
   if (context.isError || context.data?.kind !== "shared")
     return (
-      <p role="alert" className="text-sm text-destructive">
-        <Trans>Could not verify this organization. Sign in again and try again.</Trans>
-      </p>
+      <div className="space-y-3">
+        <p role="alert" className="text-sm text-destructive">
+          <Trans>Could not verify this organization. Sign in again and try again.</Trans>
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={context.isFetching}
+          onClick={() => void context.refetch()}
+        >
+          <Trans>Try again</Trans>
+        </Button>
+      </div>
     );
 
   if (editing)

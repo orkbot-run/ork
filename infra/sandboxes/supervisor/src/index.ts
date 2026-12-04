@@ -1175,21 +1175,63 @@ app.post("/computers/:id/input", async (c) => {
     .parse(await c.req.json());
   const input = toSandboxInput(body.input);
   try {
-    const { container, layout } = await managedScreen(
+    const { container, info, layout, browserProfile } = await managedScreen(
       id,
       c.req.header("x-orkbot-bot-id"),
       c.req.header("x-orkbot-space-id"),
       c.req.header("x-orkbot-screen-id"),
       c.req.header("x-orkbot-screen-lease-id"),
+      true,
+      true,
     );
-    const result = await runContainerCommand(container, [
-      "env",
-      `DISPLAY=${layout.display}`,
-      ...xdotoolCommand(input),
-    ]);
-    if (result.code !== 0) {
-      return c.json({ ok: false, error: "input failed" }, 500);
-    }
+    const endpoint = computerControlEndpoint(info);
+    const actions: Array<z.infer<typeof computerActionSchema>> =
+      input.kind === "pointer" &&
+      input.type === "up" &&
+      Number.isFinite(input.x) &&
+      Number.isFinite(input.y)
+        ? [{ kind: "pointer", type: "move", x: input.x, y: input.y, button: input.button }, input]
+        : [input];
+    const control =
+      endpoint && controlHandlesActions(info.Config.Labels, actions) ? endpoint : undefined;
+    await preferComputerControl(
+      control
+        ? async () => {
+            await controlDesktop(control, actions, layout.display, browserProfile, false, 0);
+          }
+        : undefined,
+      async () => {
+        if (
+          input.kind === "pointer" &&
+          input.type === "up" &&
+          Number.isFinite(input.x) &&
+          Number.isFinite(input.y)
+        ) {
+          const btn = input.button === "right" ? "3" : "1";
+          const result = await runContainerCommand(container, [
+            "env",
+            `DISPLAY=${layout.display}`,
+            "xdotool",
+            "mousemove",
+            "--",
+            String(input.x),
+            String(input.y),
+            "mouseup",
+            btn,
+          ]);
+          if (result.code !== 0) throw new Error("input failed");
+          return;
+        }
+        const result = await runContainerCommand(container, [
+          "env",
+          `DISPLAY=${layout.display}`,
+          ...xdotoolCommand(input),
+        ]);
+        if (result.code !== 0) {
+          throw new Error("input failed");
+        }
+      },
+    );
     return c.json({ ok: true, leaseId: body.leaseId ?? null });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

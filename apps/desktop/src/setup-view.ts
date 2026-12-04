@@ -1177,13 +1177,13 @@ export function mountSetup(doc: Document, transport: SetupTransport) {
     const organization = selectedOrganization();
     if (!organization || operation) return;
     directoryStage = "servers";
-    const visible = organization.servers
-      .filter((server) => server.state !== "disconnected")
-      .flatMap((server) =>
-        server.workspaces.filter(
+    const visible = organization.servers.filter(
+      (server) =>
+        server.state !== "disconnected" &&
+        server.workspaces.some(
           (workspace) => workspace.role !== null && workspace.state !== "disabled",
         ),
-      );
+    );
     if (workspaceEntries.length === 1 && visible.length === 1) {
       void connect("connect_workspace", { id: workspaceEntries[0]!.id });
       return;

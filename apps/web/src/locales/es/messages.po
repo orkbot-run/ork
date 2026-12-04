@@ -480,6 +480,10 @@ msgstr "Cuenta"
 msgid "Account default"
 msgstr "Predeterminado de la cuenta"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Account enabled"
+msgstr ""
+
 #: src/pages/PluginsOverlay.tsx
 msgid "Account label"
 msgstr "Nombre de la cuenta"
@@ -532,8 +536,10 @@ msgstr ""
 #: src/components/integrations/plugin-marketplace.tsx
 #: src/components/SecretAskCard.tsx
 #: src/pages/McpServersOverlay.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/PluginsOverlay.tsx
 #: src/pages/ScratchpadSection.tsx
+#: src/pages/shell/dialogs.tsx
 msgid "Add"
 msgstr "Agregar"
 
@@ -562,6 +568,11 @@ msgstr ""
 msgid "Add a passkey for faster sign-in?"
 msgstr "¿Añadir una llave de acceso para iniciar sesión más rápido?"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Add a person"
+msgstr ""
+
 #: src/pages/shell/use-routine-editor.ts
 msgid "Add a run time for this one-shot."
 msgstr "Agrega una hora de ejecución para este one-shot."
@@ -581,6 +592,10 @@ msgstr "Añade un activador para ejecutar esta rutina."
 #: src/lib/tts.ts
 msgid "Add a voice provider key and pick a voice in Voice settings."
 msgstr "Agrega la clave de un proveedor de voz y elige una voz en la configuración de voz."
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Add account"
+msgstr ""
 
 #: src/pages/McpServersOverlay.tsx
 msgid "Add an HTTPS server URL."
@@ -613,6 +628,10 @@ msgstr "Añadir encabezado"
 #: src/pages/ScratchpadSection.tsx
 msgid "Add item"
 msgstr "Agregar elemento"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Add mail account"
+msgstr ""
 
 #: src/components/integrations/IntegrationSetup.tsx
 msgid "Add MCP server"
@@ -692,6 +711,16 @@ msgstr ""
 msgid "Address line 2"
 msgstr ""
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Admin"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Admin · automatic"
+msgstr ""
+
 #: src/pages/PluginsOverlay.tsx
 msgid "Admin only"
 msgstr ""
@@ -747,6 +776,10 @@ msgstr "Todos los bots"
 
 #: src/pages/UsageSettingsPanel.tsx
 msgid "All models"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "All outgoing messages are appended directly to your IMAP Drafts folder for review instead of opening an SMTP socket."
 msgstr ""
 
 #: src/components/integrations/space-availability.tsx
@@ -983,16 +1016,46 @@ msgid "Apps"
 msgstr "Apps"
 
 #: src/pages/BotContextMenu.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Archive"
 msgstr "Archivar"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Archive this workspace or permanently delete its data."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Archive workspace"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Archive workspace?"
+msgstr ""
 
 #: src/pages/shell/message-view.tsx
 msgid "archived"
 msgstr "archivado"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/archived-chats.tsx
 msgid "Archived"
 msgstr "Archivado"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Archived workspaces"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Archived workspaces keep their data and can be restored."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Archiving is paused because this computer's provider cannot preserve its complete disk when stopped."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Archiving…"
+msgstr ""
 
 #: src/pages/McpServersOverlay.tsx
 msgid "Arguments"
@@ -1117,10 +1180,12 @@ msgstr "Estudio de avatares"
 #: src/pages/Board.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/NavLinkPage.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/PluginsOverlay.tsx
 #: src/pages/RoutineEditor.tsx
 #: src/pages/SettingsOverlay.tsx
 #: src/pages/shell/agent-import.tsx
+#: src/pages/shell/dialogs.tsx
 msgid "Back"
 msgstr "Atrás"
 
@@ -1281,6 +1346,10 @@ msgstr ""
 msgid "Built-in"
 msgstr "Integrado"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Built-in Mail MCP server"
+msgstr ""
+
 #: src/pages/UsageSettingsPanel.tsx
 msgid "By bot"
 msgstr ""
@@ -1335,6 +1404,7 @@ msgstr "No puede leer imágenes"
 #: src/pages/AccountSettingsOverlay.tsx
 #: src/pages/Artifacts.tsx
 #: src/pages/KnowledgeSection.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/model-settings/connection-controls.tsx
 #: src/pages/model-settings/server-ai-account-form.tsx
@@ -1343,6 +1413,7 @@ msgstr "No puede leer imágenes"
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/OrganizationSettingsPanel.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/PaymentWalletSettingsPanel.tsx
 #: src/pages/PluginSubmissionsPanel.tsx
 #: src/pages/shell/create-bot-dialog.tsx
@@ -1589,8 +1660,23 @@ msgstr "Elige cómo usar Ork"
 msgid "Choose which workspaces can use this secret."
 msgstr ""
 
+#. placeholder {0}: name.trim()
+#. placeholder {0}: workspace.name
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Choose who can access {0}. Organization admins and managers always have access."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Choose who can access this workspace. Organization admins and managers always have access."
+msgstr ""
+
 #: src/components/WorkspaceAccessGuard.tsx
 msgid "Choose workspace"
+msgstr ""
+
+#: src/pages/shell/dialogs.tsx
+msgid "Choose workspace access"
 msgstr ""
 
 #: src/components/vault/VaultItemEditor.tsx
@@ -1853,6 +1939,10 @@ msgstr "Solicitudes simultáneas"
 msgid "Configure a plugin catalog on the server to connect apps."
 msgstr "Configura un catálogo de plugins en el servidor para conectar apps."
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Configure IMAP inbox access and outgoing delivery. If port 465 or 587 SMTP is blocked in your environment, choose port 2525, HTTPS Relay, or IMAP Drafts."
+msgstr ""
+
 #: src/pages/KnowledgeSection.tsx
 msgid "Confirm delete"
 msgstr "Confirmar eliminación"
@@ -1947,6 +2037,10 @@ msgstr ""
 msgid "Connect this model's provider first."
 msgstr "Conecta primero el proveedor de este modelo."
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Connect your IMAP and SMTP email accounts so bots and Ork's built-in Mail MCP server can read, triage, draft, and send emails across multiple mailboxes."
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/run-error.ts
 msgid "Connect your own API key in Models or choose Ork credits in Billing."
@@ -1955,6 +2049,7 @@ msgstr "Conecta tu propia clave de API en Modelos o elige créditos de Ork en Fa
 #: src/components/ComputerDeviceSettings.tsx
 #: src/components/integrations/IntegrationSetup.tsx
 #: src/components/integrations/plugin-marketplace.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/McpOAuthCallback.tsx
 #: src/pages/MemorySettingsOverlay.tsx
 #: src/pages/PluginsOverlay.tsx
@@ -1968,6 +2063,10 @@ msgstr "Conectado"
 msgid "Connected {0}."
 msgstr "Se conectó {0}."
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Connected accounts"
+msgstr ""
+
 #: src/components/integrations/plugin-marketplace.tsx
 msgid "Connected by your organization"
 msgstr ""
@@ -1979,6 +2078,10 @@ msgstr ""
 #: src/pages/model-settings/server-ai-account-form.tsx
 msgid "Connected, but could not refresh."
 msgstr "Conectado, pero no se pudo actualizar."
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Connecting server"
+msgstr ""
 
 #: src/components/integrations/plugin-marketplace.tsx
 #: src/components/NativeComputerScreen.tsx
@@ -2000,6 +2103,7 @@ msgid "Connection ID"
 msgstr ""
 
 #: src/lib/model-connection-preflight.ts
+#: src/pages/MailSettingsPanel.tsx
 msgid "Connection test failed."
 msgstr "La prueba de conexión falló."
 
@@ -2040,6 +2144,7 @@ msgstr "Límite de contexto"
 #: src/components/vault/VaultItemEditor.tsx
 #: src/pages/Auth.tsx
 #: src/pages/Onboarding.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/agent-import.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Continue"
@@ -2069,6 +2174,7 @@ msgstr "Conversaciones"
 #: src/components/InviteDialog.tsx
 #: src/components/markdown-copy.tsx
 #: src/components/vault/VaultItemDetail.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/model-settings/connection-controls.tsx
 #: src/pages/model-settings/server-ai-account-form.tsx
 #: src/pages/Onboarding.tsx
@@ -2092,6 +2198,10 @@ msgstr "Copiar código"
 msgid "Copy diagram source"
 msgstr "Copiar fuente del diagrama"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Copy failed. Select and copy the value manually."
+msgstr ""
+
 #: src/components/InviteDialog.tsx
 msgid "Copy link"
 msgstr "Copiar enlace"
@@ -2103,6 +2213,18 @@ msgstr "Copiar prompt"
 #: src/components/markdown-copy.tsx
 msgid "Copy rows"
 msgstr "Copiar filas"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Copy this Bearer token now — it will not be shown again:"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Copy token"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Copy URL"
+msgstr ""
 
 #: src/pages/UsageSettingsPanel.tsx
 msgid "Cost (USD)"
@@ -2127,6 +2249,10 @@ msgstr "No se pudo aprobar el plugin"
 #: src/pages/shell/message-cards.tsx
 msgid "Could not approve this server"
 msgstr "No se pudo aprobar este servidor"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Could not archive workspace."
+msgstr ""
 
 #: src/pages/shell/message-cards.tsx
 msgid "Could not authorize this app"
@@ -2246,6 +2372,10 @@ msgstr "No se pudo crear el bot"
 msgid "Could not create group"
 msgstr "No se pudo crear el grupo"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Could not create MCP token."
+msgstr ""
+
 #: src/pages/shell/dialogs.tsx
 msgid "Could not create section"
 msgstr "No se pudo crear la sección"
@@ -2253,6 +2383,10 @@ msgstr "No se pudo crear la sección"
 #: src/pages/shell/dialogs.tsx
 msgid "Could not create space"
 msgstr "No se pudo crear el space"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Could not create workspace."
+msgstr ""
 
 #: src/pages/Onboarding.tsx
 msgid "Could not create your bot"
@@ -2293,6 +2427,10 @@ msgstr "No se pudo eliminar el espacio"
 #: src/pages/Artifacts.tsx
 msgid "Could not delete this artifact."
 msgstr "No se pudo eliminar este artefacto."
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Could not delete workspace."
+msgstr ""
 
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "Could not disconnect memory provider"
@@ -2391,6 +2529,10 @@ msgstr "No se pudieron cargar las credenciales."
 msgid "Could not load integrations"
 msgstr "No se pudieron cargar las integraciones"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Could not load mail accounts."
+msgstr ""
+
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not load MCP servers"
@@ -2404,6 +2546,11 @@ msgstr "No se pudieron cargar los servidores MCP"
 #: src/pages/ServerAISettings.tsx
 msgid "Could not load model settings"
 msgstr "No se pudo cargar la configuración de modelos"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Could not load organization people."
+msgstr ""
 
 #: src/pages/SettingsOverlay.tsx
 msgid "Could not load organization settings."
@@ -2452,11 +2599,16 @@ msgid "Could not load webhook key"
 msgstr "Could not load webhook key"
 
 #: src/pages/OrganizationVaultSettings.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Could not load workspace access."
 msgstr ""
 
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Could not load workspace model settings."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Could not load workspaces."
 msgstr ""
 
 #: src/lib/sign-out.ts
@@ -2528,6 +2680,10 @@ msgstr "No se pudo quitar"
 msgid "Could not remove connector"
 msgstr "No se pudo quitar el conector"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Could not remove mail account."
+msgstr ""
+
 #: src/components/integrations/plugin-marketplace.tsx
 msgid "Could not remove plugin"
 msgstr "No se pudo quitar el plugin"
@@ -2574,12 +2730,20 @@ msgstr "No se pudo renderizar el gráfico"
 msgid "Could not reset password"
 msgstr "No se pudo restablecer la contraseña"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Could not restore workspace."
+msgstr ""
+
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not revoke connection"
 msgstr "No se pudo revocar la conexión"
 
 #: src/pages/AdminAccessPage.tsx
 msgid "Could not revoke grant"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Could not revoke MCP token."
 msgstr ""
 
 #: src/pages/shell/use-routine-editor.ts
@@ -2610,6 +2774,10 @@ msgstr ""
 #: src/pages/GroupPanel.tsx
 msgid "Could not save group"
 msgstr "No se pudo guardar el grupo"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Could not save mail account."
+msgstr ""
 
 #: src/pages/Onboarding.tsx
 msgid "Could not save model"
@@ -2668,6 +2836,10 @@ msgstr "No se pudo enviar el correo de restablecimiento"
 #: src/lib/call-session.ts
 msgid "Could not send that"
 msgstr "No se pudo enviar eso"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Could not set default account."
+msgstr ""
 
 #: src/components/VaultSettings.tsx
 msgid "Could not show the credential"
@@ -2732,6 +2904,10 @@ msgstr ""
 msgid "Could not update computer"
 msgstr "No se pudo actualizar la computadora"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Could not update mail account."
+msgstr ""
+
 #: src/pages/AccountSettingsOverlay.tsx
 msgid "Could not update name"
 msgstr "No se pudo actualizar el nombre"
@@ -2743,6 +2919,14 @@ msgstr "No se pudo actualizar la reacción"
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "Could not update the default memory scope"
 msgstr "No se pudo actualizar el alcance de memoria predeterminado"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Could not update workspace access."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Could not update workspace."
+msgstr ""
 
 #: src/pages/OrganizationVaultSettings.tsx
 msgid "Could not verify this organization. Sign in again and try again."
@@ -2830,6 +3014,11 @@ msgstr "Crear rutina"
 msgid "Create space"
 msgstr "Crear space"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Create token"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/workspace-rail.tsx
 msgid "Create workspace"
 msgstr ""
@@ -2843,6 +3032,8 @@ msgid "Created"
 msgstr "Creado"
 
 #: src/pages/GroupPanel.tsx
+#: src/pages/MailSettingsPanel.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/agent-import.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Creating…"
@@ -2896,6 +3087,10 @@ msgstr "Conector personalizado"
 #: src/components/vault/VaultItemEditor.tsx
 msgid "Custom header"
 msgstr "Encabezado personalizado"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Custom IMAP / SMTP"
+msgstr ""
 
 #: src/pages/shell/dialogs.tsx
 msgid "Customer support"
@@ -2961,6 +3156,7 @@ msgid "Declined"
 msgstr ""
 
 #: src/components/ComputerProviderSettings.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/model-settings/compatible-model-fields.tsx
 #: src/pages/model-settings/role-model-picker.tsx
 #: src/pages/ModelRoleSettings.tsx
@@ -2973,6 +3169,10 @@ msgstr "Predeterminado"
 #: src/pages/shell/bot-panel.tsx
 msgid "Default ({0})"
 msgstr "Predeterminado ({0})"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Default account"
+msgstr ""
 
 #: src/pages/shell/agent-import.tsx
 msgid "Default from Hermes"
@@ -2998,6 +3198,7 @@ msgstr "Alcance predeterminado"
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/OrganizationSettingsPanel.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/RoutineEditor.tsx
 #: src/pages/shell/archived-chats.tsx
 #: src/pages/shell/dialogs.tsx
@@ -3050,6 +3251,10 @@ msgstr "Eliminar también las memorias"
 msgid "Delete organization"
 msgstr "Eliminar organización"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Delete permanently"
+msgstr ""
+
 #: src/pages/shell/sidebar-roster.tsx
 msgid "Delete section"
 msgstr "Eliminar sección"
@@ -3067,6 +3272,14 @@ msgstr ""
 msgid "Delete this Space's credentials?"
 msgstr "¿Eliminar las credenciales de este espacio?"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Delete workspace"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Delete workspace?"
+msgstr ""
+
 #: src/pages/shell/message-view.tsx
 msgid "deleted"
 msgstr "eliminado"
@@ -3082,6 +3295,7 @@ msgstr ""
 #: src/components/PasskeySettings.tsx
 #: src/pages/Artifacts.tsx
 #: src/pages/OrganizationSettingsPanel.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Deleting…"
 msgstr "Eliminando…"
@@ -3089,6 +3303,10 @@ msgstr "Eliminando…"
 #: src/components/AccountAccess.tsx
 msgid "Deletion code"
 msgstr "Código de eliminación"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Deletion is paused because this workspace uses external memory that cannot yet be erased safely."
+msgstr ""
 
 #: src/components/AskCard.tsx
 #: src/components/AuditLog.tsx
@@ -3101,7 +3319,9 @@ msgid "Deny"
 msgstr "Denegar"
 
 #: src/pages/Board.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/agent-import.tsx
+#: src/pages/shell/dialogs.tsx
 msgid "Description"
 msgstr "Descripción"
 
@@ -3150,6 +3370,10 @@ msgstr "Falló el dictado."
 msgid "Did you mean <0>{emailSuggestion}</0>?"
 msgstr "¿Quisiste decir <0>{emailSuggestion}</0>?"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Direct SMTP"
+msgstr ""
+
 #: src/pages/shell/bot-panel.tsx
 msgid "Disable a tool"
 msgstr "Desactivar una herramienta"
@@ -3158,6 +3382,7 @@ msgstr "Desactivar una herramienta"
 msgid "Disable connection"
 msgstr ""
 
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/PluginsOverlay.tsx
 #: src/pages/ServerAISettings.tsx
 msgid "Disabled"
@@ -3204,6 +3429,7 @@ msgstr "Desconectando…"
 #: src/components/SecretAskCard.tsx
 #: src/components/teach/TeachComputerOverlay.tsx
 #: src/components/vault/VaultItemEditor.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/shell/computer-panel.tsx
 #: src/pages/shell/message-cards.tsx
 msgid "Dismiss"
@@ -3300,6 +3526,10 @@ msgstr "Arrastra, suelta o pega una imagen"
 msgid "Duplicate"
 msgstr "Duplicar"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "e.g. Product team"
+msgstr ""
+
 #: src/pages/McpServersOverlay.tsx
 msgid "Each name can be used once."
 msgstr "Cada nombre solo se puede usar una vez."
@@ -3307,6 +3537,7 @@ msgstr "Cada nombre solo se puede usar una vez."
 #: src/components/AskCard.tsx
 #: src/components/vault/VaultItemDetail.tsx
 #: src/pages/AccountSettingsOverlay.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/McpServersOverlay.tsx
 msgid "Edit"
 msgstr "Editar"
@@ -3314,6 +3545,10 @@ msgstr "Editar"
 #: src/components/AskCard.tsx
 msgid "Edit first"
 msgstr "Editar primero"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Edit mail account"
+msgstr ""
 
 #: src/pages/ServerAISettings.tsx
 msgid "Edit model connection"
@@ -3342,6 +3577,10 @@ msgstr "Editar perfil"
 msgid "Email"
 msgstr "Correo"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Email address"
+msgstr ""
+
 #: src/lib/user-error.ts
 msgid "Email is not allowed to register"
 msgstr "Este correo no está autorizado para registrarse"
@@ -3354,7 +3593,9 @@ msgstr "Enviarme un código por correo"
 msgid "Email verification required"
 msgstr "Se requiere verificar el correo"
 
+#. placeholder {0}: account.label
 #. placeholder {0}: humanizeTool(toolName)
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/shell/bot-panel.tsx
 msgid "Enable {0}"
 msgstr "Activar {0}"
@@ -3439,6 +3680,7 @@ msgid "Environment variables: {names}"
 msgstr "Variables de entorno: {names}"
 
 #: src/lib/roster-status.ts
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/shell/sidebar-roster.tsx
 msgid "Error"
 msgstr "Error"
@@ -3566,6 +3808,14 @@ msgstr ""
 msgid "External conversation"
 msgstr "Conversación externa"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "External MCP client"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "External MCP clients can connect with Authorization: Bearer <token>. Built-in Ork bots access these accounts automatically."
+msgstr ""
+
 #: src/pages/model-settings/compatible-model-fields.tsx
 msgid "Extra high"
 msgstr "Extra alto"
@@ -3613,6 +3863,10 @@ msgstr "Conexión de respaldo"
 #: src/pages/model-settings/workspace-ai-account-form.tsx
 msgid "Fallback priority"
 msgstr "Prioridad de respaldo"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Fastmail"
+msgstr ""
 
 #: src/pages/RoutineEditor.tsx
 msgid "Fields that mark a change"
@@ -3776,6 +4030,14 @@ msgstr "Evento de Git"
 msgid "Give a friend {weeks} weeks free"
 msgstr "Regala a un amigo {weeks} semanas gratis"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Give your workspace a name and an optional description."
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Gmail"
+msgstr ""
+
 #: src/pages/NotFound.tsx
 msgid "Go home"
 msgstr "Ir al inicio"
@@ -3931,6 +4193,18 @@ msgstr "¿Cómo usarás Ork?"
 msgid "HTTPS address"
 msgstr ""
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "HTTPS Relay"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "HTTPS Relay (bypasses blocked SMTP ports)"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "HTTPS Relay URL"
+msgstr ""
+
 #: src/pages/shell/meetings.tsx
 msgid "I have informed all participants and have permission to record and transcribe this meeting."
 msgstr ""
@@ -3938,6 +4212,10 @@ msgstr ""
 #: src/pages/shell/computer-release-actions.tsx
 msgid "I’m done"
 msgstr "Listo"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "iCloud Mail"
+msgstr ""
 
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "If you heard that, voice is ready."
@@ -3959,6 +4237,44 @@ msgstr "La entrada de imágenes no está configurada para este modelo."
 #: src/pages/shell/avatar-studio-popover.tsx
 msgid "Image upload area"
 msgstr "Área de carga de imagen"
+
+#. placeholder {0}: latestTest.imap.folders ?? 0
+#: src/pages/MailSettingsPanel.tsx
+msgid "IMAP connected ({0} folders)."
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "IMAP Drafts"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "IMAP Drafts only (never uses SMTP)"
+msgstr ""
+
+#. placeholder {0}: latestTest.imap.error ?? "Unknown error"
+#: src/pages/MailSettingsPanel.tsx
+msgid "IMAP failed: {0}"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "IMAP host"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "IMAP password / app password"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "IMAP port"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "IMAP username"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Implicit TLS (port 465)"
+msgstr ""
 
 #: src/components/AccountDataSettings.tsx
 msgid "Import"
@@ -4182,6 +4498,7 @@ msgstr ""
 
 #: src/components/vault/LoginFieldsInput.tsx
 #: src/components/vault/VaultItemEditor.tsx
+#: src/pages/MailSettingsPanel.tsx
 msgid "Label"
 msgstr "Etiqueta"
 
@@ -4207,6 +4524,11 @@ msgstr "Última comprobación {0}: cambios"
 msgid "Last check {0}: no changes"
 msgstr "Última comprobación {0}: sin cambios"
 
+#. placeholder {0}: new Date(token.lastUsedAt).toLocaleString()
+#: src/pages/MailSettingsPanel.tsx
+msgid "Last used {0}"
+msgstr ""
+
 #: src/components/DesktopUpdates.tsx
 msgid "Later"
 msgstr "Más tarde"
@@ -4214,6 +4536,10 @@ msgstr "Más tarde"
 #: src/pages/MessagingSettingsPanel.tsx
 msgid "Leave"
 msgstr "Salir"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Leave blank to keep saved"
+msgstr ""
 
 #: src/pages/shell/meetings.tsx
 msgid "Leave empty to join now. Scheduled time uses your device time zone."
@@ -4297,6 +4623,10 @@ msgstr ""
 msgid "Loading integrations…"
 msgstr "Cargando integraciones…"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Loading mail accounts…"
+msgstr ""
+
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "Loading memory settings…"
 msgstr "Cargando configuración de memoria…"
@@ -4305,6 +4635,11 @@ msgstr "Cargando configuración de memoria…"
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Loading model catalog…"
 msgstr "Cargando catálogo de modelos…"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Loading organization people…"
+msgstr ""
 
 #: src/pages/SettingsOverlay.tsx
 msgid "Loading organization settings…"
@@ -4332,9 +4667,17 @@ msgstr ""
 msgid "Loading voice providers…"
 msgstr "Cargando proveedores de voz…"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Loading workspace access…"
+msgstr ""
+
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/shell/bot-panel.tsx
 msgid "Loading workspace model…"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Loading workspaces…"
 msgstr ""
 
 #: src/components/AuditLog.tsx
@@ -4389,6 +4732,10 @@ msgstr "Bajo"
 msgid "Low"
 msgstr "Bajo"
 
+#: src/pages/settings-nav.ts
+msgid "Mail"
+msgstr ""
+
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Main model"
 msgstr "Modelo principal"
@@ -4410,6 +4757,10 @@ msgstr "Gestionar"
 msgid "Manage {0}"
 msgstr "Gestionar {0}"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Manage access"
+msgstr ""
+
 #: src/components/BillingRecovery.tsx
 #: src/components/ModelCredits.tsx
 #: src/pages/Paywall.tsx
@@ -4427,6 +4778,27 @@ msgstr "Gestionar servidores MCP"
 #: src/pages/shell/bot-panel.tsx
 msgid "Manage other bots"
 msgstr "Gestionar otros bots"
+
+#. placeholder {0}: workspace.name
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Manage settings for {0}."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Manage workspace"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Manage workspace access"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Manage workspaces and member permissions across your organization."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Manage workspaces in the Ork desktop or mobile app, or open Ork Accounts in your browser."
+msgstr ""
 
 #: src/pages/SettingsOverlay.tsx
 msgid "Manage your organization, servers and people in Ork Accounts."
@@ -4527,6 +4899,8 @@ msgid "Meetings are not available on this server."
 msgstr ""
 
 #: src/lib/identity-display.ts
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
 msgid "Member"
 msgstr "Miembro"
 
@@ -4877,6 +5251,10 @@ msgstr "Necesita: {names}"
 msgid "Never ask"
 msgstr "No preguntar nunca"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Never used yet"
+msgstr ""
+
 #: src/components/VaultSettings.tsx
 #: src/pages/OrganizationVaultSettings.tsx
 #: src/pages/shell/chat-context.tsx
@@ -4918,6 +5296,10 @@ msgstr "Nuevo chat grupal"
 
 #: src/components/VaultSettings.tsx
 msgid "New login"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "New MCP token label"
 msgstr ""
 
 #: src/pages/shell/chat-context.tsx
@@ -4979,6 +5361,10 @@ msgstr "Siguientes secciones de configuración"
 msgid "No"
 msgstr ""
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "No active workspaces. Archived workspaces can be restored below."
+msgstr ""
+
 #: src/components/AuditLog.tsx
 msgid "No activity yet"
 msgstr ""
@@ -5008,11 +5394,19 @@ msgstr ""
 msgid "No bots match"
 msgstr "Ningún bot coincide"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "No description yet."
+msgstr ""
+
 #: src/components/AskCard.tsx
 #: src/components/OutgoingDraftCard.tsx
 #: src/components/SecretAskCard.tsx
 msgid "No longer active"
 msgstr "Ya no está activo"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "No mail accounts connected yet."
+msgstr ""
 
 #: src/pages/PluginsOverlay.tsx
 msgid "No managed app catalog is configured on this deployment."
@@ -5064,6 +5458,15 @@ msgstr "No se encontraron archivos de OpenClaw, Hermes ni un documento de agente
 #: src/components/pages/PagesList.tsx
 msgid "No pages match “{query}”."
 msgstr "Ninguna página coincide con «{query}»."
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "No people have access yet."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "No people to add"
+msgstr ""
 
 #: src/components/integrations/IntegrationSetup.tsx
 msgid "No remote MCP servers found"
@@ -5123,6 +5526,14 @@ msgstr ""
 #: src/pages/shell/use-routine-editor.ts
 msgid "No webhook key configured"
 msgstr "No webhook key configured"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "No workspace access"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "No workspaces yet."
+msgstr ""
 
 #: src/components/vault/VaultItemEditor.tsx
 msgid "None"
@@ -5302,6 +5713,7 @@ msgstr "Abrir en ventana completa"
 msgid "Open navigation"
 msgstr "Abrir navegación"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/SettingsOverlay.tsx
 msgid "Open Ork Accounts"
 msgstr ""
@@ -5337,6 +5749,7 @@ msgstr "Abre el diálogo de impresión del navegador. Elige Guardar como PDF com
 
 #: src/components/McpFormCard.tsx
 #: src/components/SignupSurvey.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/model-settings/connection-controls.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
@@ -5357,6 +5770,11 @@ msgstr "O pega una clave de API"
 msgid "Organization"
 msgstr "Organización"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Organization admin"
+msgstr ""
+
 #: src/pages/SettingsOverlay.tsx
 msgid "Organization administrators manage integrations in Ork Accounts."
 msgstr "Los administradores de la organización gestionan las integraciones en Ork Accounts."
@@ -5372,6 +5790,16 @@ msgstr ""
 #: src/pages/SettingsOverlay.tsx
 msgid "Organization integrations"
 msgstr "Integraciones de la organización"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Organization manager"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Organization member"
+msgstr ""
 
 #: src/pages/settings-nav.ts
 #: src/pages/SettingsOverlay.tsx
@@ -5399,6 +5827,11 @@ msgstr "Mensaje original no disponible"
 msgid "Ork credits"
 msgstr "Créditos de Ork"
 
+#. placeholder {0}: removingAccount.email
+#: src/pages/MailSettingsPanel.tsx
+msgid "Ork will delete encrypted credentials for {0}."
+msgstr ""
+
 #: src/pages/memory-providers/HonchoSettingsForm.tsx
 msgid "orkbot-shared and IDs starting with bot- are reserved for Ork."
 msgstr "orkbot-shared y los ID que empiezan con bot- están reservados para Ork."
@@ -5418,6 +5851,18 @@ msgstr ""
 
 #: src/components/OutgoingDraftCard.tsx
 msgid "Outgoing draft"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Outgoing mode"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Outgoing transport verified."
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Outlook / Office 365"
 msgstr ""
 
 #: src/pages/UsageSettingsPanel.tsx
@@ -5563,6 +6008,15 @@ msgstr ""
 msgid "Pending"
 msgstr "Pendiente"
 
+#. placeholder {0}: archiveTarget.name
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "People will lose access to {0}. Its data will be kept and you can restore it later."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "People with access"
+msgstr ""
+
 #: src/pages/UsageSettingsPanel.tsx
 msgid "Period"
 msgstr ""
@@ -5570,6 +6024,11 @@ msgstr ""
 #: src/pages/shell/bot-panel.tsx
 msgid "Permissions"
 msgstr "Permisos"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Person to add"
+msgstr ""
 
 #: src/pages/shell/agent-import.tsx
 msgid "Persona"
@@ -5683,6 +6142,10 @@ msgstr "Preferencias"
 msgid "Preparing update…"
 msgstr ""
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Preparing workspace"
+msgstr ""
+
 #: src/components/teach/TeachCaptureOverlay.tsx
 msgid "Press Shift+Escape to leave computer controls."
 msgstr "Pulsa Shift+Escape para salir de los controles del ordenador."
@@ -5760,6 +6223,10 @@ msgstr ""
 msgid "Provider"
 msgstr "Proveedor"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Provider preset"
+msgstr ""
+
 #: src/pages/model-settings/providers-section.tsx
 msgid "Providers"
 msgstr "Proveedores"
@@ -5784,6 +6251,7 @@ msgstr "Reacciones"
 msgid "Read replies aloud"
 msgstr "Leer respuestas en voz alta"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/import-status.ts
 msgid "Ready"
 msgstr "Listo"
@@ -5953,6 +6421,10 @@ msgstr "Rechazado"
 msgid "Rejecting…"
 msgstr "Rechazando…"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Relay Bearer API key"
+msgstr ""
+
 #: src/pages/shell/computer-release-actions.tsx
 msgid "Release control"
 msgstr "Ceder el control"
@@ -5967,6 +6439,7 @@ msgstr "Recargar"
 #: src/components/TrustedLinkSitesSettings.tsx
 #: src/components/vault/LoginFieldsInput.tsx
 #: src/components/vault/VaultItemDetail.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/ModelRoleSettings.tsx
 #: src/pages/PluginsOverlay.tsx
@@ -5975,9 +6448,11 @@ msgstr "Recargar"
 msgid "Remove"
 msgstr "Quitar"
 
+#. placeholder {0}: account.label
 #. placeholder {0}: attachment.file.name
 #. placeholder {0}: device.name
 #: src/components/ComputerDeviceSettings.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/shell/composer.tsx
 msgid "Remove {0}"
 msgstr "Quitar {0}"
@@ -5994,6 +6469,11 @@ msgstr "¿Quitar {secretName}? Los bots ya no podrán usarlo."
 #: src/components/TrustedLinkSitesSettings.tsx
 msgid "Remove {site}"
 msgstr "Quitar {site}"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Remove access"
+msgstr ""
 
 #: src/pages/RoutineEditor.tsx
 msgid "Remove change trigger"
@@ -6029,6 +6509,10 @@ msgstr "Quitar evento de Git"
 #: src/components/ModelHeadersEditor.tsx
 msgid "Remove header"
 msgstr "Eliminar encabezado"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Remove mail account?"
+msgstr ""
 
 #: src/pages/RoutineEditor.tsx
 msgid "Remove message trigger"
@@ -6190,6 +6674,7 @@ msgid "Restarting server…"
 msgstr ""
 
 #: src/components/InstructionSettings.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/archived-chats.tsx
 msgid "Restore"
 msgstr "Restaurar"
@@ -6214,6 +6699,10 @@ msgstr ""
 msgid "Restoring your workspace"
 msgstr "Restaurando tu espacio de trabajo"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Restoring…"
+msgstr ""
+
 #: src/components/AccountAccess.tsx
 #: src/components/AuditLog.tsx
 #: src/components/integrations/plugin-marketplace.tsx
@@ -6227,10 +6716,12 @@ msgstr "Restaurando tu espacio de trabajo"
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/onboarding/managed-model-setup.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/PluginsOverlay.tsx
 #: src/pages/PluginSubmissionsPanel.tsx
 #: src/pages/ServerAISettings.tsx
 #: src/pages/SettingsOverlay.tsx
+#: src/pages/shell/dialogs.tsx
 #: src/pages/SpaceSettingOverrides.tsx
 #: src/pages/UsageSettingsPanel.tsx
 msgid "Retry"
@@ -6280,6 +6771,7 @@ msgid "Review the link and participant consent before inviting your bot."
 msgstr ""
 
 #: src/pages/AdminAccessPage.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/MessagingSettingsPanel.tsx
 msgid "Revoke"
 msgstr "Revocar"
@@ -6389,6 +6881,10 @@ msgstr "Ventas y CRM"
 msgid "Same as {botName}"
 msgstr "Igual que {botName}"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Same as IMAP if empty"
+msgstr ""
+
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Same as main model"
 msgstr "Igual que el modelo principal"
@@ -6414,12 +6910,17 @@ msgstr "sábado"
 #: src/pages/model-settings/server-ai-account-form.tsx
 #: src/pages/model-settings/workspace-ai-account-form.tsx
 #: src/pages/ModelSettingsOverlay.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/RoutineEditor.tsx
 #: src/pages/shell/bot-panel.tsx
 #: src/pages/shell/dialogs.tsx
 #: src/pages/WorkspaceModelPolicy.tsx
 msgid "Save"
 msgstr "Guardar"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Save account"
+msgstr ""
 
 #: src/pages/model-settings/workspace-ai-account-form.tsx
 msgid "Save budget"
@@ -6464,10 +6965,12 @@ msgstr "Guardando..."
 #: src/components/teach/SkillDraftCard.tsx
 #: src/components/vault/VaultItemEditor.tsx
 #: src/pages/GroupPanel.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/model-settings/connection-controls.tsx
 #: src/pages/model-settings/providers-section.tsx
 #: src/pages/ModelSettingsOverlay.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/RoutineEditor.tsx
 #: src/pages/shell/dialogs.tsx
 #: src/pages/shell/meetings.tsx
@@ -6607,6 +7110,11 @@ msgstr ""
 msgid "Select a bot"
 msgstr "Selecciona un bot"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Select a person"
+msgstr ""
+
 #: src/pages/memory-providers/ConnectionModeFields.tsx
 msgid "Self-hosted"
 msgstr "Autoalojado"
@@ -6632,6 +7140,11 @@ msgstr "Enviar respuesta"
 msgid "Send as file"
 msgstr "Enviar como archivo"
 
+#. placeholder {0}: latestTest.send.error ?? "Unknown error"
+#: src/pages/MailSettingsPanel.tsx
+msgid "Send check failed: {0}"
+msgstr ""
+
 #: src/components/AccountAccess.tsx
 msgid "Send deletion code"
 msgstr "Enviar código de eliminación"
@@ -6652,6 +7165,10 @@ msgstr "Enviar enlace de restablecimiento"
 msgid "Send with Enter"
 msgstr "Enviar con Enter"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Sender display name"
+msgstr ""
+
 #: src/pages/shell/transcript.tsx
 msgid "Sending to group…"
 msgstr ""
@@ -6664,6 +7181,10 @@ msgstr ""
 #: src/pages/shell/transcript.tsx
 msgid "Sending…"
 msgstr "Enviando…"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Sends outgoing mail via HTTPS POST over port 443 with your Bearer token, bypassing outbound SMTP blocks."
+msgstr ""
 
 #: src/components/AskCard.tsx
 #: src/components/SecretAskCard.tsx
@@ -6695,6 +7216,10 @@ msgstr ""
 msgid "Server URL"
 msgstr "URL del servidor"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Set default"
+msgstr ""
+
 #: src/pages/WorkspaceModelPolicy.tsx
 msgid "Set workspace model"
 msgstr "Configurar modelo del espacio de trabajo"
@@ -6702,6 +7227,7 @@ msgstr "Configurar modelo del espacio de trabajo"
 #: src/components/call/CallCard.tsx
 #: src/components/SidebarFooter.tsx
 #: src/pages/MessagingSettingsPanel.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/SettingsOverlay.tsx
 #: src/pages/shell/keyboard-shortcuts-dialog.tsx
 #: src/pages/shell/shell-dialogs.tsx
@@ -6905,6 +7431,26 @@ msgstr "Slack no está activado"
 #: src/components/composer/HoldToTalk.tsx
 msgid "Slide up to lock"
 msgstr "Desliza hacia arriba para bloquear"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "SMTP"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "SMTP host"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "SMTP password"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "SMTP port"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "SMTP username"
+msgstr ""
 
 #: src/pages/BotContextMenu.tsx
 msgid "Snooze"
@@ -7126,6 +7672,10 @@ msgstr "Almacenado cifrado"
 msgid "Stream replies"
 msgstr "Transmitir respuestas"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Streamable HTTP endpoint"
+msgstr ""
+
 #: src/lib/identity-display.ts
 msgid "subagent"
 msgstr "subagente"
@@ -7251,6 +7801,7 @@ msgid "Template"
 msgstr ""
 
 #: src/components/teach/SkillDraftCard.tsx
+#: src/pages/MailSettingsPanel.tsx
 msgid "Test"
 msgstr "Probar"
 
@@ -7272,6 +7823,7 @@ msgid "Testing"
 msgstr "Pruebas"
 
 #: src/components/ModelConnectionPreflightNotice.tsx
+#: src/pages/MailSettingsPanel.tsx
 msgid "Testing…"
 msgstr "Probando…"
 
@@ -7300,6 +7852,10 @@ msgstr ""
 #: src/lib/model-connection-preflight.ts
 msgid "The connection timed out."
 msgstr "Se agotó el tiempo de conexión."
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "The last attempt failed. The server will retry; check its logs for details."
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/lib/run-error.ts
@@ -7486,6 +8042,11 @@ msgstr "No se pudo cargar esta página"
 msgid "This page isn't available"
 msgstr "Esta página no está disponible"
 
+#. placeholder {0}: workspace.name
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "This permanently deletes {0}, its bots, files, and other data from the server. This cannot be undone."
+msgstr ""
+
 #: src/components/AccountAccess.tsx
 msgid "This permanently deletes your account and data."
 msgstr "Esto elimina permanentemente tu cuenta y tus datos."
@@ -7600,6 +8161,10 @@ msgstr "Hoy"
 msgid "Toggle sidebar"
 msgstr "Mostrar u ocultar barra lateral"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Token label (e.g. Claude Desktop)"
+msgstr ""
+
 #: src/pages/BotContextMenu.tsx
 msgid "Tomorrow at 9"
 msgstr "Mañana a las 9"
@@ -7680,6 +8245,7 @@ msgstr "Sitios de confianza"
 #: src/components/ProtocolRecovery.tsx
 #: src/pages/ActivityList.tsx
 #: src/pages/Onboarding.tsx
+#: src/pages/OrganizationVaultSettings.tsx
 #: src/pages/SpaceSearch.tsx
 msgid "Try again"
 msgstr "Intentarlo de nuevo"
@@ -7696,6 +8262,11 @@ msgstr "martes"
 #: src/components/vault/VaultItemEditor.tsx
 msgid "Type"
 msgstr "Tipo"
+
+#. placeholder {0}: workspace.name
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Type {0} to confirm"
+msgstr ""
 
 #: src/pages/OrganizationSettingsPanel.tsx
 msgid "Type {name} to confirm"
@@ -7715,6 +8286,7 @@ msgstr "Escribe tu respuesta"
 msgid "Unassigned"
 msgstr "Sin asignar"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/ServerAISettings.tsx
 msgid "Unavailable"
 msgstr ""
@@ -7805,6 +8377,7 @@ msgstr "Progreso de la actualización"
 
 #: src/components/ProtocolRecovery.tsx
 #: src/lib/client-update.ts
+#: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Update required"
 msgstr "Actualización necesaria"
 
@@ -7875,6 +8448,10 @@ msgstr "Usar {hostLabel}"
 msgid "Use {oauthEnvReference} for the access token."
 msgstr "Usa {oauthEnvReference} para el token de acceso."
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Use 465 (TLS) or 587 (STARTTLS). If firewall blocks standard SMTP ports, try 2525 or switch to HTTPS Relay."
+msgstr ""
+
 #: src/components/McpFormCard.tsx
 msgid "Use a date and time with timezone, e.g. 2026-11-20T14:30:00+01:00"
 msgstr ""
@@ -7923,6 +8500,10 @@ msgstr ""
 #: src/pages/model-settings/space-bots-model.tsx
 msgid "Use space default"
 msgstr "Usar el predeterminado del espacio"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Use TLS for IMAP"
+msgstr ""
 
 #: src/pages/memory-providers/HonchoSettingsForm.tsx
 msgid "Use up to 512 letters, digits, _ or -."
@@ -8039,6 +8620,14 @@ msgstr ""
 msgid "Waiting for authorization."
 msgstr "Esperando la autorización."
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Waiting for the server to remove the workspace and its data."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Waiting for the server to stop and save the workspace."
+msgstr ""
+
 #: src/components/ServerUpdates.tsx
 msgid "Waiting for update status…"
 msgstr ""
@@ -8150,6 +8739,11 @@ msgstr "Qué devolver"
 msgid "What to watch"
 msgstr "Qué observar"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "What will your team use this workspace for?"
+msgstr ""
+
 #: src/pages/RoutineEditor.tsx
 msgid "When a webhook fires"
 msgstr "Cuando se dispara un webhook"
@@ -8188,6 +8782,10 @@ msgstr "No se hará"
 msgid "Work"
 msgstr "Trabajo"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Work inbox"
+msgstr ""
+
 #: src/pages/ActivityList.tsx
 msgid "Working"
 msgstr "Trabajando"
@@ -8213,6 +8811,16 @@ msgstr "Espacio de trabajo"
 msgid "Workspace access"
 msgstr ""
 
+#. placeholder {0}: person.name
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Workspace access for {0}"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Workspace administrator"
+msgstr ""
+
 #: src/pages/WorkspaceModelPolicy.tsx
 msgid "Workspace model"
 msgstr ""
@@ -8221,12 +8829,26 @@ msgstr ""
 msgid "Workspace monthly budget (USD)"
 msgstr "Presupuesto mensual del espacio de trabajo (USD)"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Workspace name"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Workspace settings"
+msgstr ""
+
 #: src/components/WorkspaceAccessGuard.tsx
 msgid "Workspace unavailable"
 msgstr ""
 
+#: src/pages/settings-nav.ts
+#: src/pages/SettingsOverlay.tsx
 #: src/pages/shell/workspace-rail.tsx
 msgid "Workspaces"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Workspaces are unavailable for this account."
 msgstr ""
 
 #: src/lib/roster-status.ts

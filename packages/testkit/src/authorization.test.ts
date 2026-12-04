@@ -740,6 +740,14 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["botSecrets/list"],
       ["botSecrets/put"],
       ["botSecrets/remove"],
+      ["mail/accounts/list"],
+      ["mail/accounts/create"],
+      ["mail/accounts/update"],
+      ["mail/accounts/remove"],
+      ["mail/accounts/test"],
+      ["mail/mcp/info"],
+      ["mail/mcp/createToken"],
+      ["mail/mcp/revokeToken"],
     ]);
 
     const results = await Promise.all(

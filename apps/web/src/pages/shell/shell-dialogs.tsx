@@ -3,7 +3,14 @@
 // Inherited Apache-2.0 material is preserved. Empty-space onboarding changes follow LICENSE.md.
 
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Bot, BotAvatarSet, BotSection, Group, Space } from "@orkbot/contracts";
+import type {
+  Bot,
+  BotAvatarSet,
+  BotSection,
+  Group,
+  ManagedWorkspaceCreateOptions,
+  Space,
+} from "@orkbot/contracts";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -139,7 +146,7 @@ export function ShellDialogs({
   paletteActions: CommandPaletteAction[];
 }) {
   const { t } = useLingui();
-  const workspaceOperation = useRef<{ name: string; id: string } | null>(null);
+  const workspaceOperation = useRef<{ fingerprint: string; id: string } | null>(null);
   const {
     deleteTarget,
     setDeleteTarget,
@@ -355,17 +362,25 @@ export function ShellDialogs({
 
       {newSpaceOpen ? (
         <NewSpaceDialog
+          managedWorkspace={managedWorkspace}
           onCancel={() => setNewSpaceOpen(false)}
-          onCreate={async (name) => {
+          loadPeople={
+            managedWorkspace
+              ? () => desktopBridge()?.accounts?.organizationPeople?.() ?? Promise.resolve(null)
+              : undefined
+          }
+          onCreate={async (name, options?: ManagedWorkspaceCreateOptions) => {
             if (managedWorkspace) {
               const desktop = desktopBridge();
               if (!desktop?.accounts?.createWorkspace || !desktop.server?.change)
                 throw new Error(t`Could not continue`);
-              if (workspaceOperation.current?.name !== name)
-                workspaceOperation.current = { name, id: crypto.randomUUID() };
+              const fingerprint = JSON.stringify([name, options]);
+              if (workspaceOperation.current?.fingerprint !== fingerprint)
+                workspaceOperation.current = { fingerprint, id: crypto.randomUUID() };
               const centralId = await desktop.accounts.createWorkspace(
                 name,
                 workspaceOperation.current.id,
+                options,
               );
               if (centralId) {
                 await desktop.server.change();

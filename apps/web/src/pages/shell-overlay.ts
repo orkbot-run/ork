@@ -5,6 +5,7 @@
 const SETTINGS_SECTIONS = [
   "general",
   "organization",
+  "organization-workspaces",
   "organization-models",
   "organization-vault",
   "organization-activity",
@@ -14,6 +15,7 @@ const SETTINGS_SECTIONS = [
   "voice",
   "confirmations",
   "vault",
+  "mail",
   "messaging",
   "wallet",
   "usage",

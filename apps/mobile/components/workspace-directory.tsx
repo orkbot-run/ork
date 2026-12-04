@@ -22,6 +22,7 @@ export function WorkspaceDirectory({
   entries,
   organizationId,
   pending,
+  mode = "servers",
   onOrganization,
   onDefault,
   onSelect,
@@ -30,12 +31,21 @@ export function WorkspaceDirectory({
   entries: AccountServer[];
   organizationId: string | null;
   pending: boolean;
+  mode?: "servers" | "workspaces";
   onOrganization(id: string): void;
   onDefault(id: string): void;
   onSelect(entry: AccountServer): void;
 }) {
   const { t } = useI18n();
   const organization = catalog.organizations.find((row) => row.id === organizationId);
+  const visibleServers =
+    organization?.servers.filter(
+      (server) =>
+        server.state !== "disconnected" &&
+        server.workspaces.some(
+          (workspace) => workspace.role !== null && workspace.state !== "disabled",
+        ),
+    ) ?? [];
   return (
     <View style={{ gap: 16 }}>
       <SettingsGroup>
@@ -66,58 +76,117 @@ export function WorkspaceDirectory({
           />
         ) : null}
       </SettingsGroup>
-      {organization?.servers
-        .filter(
-          (server) =>
-            server.state !== "disconnected" &&
-            server.workspaces.some((workspace) => workspace.role !== null),
-        )
-        .map((server) => (
-          <SettingsGroup key={server.id} label={server.name}>
-            {server.workspaces
-              .filter((workspace) => workspace.role !== null)
-              .map((workspace) => {
-                const entry = entries.find(
-                  (row) =>
-                    row.id === workspace.id &&
-                    (!row.workspace || row.workspace.serverId === server.id),
+      {mode === "servers" ? (
+        visibleServers.length > 0 ? (
+          <SettingsGroup>
+            {visibleServers.map((server) => {
+              const visibleWorkspaces = server.workspaces.filter(
+                (workspace) => workspace.role !== null && workspace.state !== "disabled",
+              );
+              const readyMatch = visibleWorkspaces
+                .map((workspace) => ({
+                  workspace,
+                  entry: entries.find(
+                    (row) =>
+                      row.id === workspace.id &&
+                      (!row.workspace || row.workspace.serverId === server.id),
+                  ),
+                }))
+                .find(
+                  ({ workspace, entry }) =>
+                    Boolean(entry) &&
+                    workspace.canOpen &&
+                    workspace.state === "ready" &&
+                    server.state === "ready",
                 );
-                const available =
-                  !!entry &&
-                  workspace.canOpen &&
-                  workspace.state === "ready" &&
-                  server.state === "ready";
-                return (
-                  <SettingsRow
-                    key={workspace.id}
-                    title={workspace.name || (entry ? displayApiHost(entry.url) : t("Workspace"))}
-                    value={
-                      server.state === "update-required"
+              return (
+                <SettingsRow
+                  key={server.id}
+                  title={
+                    server.name ||
+                    (readyMatch?.entry ? displayApiHost(readyMatch.entry.url) : t("Server"))
+                  }
+                  value={
+                    readyMatch
+                      ? undefined
+                      : server.state === "update-required"
                         ? t("Update server")
-                        : workspace.state === "provisioning"
-                          ? t("Preparing workspace")
-                          : !workspace.canOpen
+                        : visibleWorkspaces.some((workspace) => workspace.state === "provisioning")
+                          ? t("Preparing server")
+                          : visibleWorkspaces.every((workspace) => !workspace.canOpen)
                             ? t("Access required")
-                            : !entry
-                              ? t("Server unavailable")
-                              : undefined
-                    }
-                    disabled={pending || !available}
-                    onPress={available ? () => onSelect(entry!) : undefined}
-                    chevron={available ? "right" : undefined}
-                  />
-                );
-              })}
-            {!server.workspaces.length ? (
-              <SettingsRow title={t("No available workspaces")} disabled />
-            ) : null}
+                            : t("Server unavailable")
+                  }
+                  disabled={pending || !readyMatch}
+                  onPress={readyMatch ? () => onSelect(readyMatch.entry!) : undefined}
+                  chevron={readyMatch ? "right" : undefined}
+                />
+              );
+            })}
           </SettingsGroup>
-        ))}
-      {organization && !organization.servers.length ? (
-        <SettingsGroup>
-          <SettingsRow title={t("No servers connected")} disabled />
-        </SettingsGroup>
-      ) : null}
+        ) : organization ? (
+          <SettingsGroup>
+            <SettingsRow title={t("No servers connected")} disabled />
+          </SettingsGroup>
+        ) : null
+      ) : (
+        <>
+          {organization?.servers
+            .filter(
+              (server) =>
+                server.state !== "disconnected" &&
+                server.workspaces.some((workspace) => workspace.role !== null),
+            )
+            .map((server) => (
+              <SettingsGroup key={server.id} label={server.name}>
+                {server.workspaces
+                  .filter((workspace) => workspace.role !== null)
+                  .map((workspace) => {
+                    const entry = entries.find(
+                      (row) =>
+                        row.id === workspace.id &&
+                        (!row.workspace || row.workspace.serverId === server.id),
+                    );
+                    const available =
+                      !!entry &&
+                      workspace.canOpen &&
+                      workspace.state === "ready" &&
+                      server.state === "ready";
+                    return (
+                      <SettingsRow
+                        key={workspace.id}
+                        title={
+                          workspace.name || (entry ? displayApiHost(entry.url) : t("Workspace"))
+                        }
+                        value={
+                          server.state === "update-required"
+                            ? t("Update server")
+                            : workspace.state === "provisioning"
+                              ? t("Preparing workspace")
+                              : !workspace.canOpen
+                                ? t("Access required")
+                                : !entry
+                                  ? t("Server unavailable")
+                                  : undefined
+                        }
+                        disabled={pending || !available}
+                        onPress={available ? () => onSelect(entry!) : undefined}
+                        chevron={available ? "right" : undefined}
+                      />
+                    );
+                  })}
+                {!server.workspaces.length ? (
+                  <SettingsRow title={t("No available workspaces")} disabled />
+                ) : null}
+              </SettingsGroup>
+            ))}
+          {organization && !organization.servers.length ? (
+            <SettingsGroup>
+              <SettingsRow title={t("No servers connected")} disabled />
+            </SettingsGroup>
+          ) : null}
+        </>
+      )}
     </View>
   );
 }

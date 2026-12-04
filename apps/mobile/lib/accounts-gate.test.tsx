@@ -254,7 +254,7 @@ vi.mock("./account-servers", () => {
               role: "admin",
               servers: entries.map((entry: { id: string; url: string; name?: string }) => ({
                 id: entry.id,
-                name: "Server",
+                name: entry.name ?? new URL(entry.url).host,
                 state: "ready",
                 bindingVersion: 1,
                 keyFingerprint: "a".repeat(64),
@@ -2150,6 +2150,37 @@ it("switches a managed workspace through the existing scoped selection and saves
   expect(signOutAccounts).not.toHaveBeenCalled();
   expect(setDefaultAccountOrganization).not.toHaveBeenCalled();
   expect(selectionCompleted).toHaveBeenCalledOnce();
+});
+
+it("lists servers instead of workspaces when choosing a server and restores workspaces inside the server picker", async () => {
+  const workspace = managedDirectory(null);
+  const secondId = "00000000-0000-4000-8000-000000000098";
+  state.catalog!.organizations[1]!.servers[0]!.workspaces.push({
+    id: secondId,
+    name: "Second workspace",
+    state: "ready",
+    canOpen: true,
+    role: "member",
+  });
+  vi.mocked(accountServers).mockResolvedValue([
+    { ...remote, name: "Company workspace", workspace },
+    {
+      ...remote,
+      id: secondId,
+      name: "Second workspace",
+      workspace: { ...workspace, workspaceId: secondId },
+    },
+  ]);
+  await render();
+  await chooseOrganization(companyId);
+  expect(host.textContent).toContain("Company server");
+  expect(host.textContent).not.toContain("Company workspace");
+  expect(host.textContent).not.toContain("Second workspace");
+  await click("Company server");
+  expect(host.textContent).toContain("Product screen");
+  await click("Pick workspace");
+  expect(host.textContent).toContain("Company workspace");
+  expect(host.textContent).toContain("Second workspace");
 });
 
 it("lets the current session cancel an explicit picker during an Accounts outage without selecting another organization", async () => {

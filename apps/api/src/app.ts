@@ -79,6 +79,7 @@ import {
   isComposioEnabled,
   isMessagingSurfaceEnabled,
   isPipedreamEnabled,
+  MailMcpConnector,
   ManagedIntegrationConnector,
   McpConnector,
   McpOAuthBroker,
@@ -207,6 +208,7 @@ import { mountScriptAssets } from "#modules/content/script-assets";
 import { mountSharedPages } from "#modules/content/shared-pages";
 import { endUserDeviceSession, mountUserDeviceRoutes } from "#modules/devices/user-devices";
 import { pluginSubmissionRoutes } from "#modules/integrations/plugin-submissions";
+import { mountMailMcpHttpRoutes } from "#modules/mail/http";
 import { moveMcpArgsIntoSecrets } from "#modules/mcp/mcp-args-migration";
 import { mountMeetingWebhook } from "#modules/meetings/routes";
 import { configuredEmailProvider } from "#modules/messaging/email";
@@ -654,6 +656,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
       .providers()
       .filter((provider) => !composioOverride || provider.describe().id !== "composio"),
     mcp,
+    new MailMcpConnector(prisma, secrets, { allowPrivateEndpoint: env.mcpAllowPrivateEndpoint }),
     ...(installation ? [new ManagedIntegrationConnector(prisma, installation)] : []),
     ...connectorOverrides,
   ]);
@@ -1219,6 +1222,8 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     ["/api/v1/bots/*", "bot webhook"],
     ["/api/v1/messaging/*", "messaging webhook"],
     ["/api/v1/phone/*", "messaging webhook"],
+    ["/api/mcp/mail", "mail mcp endpoint"],
+    ["/api/mcp/mail/*", "mail mcp endpoint"],
   ] as const) {
     app.use(path, (_c, next) => runAsSystem(reason, next));
   }
@@ -1415,6 +1420,11 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
   );
   mountMeetingWebhook(app, { prisma, jobs, meetings });
   mountWebhookHttpRoutes(app, { prisma, secrets, events, jobs });
+  mountMailMcpHttpRoutes(app, {
+    prisma,
+    secrets,
+    allowPrivateEndpoint: env.mcpAllowPrivateEndpoint,
+  });
   if (billing && billingProvider) {
     mountBillingRoutes(app, {
       billing,

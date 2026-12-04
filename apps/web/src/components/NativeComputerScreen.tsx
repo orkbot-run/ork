@@ -85,7 +85,7 @@ export function NativeComputerScreen({
             screenWidth={frame.width}
             screenHeight={frame.height}
             send={scope.input}
-            onInputError={onError}
+            onInputError={() => undefined}
           />
         </>
       ) : (

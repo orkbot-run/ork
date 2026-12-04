@@ -372,6 +372,45 @@ fn active_document(app: &tauri::AppHandle) -> Option<native::Document> {
     state.sessions.current(&label)
 }
 
+fn ensure_current_workspace(
+    app: &tauri::AppHandle,
+    state: &DesktopState,
+    document: &native::Document,
+    authorization: &accounts::Authorization,
+    target: &server_directory::WorkspaceTarget,
+) -> Result<(), String> {
+    if !current_server_account(app, state, document, authorization)
+        || document_workspace(state, document, authorization)?.as_ref() != Some(target)
+    {
+        return Err("Could not continue".into());
+    }
+    Ok(())
+}
+
+async fn managed_workspace_context(
+    app: &tauri::AppHandle,
+    state: &DesktopState,
+    document: &native::Document,
+) -> Result<Option<(accounts::Authorization, server_directory::WorkspaceTarget)>, String> {
+    if installation_login::personal_credential(app, state, document)
+        .await?
+        .is_some()
+    {
+        return Ok(None);
+    }
+    let authorization = state
+        .accounts
+        .authorization(&server_directory::origin())
+        .await?;
+    if !current_server_account(app, state, document, &authorization) {
+        return Err("Could not continue".into());
+    }
+    let Some(target) = document_workspace(state, document, &authorization)? else {
+        return Ok(None);
+    };
+    Ok(Some((authorization, target)))
+}
+
 fn document_workspace(
     state: &DesktopState,
     document: &native::Document,
@@ -645,21 +684,15 @@ async fn native_command(
             serde_json::to_value(document_workspace(&state, &document, &authorization)?)
                 .map_err(|_| "Could not continue".into())
         }
-        Command::AccountsCreateWorkspace { name, operation_id } => {
-            if installation_login::personal_credential(&app, &state, &document)
-                .await?
-                .is_some()
-            {
-                return Ok(unit);
-            }
-            let authorization = state
-                .accounts
-                .authorization(&server_directory::origin())
-                .await?;
-            if !current_server_account(&app, &state, &document, &authorization) {
-                return Err("Could not continue".into());
-            }
-            let Some(target) = document_workspace(&state, &document, &authorization)? else {
+        Command::AccountsCreateWorkspace {
+            name,
+            operation_id,
+            description,
+            members,
+        } => {
+            let Some((authorization, target)) =
+                managed_workspace_context(&app, &state, &document).await?
+            else {
                 return Ok(unit);
             };
             let directory = server_directory::Directory::new()?;
@@ -669,28 +702,151 @@ async fn native_command(
                     &server_directory::device_id(&state.directory)?,
                 )
                 .await?;
-            if !current_server_account(&app, &state, &document, &authorization)
-                || document_workspace(&state, &document, &authorization)?.as_ref() != Some(&target)
-            {
-                return Err("Could not continue".into());
-            }
+            ensure_current_workspace(&app, &state, &document, &authorization, &target)?;
             if catalog.is_personal(&target)? {
                 return Ok(unit);
             }
             let id = directory
-                .create_workspace(
+                .create_workspace_with_options(
                     authorization.directory_bearer()?,
                     &target,
                     &operation_id,
                     &name,
+                    description.as_deref(),
+                    members.as_deref(),
                 )
                 .await?;
-            if !current_server_account(&app, &state, &document, &authorization)
-                || document_workspace(&state, &document, &authorization)?.as_ref() != Some(&target)
-            {
-                return Err("Could not continue".into());
-            }
+            ensure_current_workspace(&app, &state, &document, &authorization, &target)?;
             Ok(serde_json::json!(id))
+        }
+        Command::AccountsOrganizationWorkspaces => {
+            let Some((authorization, target)) =
+                managed_workspace_context(&app, &state, &document).await?
+            else {
+                return Ok(unit);
+            };
+            let directory = server_directory::Directory::new()?;
+            let workspaces = directory
+                .organization_workspaces(
+                    authorization.directory_bearer()?,
+                    &server_directory::device_id(&state.directory)?,
+                    &target,
+                )
+                .await?;
+            ensure_current_workspace(&app, &state, &document, &authorization, &target)?;
+            serde_json::to_value(workspaces).map_err(|_| "Could not continue".into())
+        }
+        Command::AccountsOrganizationPeople => {
+            let Some((authorization, target)) =
+                managed_workspace_context(&app, &state, &document).await?
+            else {
+                return Ok(unit);
+            };
+            let people = server_directory::Directory::new()?
+                .organization_people(authorization.directory_bearer()?, &target)
+                .await?;
+            ensure_current_workspace(&app, &state, &document, &authorization, &target)?;
+            serde_json::to_value(people).map_err(|_| "Could not continue".into())
+        }
+        Command::AccountsWorkspaceMembers { workspace_id } => {
+            let Some((authorization, target)) =
+                managed_workspace_context(&app, &state, &document).await?
+            else {
+                return Err("Could not continue".into());
+            };
+            let members = server_directory::Directory::new()?
+                .workspace_members(authorization.directory_bearer()?, &target, &workspace_id)
+                .await?;
+            ensure_current_workspace(&app, &state, &document, &authorization, &target)?;
+            serde_json::to_value(members).map_err(|_| "Could not continue".into())
+        }
+        Command::AccountsSetWorkspaceMember {
+            workspace_id,
+            user_id,
+            role,
+        } => {
+            let Some((authorization, target)) =
+                managed_workspace_context(&app, &state, &document).await?
+            else {
+                return Err("Could not continue".into());
+            };
+            server_directory::Directory::new()?
+                .set_workspace_member(
+                    authorization.directory_bearer()?,
+                    &target,
+                    &workspace_id,
+                    &user_id,
+                    role.as_deref(),
+                )
+                .await?;
+            ensure_current_workspace(&app, &state, &document, &authorization, &target)?;
+            Ok(unit)
+        }
+        Command::AccountsUpdateWorkspace {
+            workspace_id,
+            name,
+            description,
+        } => {
+            let Some((authorization, target)) =
+                managed_workspace_context(&app, &state, &document).await?
+            else {
+                return Err("Could not continue".into());
+            };
+            server_directory::Directory::new()?
+                .update_workspace(
+                    authorization.directory_bearer()?,
+                    &target,
+                    &workspace_id,
+                    name.as_deref(),
+                    description.as_deref(),
+                )
+                .await?;
+            ensure_current_workspace(&app, &state, &document, &authorization, &target)?;
+            Ok(unit)
+        }
+        Command::AccountsArchiveWorkspace { workspace_id } => {
+            let Some((authorization, target)) =
+                managed_workspace_context(&app, &state, &document).await?
+            else {
+                return Err("Could not continue".into());
+            };
+            server_directory::Directory::new()?
+                .archive_workspace(authorization.directory_bearer()?, &target, &workspace_id)
+                .await?;
+            ensure_current_workspace(&app, &state, &document, &authorization, &target)?;
+            Ok(unit)
+        }
+        Command::AccountsRestoreWorkspace { workspace_id } => {
+            let Some((authorization, target)) =
+                managed_workspace_context(&app, &state, &document).await?
+            else {
+                return Err("Could not continue".into());
+            };
+            server_directory::Directory::new()?
+                .restore_workspace(authorization.directory_bearer()?, &target, &workspace_id)
+                .await?;
+            ensure_current_workspace(&app, &state, &document, &authorization, &target)?;
+            Ok(unit)
+        }
+        Command::AccountsDeleteWorkspace {
+            workspace_id,
+            confirmation,
+        } => {
+            let Some((authorization, target)) =
+                managed_workspace_context(&app, &state, &document).await?
+            else {
+                return Err("Could not continue".into());
+            };
+            server_directory::Directory::new()?
+                .delete_workspace(
+                    authorization.directory_bearer()?,
+                    &target,
+                    &workspace_id,
+                    &confirmation,
+                )
+                .await?;
+            ensure_current_workspace(&app, &state, &document, &authorization, &target)?;
+            Ok(unit)
         }
         Command::AccountsWorkspaceAccess => {
             if installation_login::personal_credential(&app, &state, &document)

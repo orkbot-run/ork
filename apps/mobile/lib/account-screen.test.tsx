@@ -550,6 +550,7 @@ it.each([false, true])(
         "Voice",
         "Approvals",
         "Vault",
+        "Mail",
         "Integrations",
         "Skills",
         "Memory",

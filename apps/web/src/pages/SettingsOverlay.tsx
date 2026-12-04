@@ -28,6 +28,7 @@ import {
   UpdatesSettingsPanel,
 } from "./AccountSettingsOverlay";
 import { BillingSettingsPanel } from "./BillingSettingsPanel";
+import { MailSettingsPanel } from "./MailSettingsPanel";
 import { MemorySettingsOverlay } from "./MemorySettingsOverlay";
 import { MessagingSettingsPanel } from "./MessagingSettingsPanel";
 import { ModelSettingsOverlay } from "./ModelSettingsOverlay";
@@ -36,6 +37,7 @@ import {
   OrganizationSettingsPanel,
 } from "./OrganizationSettingsPanel";
 import { OrganizationVaultSettings } from "./OrganizationVaultSettings";
+import { OrganizationWorkspacesSettings } from "./OrganizationWorkspacesSettings";
 import { PaymentWalletSettingsPanel } from "./PaymentWalletSettingsPanel";
 import { ServerAISettings } from "./ServerAISettings";
 import { SpaceSettingsPanel } from "./SpaceSettingsPanel";
@@ -216,6 +218,7 @@ export function SettingsOverlay({
   const organizationScope =
     modelPolicy.data?.managed === true &&
     (section === "organization" ||
+      section === "organization-workspaces" ||
       section === "organization-models" ||
       section === "organization-vault" ||
       section === "organization-activity");
@@ -223,9 +226,11 @@ export function SettingsOverlay({
     ? allNavItems.filter((item) =>
         organizationScope
           ? item.id === "organization" ||
+            item.id === "organization-workspaces" ||
             item.id === "organization-models" ||
             item.id === "organization-vault"
           : item.id !== "organization" &&
+            item.id !== "organization-workspaces" &&
             item.id !== "organization-models" &&
             item.id !== "organization-vault",
       )
@@ -557,12 +562,20 @@ export function SettingsOverlay({
                         <Button
                           variant="outline"
                           className="w-fit"
+                          onClick={() => onSectionChange("organization-workspaces")}
+                        >{t`Workspaces`}</Button>
+                        <Button
+                          variant="outline"
+                          className="w-fit"
                           onClick={() => onSectionChange("organization-models")}
                         >{t`Organization models`}</Button>
                       </div>
                     ) : (
                       <OrganizationSettingsPanel onBusyChange={setVoiceBusy} />
                     )
+                  ) : null}
+                  {section === "organization-workspaces" && modelPolicy.data?.managed ? (
+                    <OrganizationWorkspacesSettings accountsUrl={accountsUrl} />
                   ) : null}
                   {section === "organization-models" && modelPolicy.data?.managed ? (
                     <ServerAISettings embedded onClose={requestClose} />
@@ -589,6 +602,7 @@ export function SettingsOverlay({
                   ) : null}
                   {section === "confirmations" ? <ApprovalRulesSettings scope="account" /> : null}
                   {section === "vault" ? <VaultSettings scope="account" /> : null}
+                  {section === "mail" ? <MailSettingsPanel /> : null}
                   {section === "messaging" && messagingEnabled ? <MessagingSettingsPanel /> : null}
                   {section === "wallet" && paymentWalletProvider ? (
                     <PaymentWalletSettingsPanel provider={paymentWalletProvider} />

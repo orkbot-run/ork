@@ -203,6 +203,7 @@ export function narrateTool(toolName: string): string | null {
     [/^(grep|search|glob|find)$/, "searching"],
     [/^(web_?search|websearch)$/, "searching the web"],
     [/^(web_?fetch|fetch)$/, "reading a page"],
+    [/^computer_screenshot$/, "taking a screenshot"],
     [/^(screenshot|computer_observe)$/, "looking at the screen"],
     [/^(browser_navigate|browser_snapshot|browser_act)$/, "using the page"],
     [/^(click|type_text|press_key|scroll|computer_batch|computer_act)$/, "using the computer"],

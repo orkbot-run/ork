@@ -1622,6 +1622,11 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
         const graphicalToolsAllowed = graphical && acceptsImages && !heldForTakeover;
         const pageBrowserAllowed =
           graphical && browser.describe().capabilities.page && !heldForTakeover;
+        const computerScreenshotAllowed =
+          graphical &&
+          !heldForTakeover &&
+          Boolean(deps.artifacts) &&
+          !isBackgroundRunTrigger(run.trigger);
         const disabledBuiltinTools = disabledBuiltinToolSet(bot.disabledBuiltinTools);
         const userComputerOwnerId =
           run.centralWorkspaceId || thread.groupId || thread.externalConversationId
@@ -1699,6 +1704,7 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
             historyRetrievalEnabled: contextStrategy !== "current",
             graphicalToolsAllowed,
             pageBrowserAllowed,
+            computerScreenshotAllowed,
             groupId: thread.groupId,
             hasOtherGroups: Boolean(groupDirectory),
             trigger: run.trigger,
@@ -1927,6 +1933,7 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
             graphical,
             graphicalToolsAllowed,
             pageBrowserAllowed,
+            screenshotAllowed: computerScreenshotAllowed,
             acceptsImages,
             heldForTakeover,
           },
@@ -2286,6 +2293,7 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
                 historyRetrievalEnabled: contextStrategy !== "current",
                 computerInstruction,
                 pageBrowserAllowed,
+                computerScreenshotAllowed,
                 taskCatalogInstruction,
                 workspaceInstruction,
                 agentEnvironmentInstruction,

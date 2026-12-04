@@ -98,6 +98,8 @@ model User {
   devices                     UserDevice[]
 
   meetingSessions MeetingSession[]
+  mailAccounts    MailAccount[]
+  mailMcpTokens   MailMcpToken[]
 
   @@unique([email])
   @@map("user")
@@ -542,6 +544,8 @@ model Space {
 
   meetingSessions MeetingSession[]
   meetingDailyUsage MeetingDailyUsage[]
+  mailAccounts    MailAccount[]
+  mailMcpTokens   MailMcpToken[]
 
   @@unique([id, organizationId])
   @@index([admissionWorkspaceId])
@@ -1909,9 +1913,60 @@ model Secret {
   spaceMemoryConfig SpaceMemoryConfig?
   agentSecret       AgentSecret?
   pageShare         Page?
+  mailAccounts      MailAccount[]
 
   @@index([userId, spaceId])
   @@map("secrets")
+}
+
+model MailAccount {
+  id            String    @id @default(cuid())
+  spaceId       String
+  space         Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label         String
+  email         String
+  displayName   String    @default("")
+  imapHost      String
+  imapPort      Int       @default(993)
+  imapSecure    Boolean   @default(true)
+  imapUsername  String
+  sendMode      String    @default("smtp")
+  smtpHost      String?
+  smtpPort      Int?
+  smtpSecure    Boolean   @default(true)
+  smtpUsername  String?
+  relayUrl      String?
+  secretId      String
+  secret        Secret    @relation(fields: [secretId], references: [id], onDelete: Cascade)
+  enabled       Boolean   @default(true)
+  isDefault     Boolean   @default(false)
+  lastCheckedAt DateTime?
+  lastStatus    String    @default("unknown")
+  lastError     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([spaceId, userId, email])
+  @@index([spaceId, userId])
+  @@map("mail_accounts")
+}
+
+model MailMcpToken {
+  id          String    @id @default(cuid())
+  spaceId     String
+  space       Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label       String    @default("Default")
+  tokenPrefix String
+  tokenHash   String    @unique
+  lastUsedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([spaceId, userId])
+  @@map("mail_mcp_tokens")
 }
 
 model McpServer {
