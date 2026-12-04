@@ -74,7 +74,7 @@ export { HEARTBEAT_MS, SESSION_RECHECK_MS } from "./routes/shared.js";
 
 export interface RouterDeps {
   workspaceAuthority?: Pick<WorkspaceAuthority, "session"> &
-    Partial<Pick<WorkspaceAuthority, "spaceAccessStatus">>;
+    Partial<Pick<WorkspaceAuthority, "spaceAccessStatus" | "synchronize">>;
   serverAI?: ServerAICatalog;
   serverAIModels?: ServerAIModels;
   serverUpdates?: ServerUpdatesService;

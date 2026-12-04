@@ -46,8 +46,25 @@ export function organizationVaultRoutes({ deps, authed }: RouterContext) {
       ),
       context: authed.organizationVault.context.handler(({ context }) =>
         guarded(async () => {
-          const policy = await organizationVaultPolicy(deps.prisma, context.actor);
-          return { kind: policy.kind };
+          const resolve = () => organizationVaultPolicy(deps.prisma, context.actor);
+          let policy: Awaited<ReturnType<typeof organizationVaultPolicy>> | null = null;
+          let policyError: unknown;
+          try {
+            policy = await resolve();
+          } catch (error) {
+            policyError = error;
+          }
+          if ((!policy || policy.kind === "unverified") && deps.workspaceAuthority?.synchronize) {
+            try {
+              await deps.workspaceAuthority.synchronize();
+              policy = await resolve();
+              policyError = undefined;
+            } catch (error) {
+              if (!policy) policyError = error;
+            }
+          }
+          if (policyError) throw policyError;
+          return { kind: policy!.kind };
         }),
       ),
       list: authed.organizationVault.list.handler(({ context }) =>

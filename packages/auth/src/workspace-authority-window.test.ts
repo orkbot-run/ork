@@ -129,4 +129,26 @@ describe("workspace authority window", () => {
     expect(finished.signal.aborted).toBe(false);
     expect(authority.watch(workspaceId, "participant", revision).signal.aborted).toBe(true);
   });
+
+  it("tracks the verified organizationType while the window is active and clears on expiry or revocation", () => {
+    expect(authority.organizationType(workspaceId)).toBeUndefined();
+    const start = performance.now();
+    authority.apply(projection(), start);
+    expect(authority.organizationType(workspaceId)).toBeUndefined();
+
+    vi.advanceTimersByTime(1);
+    authority.apply({ ...projection(undefined, 2), organizationType: "shared" }, performance.now());
+    expect(authority.organizationType(workspaceId)).toBe("shared");
+
+    vi.advanceTimersByTime(300_000);
+    expect(authority.organizationType(workspaceId)).toBeUndefined();
+
+    authority.apply(
+      { ...projection(undefined, 3), organizationType: "personal" },
+      performance.now(),
+    );
+    expect(authority.organizationType(workspaceId)).toBe("personal");
+    authority.revoke(workspaceId);
+    expect(authority.organizationType(workspaceId)).toBeUndefined();
+  });
 });
