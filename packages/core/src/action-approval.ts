@@ -2,6 +2,7 @@ import type { ActionApprovalRule as StoredActionApprovalRule } from "@orkbot/con
 
 const APPROVAL_EXEMPT_TOOLS = new Set([
   "computer_observe",
+  "computer_screenshot",
   "computer_act",
   "browser_navigate",
   "browser_snapshot",

@@ -324,6 +324,7 @@ function toolActivity(
   }
   if (toolName === "add_mcp_server") return `Connecting MCP server: ${detail(record.name)}`;
   if (toolName === "computer_observe") return "Looking at the screen";
+  if (toolName === "computer_screenshot") return "Taking a screenshot";
   if (toolName === "browser_navigate")
     return `Opening page: ${detail(redactActivityUrl(record.url))}`;
   if (toolName === "browser_snapshot") return "Reading the page";

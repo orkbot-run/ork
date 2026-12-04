@@ -78,6 +78,7 @@ describe("toolRequiresApproval", () => {
     for (const name of [
       "list_files",
       "computer_observe",
+      "computer_screenshot",
       "read_file",
       "write_file",
       "shell",

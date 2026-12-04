@@ -302,12 +302,16 @@ function userComputerInstruction(
 function toolUsageLine(parts: {
   computerInstruction: string;
   pageBrowserAllowed: boolean;
+  computerScreenshotAllowed?: boolean;
   disabledBuiltinTools?: ReadonlySet<string>;
   followUpsOffered?: boolean;
 }): string {
   const disabled = parts.disabledBuiltinTools;
   const clauses = [
     pageWorkClause(parts.pageBrowserAllowed, disabled),
+    parts.computerScreenshotAllowed && builtinOffered(disabled, "computer_screenshot")
+      ? "Use computer_screenshot only when the user explicitly asks for a screenshot of the computer; never take, attach, or offer screenshots on your own."
+      : undefined,
     webLookupClause(disabled),
     ...secretGuidance(disabled),
     builtinOffered(disabled, "connect_app")
@@ -344,6 +348,7 @@ export function userTurnInstructions(parts: {
   historyRetrievalEnabled?: boolean;
   computerInstruction: string;
   pageBrowserAllowed: boolean;
+  computerScreenshotAllowed?: boolean;
   taskCatalogInstruction?: string;
   workspaceInstruction: string;
   agentEnvironmentInstruction: string | undefined;

@@ -231,6 +231,7 @@ export interface RunComputerContext {
   graphical: boolean;
   graphicalToolsAllowed: boolean;
   pageBrowserAllowed: boolean;
+  screenshotAllowed: boolean;
   acceptsImages: boolean;
   heldForTakeover: boolean;
 }

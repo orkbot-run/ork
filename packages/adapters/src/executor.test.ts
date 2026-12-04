@@ -534,6 +534,31 @@ describe("run tool selection", () => {
     expect(toolNames("user")).toContain("task_catalog");
   });
 
+  it("offers computer_screenshot only when allowed on foreground interactive runs", () => {
+    const select = (
+      trigger: string,
+      computerScreenshotAllowed: boolean,
+      disabledBuiltinTools?: string[],
+    ) =>
+      selectBuiltinToolsForRun({
+        graphicalToolsAllowed: true,
+        pageBrowserAllowed: true,
+        computerScreenshotAllowed,
+        groupId: null,
+        trigger,
+        semanticMemoryEnabled: false,
+        messagingChannelRun: false,
+        disabledBuiltinTools,
+      }).map((tool) => tool.name);
+
+    expect(select("user", true)).toContain("computer_screenshot");
+    expect(select("user", false)).not.toContain("computer_screenshot");
+    expect(select("user", true, ["computer_screenshot"])).not.toContain("computer_screenshot");
+    for (const trigger of ["tickets", "background_helper"]) {
+      expect(select(trigger, true)).not.toContain("computer_screenshot");
+    }
+  });
+
   it("offers self-set follow-ups only on runs the owner started, with tools to track them", () => {
     const offered = (trigger: string, disabledBuiltinTools?: string[], followUpFromUser = true) =>
       followUpsOffered(
@@ -1621,6 +1646,30 @@ describe("userTurnInstructions", () => {
     expect(offered).toContain("complete it and schedule_cancel its follow-up");
     expect(toolLine(false)).toBe(computerLine);
     expect(toolLine()).toBe(computerLine);
+  });
+
+  it("includes explicit-request-only screenshot guidance only when computer_screenshot is enabled", () => {
+    const line = (computerScreenshotAllowed?: boolean, disabled?: string[]) =>
+      userTurnInstructions({
+        ...base,
+        computerScreenshotAllowed,
+        disabledBuiltinTools: disabled ? new Set(disabled) : undefined,
+        groupContext: undefined,
+        messagingContext: undefined,
+        redactedMemoryContext: undefined,
+        redactedScratchpadContext: undefined,
+        hasHistoricalContext: false,
+        agentEnvironmentInstruction: undefined,
+        botDirectory: undefined,
+        pluginLine: undefined,
+        agentSkillsLine: undefined,
+        taughtSkillsLine: undefined,
+      }).filter(Boolean)[1]!;
+    expect(line(true)).toContain(
+      "Use computer_screenshot only when the user explicitly asks for a screenshot of the computer; never take, attach, or offer screenshots on your own.",
+    );
+    expect(line(false)).not.toContain("computer_screenshot");
+    expect(line(true, ["computer_screenshot"])).not.toContain("computer_screenshot");
   });
 
   it("states bot management rules only when the run is offered bot management write tools", () => {

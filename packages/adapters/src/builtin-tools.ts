@@ -349,6 +349,26 @@ export const builtinAgentTools: ConnectorTool[] = [
     inputSchema: { type: "object", properties: {} },
   },
   {
+    name: "computer_screenshot",
+    description:
+      "Capture the current screen of this bot's computer and attach the screenshot image to the chat. Call this ONLY when the user explicitly asks for a screenshot or to see the screen. Never take, attach, or offer screenshots proactively.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: {
+          type: "string",
+          maxLength: 200,
+          description: "Optional display filename for the screenshot attachment.",
+        },
+        description: {
+          type: "string",
+          maxLength: 500,
+          description: "Optional short caption describing what the screenshot shows.",
+        },
+      },
+    },
+  },
+  {
     name: "computer_act",
     description:
       "Perform up to 24 ordered desktop actions on this bot's computer and return the resulting screen. Batch only predictable actions; stop before an outcome you need to inspect. Action kinds: click, move, down, up, type, key, scroll, wait, focus (raises the application's window, launching it if absent). Scroll turns the wheel at x,y; put them on the area to scroll, as for a click. Without them it scrolls wherever the pointer is. Direction up, down, left or right; amount 1-20 wheel notches, default 3.",
