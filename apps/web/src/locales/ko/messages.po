@@ -532,8 +532,10 @@ msgstr ""
 #: src/components/integrations/plugin-marketplace.tsx
 #: src/components/SecretAskCard.tsx
 #: src/pages/McpServersOverlay.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/PluginsOverlay.tsx
 #: src/pages/ScratchpadSection.tsx
+#: src/pages/shell/dialogs.tsx
 msgid "Add"
 msgstr "추가"
 
@@ -561,6 +563,11 @@ msgstr ""
 #: src/components/PasskeyOffer.tsx
 msgid "Add a passkey for faster sign-in?"
 msgstr "더 빠르게 로그인하도록 패스키를 추가할까요?"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Add a person"
+msgstr ""
 
 #: src/pages/shell/use-routine-editor.ts
 msgid "Add a run time for this one-shot."
@@ -690,6 +697,16 @@ msgstr ""
 
 #: src/components/vault/VaultItemEditor.tsx
 msgid "Address line 2"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Admin"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Admin · automatic"
 msgstr ""
 
 #: src/pages/PluginsOverlay.tsx
@@ -983,16 +1000,46 @@ msgid "Apps"
 msgstr "앱"
 
 #: src/pages/BotContextMenu.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Archive"
 msgstr "보관"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Archive this workspace or permanently delete its data."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Archive workspace"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Archive workspace?"
+msgstr ""
 
 #: src/pages/shell/message-view.tsx
 msgid "archived"
 msgstr "보관됨"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/archived-chats.tsx
 msgid "Archived"
 msgstr "보관됨"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Archived workspaces"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Archived workspaces keep their data and can be restored."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Archiving is paused because this computer's provider cannot preserve its complete disk when stopped."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Archiving…"
+msgstr ""
 
 #: src/pages/McpServersOverlay.tsx
 msgid "Arguments"
@@ -1117,10 +1164,12 @@ msgstr "아바타 스튜디오"
 #: src/pages/Board.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/NavLinkPage.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/PluginsOverlay.tsx
 #: src/pages/RoutineEditor.tsx
 #: src/pages/SettingsOverlay.tsx
 #: src/pages/shell/agent-import.tsx
+#: src/pages/shell/dialogs.tsx
 msgid "Back"
 msgstr "뒤로"
 
@@ -1343,6 +1392,7 @@ msgstr "이미지를 읽을 수 없음"
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/OrganizationSettingsPanel.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/PaymentWalletSettingsPanel.tsx
 #: src/pages/PluginSubmissionsPanel.tsx
 #: src/pages/shell/create-bot-dialog.tsx
@@ -1589,8 +1639,23 @@ msgstr ""
 msgid "Choose which workspaces can use this secret."
 msgstr ""
 
+#. placeholder {0}: name.trim()
+#. placeholder {0}: workspace.name
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Choose who can access {0}. Organization admins and managers always have access."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Choose who can access this workspace. Organization admins and managers always have access."
+msgstr ""
+
 #: src/components/WorkspaceAccessGuard.tsx
 msgid "Choose workspace"
+msgstr ""
+
+#: src/pages/shell/dialogs.tsx
+msgid "Choose workspace access"
 msgstr ""
 
 #: src/components/vault/VaultItemEditor.tsx
@@ -1980,6 +2045,10 @@ msgstr ""
 msgid "Connected, but could not refresh."
 msgstr "연결되었지만 새로 고치지 못했습니다."
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Connecting server"
+msgstr ""
+
 #: src/components/integrations/plugin-marketplace.tsx
 #: src/components/NativeComputerScreen.tsx
 #: src/pages/McpServersOverlay.tsx
@@ -2040,6 +2109,7 @@ msgstr "컨텍스트 한도"
 #: src/components/vault/VaultItemEditor.tsx
 #: src/pages/Auth.tsx
 #: src/pages/Onboarding.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/agent-import.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Continue"
@@ -2127,6 +2197,10 @@ msgstr ""
 #: src/pages/shell/message-cards.tsx
 msgid "Could not approve this server"
 msgstr "서버를 승인하지 못했습니다."
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Could not archive workspace."
+msgstr ""
 
 #: src/pages/shell/message-cards.tsx
 msgid "Could not authorize this app"
@@ -2254,6 +2328,10 @@ msgstr "섹션을 만들지 못했습니다."
 msgid "Could not create space"
 msgstr "스페이스를 만들 수 없습니다"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Could not create workspace."
+msgstr ""
+
 #: src/pages/Onboarding.tsx
 msgid "Could not create your bot"
 msgstr "Bot을 만들지 못했습니다."
@@ -2292,6 +2370,10 @@ msgstr ""
 
 #: src/pages/Artifacts.tsx
 msgid "Could not delete this artifact."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Could not delete workspace."
 msgstr ""
 
 #: src/pages/MemorySettingsOverlay.tsx
@@ -2405,6 +2487,11 @@ msgstr "MCP 서버 목록을 불러오지 못했습니다."
 msgid "Could not load model settings"
 msgstr "AI 모델 설정을 불러오지 못했습니다."
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Could not load organization people."
+msgstr ""
+
 #: src/pages/SettingsOverlay.tsx
 msgid "Could not load organization settings."
 msgstr ""
@@ -2452,11 +2539,16 @@ msgid "Could not load webhook key"
 msgstr "Could not load webhook key"
 
 #: src/pages/OrganizationVaultSettings.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Could not load workspace access."
 msgstr ""
 
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Could not load workspace model settings."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Could not load workspaces."
 msgstr ""
 
 #: src/lib/sign-out.ts
@@ -2573,6 +2665,10 @@ msgstr "차트를 만들지 못했습니다."
 #: src/pages/Auth.tsx
 msgid "Could not reset password"
 msgstr "비밀번호를 재설정할 수 없습니다"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Could not restore workspace."
+msgstr ""
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not revoke connection"
@@ -2744,6 +2840,14 @@ msgstr "반응을 업데이트할 수 없습니다"
 msgid "Could not update the default memory scope"
 msgstr "기본 기억 범위를 변경하지 못했습니다."
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Could not update workspace access."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Could not update workspace."
+msgstr ""
+
 #: src/pages/OrganizationVaultSettings.tsx
 msgid "Could not verify this organization. Sign in again and try again."
 msgstr ""
@@ -2830,6 +2934,7 @@ msgstr "자동 실행 만들기"
 msgid "Create space"
 msgstr "스페이스 만들기"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/workspace-rail.tsx
 msgid "Create workspace"
 msgstr ""
@@ -2843,6 +2948,7 @@ msgid "Created"
 msgstr "생성됨"
 
 #: src/pages/GroupPanel.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/agent-import.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Creating…"
@@ -2998,6 +3104,7 @@ msgstr "기본 기억 범위"
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/OrganizationSettingsPanel.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/RoutineEditor.tsx
 #: src/pages/shell/archived-chats.tsx
 #: src/pages/shell/dialogs.tsx
@@ -3050,6 +3157,10 @@ msgstr "기억도 함께 삭제"
 msgid "Delete organization"
 msgstr "조직 삭제"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Delete permanently"
+msgstr ""
+
 #: src/pages/shell/sidebar-roster.tsx
 msgid "Delete section"
 msgstr "섹션 삭제"
@@ -3067,6 +3178,14 @@ msgstr ""
 msgid "Delete this Space's credentials?"
 msgstr "이 스페이스의 자격 증명을 삭제할까요?"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Delete workspace"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Delete workspace?"
+msgstr ""
+
 #: src/pages/shell/message-view.tsx
 msgid "deleted"
 msgstr "삭제됨"
@@ -3082,6 +3201,7 @@ msgstr ""
 #: src/components/PasskeySettings.tsx
 #: src/pages/Artifacts.tsx
 #: src/pages/OrganizationSettingsPanel.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Deleting…"
 msgstr "삭제 중…"
@@ -3089,6 +3209,10 @@ msgstr "삭제 중…"
 #: src/components/AccountAccess.tsx
 msgid "Deletion code"
 msgstr "삭제 코드"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Deletion is paused because this workspace uses external memory that cannot yet be erased safely."
+msgstr ""
 
 #: src/components/AskCard.tsx
 #: src/components/AuditLog.tsx
@@ -3101,7 +3225,9 @@ msgid "Deny"
 msgstr "거부"
 
 #: src/pages/Board.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/agent-import.tsx
+#: src/pages/shell/dialogs.tsx
 msgid "Description"
 msgstr "설명"
 
@@ -3299,6 +3425,10 @@ msgstr "이미지를 끌어다 놓거나 붙여넣으세요"
 #: src/pages/BotContextMenu.tsx
 msgid "Duplicate"
 msgstr "복제"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "e.g. Product team"
+msgstr ""
 
 #: src/pages/McpServersOverlay.tsx
 msgid "Each name can be used once."
@@ -3775,6 +3905,10 @@ msgstr "Git 이벤트"
 #: src/components/InviteDialog.tsx
 msgid "Give a friend {weeks} weeks free"
 msgstr "친구에게 {weeks}주 무료 선물하기"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Give your workspace a name and an optional description."
+msgstr ""
 
 #: src/pages/NotFound.tsx
 msgid "Go home"
@@ -4306,6 +4440,11 @@ msgstr "기억 설정을 불러오는 중…"
 msgid "Loading model catalog…"
 msgstr "모델 목록을 불러오는 중…"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Loading organization people…"
+msgstr ""
+
 #: src/pages/SettingsOverlay.tsx
 msgid "Loading organization settings…"
 msgstr ""
@@ -4332,9 +4471,17 @@ msgstr ""
 msgid "Loading voice providers…"
 msgstr "음성 서비스를 불러오는 중…"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Loading workspace access…"
+msgstr ""
+
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/shell/bot-panel.tsx
 msgid "Loading workspace model…"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Loading workspaces…"
 msgstr ""
 
 #: src/components/AuditLog.tsx
@@ -4410,6 +4557,10 @@ msgstr "관리"
 msgid "Manage {0}"
 msgstr "{0} 관리"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Manage access"
+msgstr ""
+
 #: src/components/BillingRecovery.tsx
 #: src/components/ModelCredits.tsx
 #: src/pages/Paywall.tsx
@@ -4427,6 +4578,27 @@ msgstr "MCP 서버 관리"
 #: src/pages/shell/bot-panel.tsx
 msgid "Manage other bots"
 msgstr "다른 봇 관리"
+
+#. placeholder {0}: workspace.name
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Manage settings for {0}."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Manage workspace"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Manage workspace access"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Manage workspaces and member permissions across your organization."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Manage workspaces in the Ork desktop or mobile app, or open Ork Accounts in your browser."
+msgstr ""
 
 #: src/pages/SettingsOverlay.tsx
 msgid "Manage your organization, servers and people in Ork Accounts."
@@ -4527,6 +4699,8 @@ msgid "Meetings are not available on this server."
 msgstr ""
 
 #: src/lib/identity-display.ts
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
 msgid "Member"
 msgstr "멤버"
 
@@ -4979,6 +5153,10 @@ msgstr ""
 msgid "No"
 msgstr ""
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "No active workspaces. Archived workspaces can be restored below."
+msgstr ""
+
 #: src/components/AuditLog.tsx
 msgid "No activity yet"
 msgstr ""
@@ -5006,6 +5184,10 @@ msgstr ""
 #: src/pages/GroupPanel.tsx
 #: src/pages/shell/bot-picker.tsx
 msgid "No bots match"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "No description yet."
 msgstr ""
 
 #: src/components/AskCard.tsx
@@ -5065,6 +5247,15 @@ msgstr "OpenClaw, Hermes 또는 에이전트 문서를 찾지 못했습니다."
 msgid "No pages match “{query}”."
 msgstr "“{query}”과(와) 일치하는 페이지가 없습니다."
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "No people have access yet."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "No people to add"
+msgstr ""
+
 #: src/components/integrations/IntegrationSetup.tsx
 msgid "No remote MCP servers found"
 msgstr ""
@@ -5123,6 +5314,14 @@ msgstr ""
 #: src/pages/shell/use-routine-editor.ts
 msgid "No webhook key configured"
 msgstr "No webhook key configured"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "No workspace access"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "No workspaces yet."
+msgstr ""
 
 #: src/components/vault/VaultItemEditor.tsx
 msgid "None"
@@ -5302,6 +5501,7 @@ msgstr "전체 창으로 열기"
 msgid "Open navigation"
 msgstr "메뉴 열기"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/SettingsOverlay.tsx
 msgid "Open Ork Accounts"
 msgstr ""
@@ -5357,6 +5557,11 @@ msgstr "또는 API 키 붙여넣기"
 msgid "Organization"
 msgstr "조직"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Organization admin"
+msgstr ""
+
 #: src/pages/SettingsOverlay.tsx
 msgid "Organization administrators manage integrations in Ork Accounts."
 msgstr "조직 관리자는 Ork Accounts에서 통합을 관리합니다."
@@ -5372,6 +5577,16 @@ msgstr ""
 #: src/pages/SettingsOverlay.tsx
 msgid "Organization integrations"
 msgstr "조직 통합"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Organization manager"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Organization member"
+msgstr ""
 
 #: src/pages/settings-nav.ts
 #: src/pages/SettingsOverlay.tsx
@@ -5563,6 +5778,15 @@ msgstr ""
 msgid "Pending"
 msgstr ""
 
+#. placeholder {0}: archiveTarget.name
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "People will lose access to {0}. Its data will be kept and you can restore it later."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "People with access"
+msgstr ""
+
 #: src/pages/UsageSettingsPanel.tsx
 msgid "Period"
 msgstr ""
@@ -5570,6 +5794,11 @@ msgstr ""
 #: src/pages/shell/bot-panel.tsx
 msgid "Permissions"
 msgstr "권한"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Person to add"
+msgstr ""
 
 #: src/pages/shell/agent-import.tsx
 msgid "Persona"
@@ -5683,6 +5912,10 @@ msgstr "환경설정"
 msgid "Preparing update…"
 msgstr ""
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Preparing workspace"
+msgstr ""
+
 #: src/components/teach/TeachCaptureOverlay.tsx
 msgid "Press Shift+Escape to leave computer controls."
 msgstr "Shift+Escape를 눌러 컴퓨터 제어를 종료하세요."
@@ -5784,6 +6017,7 @@ msgstr "반응"
 msgid "Read replies aloud"
 msgstr "답변을 자동으로 읽기"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/import-status.ts
 msgid "Ready"
 msgstr "준비됨"
@@ -5995,6 +6229,11 @@ msgstr "{secretName}을(를) 제거할까요? 봇이 더 이상 사용할 수 �
 msgid "Remove {site}"
 msgstr "{site} 삭제"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Remove access"
+msgstr ""
+
 #: src/pages/RoutineEditor.tsx
 msgid "Remove change trigger"
 msgstr "변경 트리거 제거"
@@ -6190,6 +6429,7 @@ msgid "Restarting server…"
 msgstr ""
 
 #: src/components/InstructionSettings.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/archived-chats.tsx
 msgid "Restore"
 msgstr "복원"
@@ -6214,6 +6454,10 @@ msgstr ""
 msgid "Restoring your workspace"
 msgstr ""
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Restoring…"
+msgstr ""
+
 #: src/components/AccountAccess.tsx
 #: src/components/AuditLog.tsx
 #: src/components/integrations/plugin-marketplace.tsx
@@ -6227,10 +6471,12 @@ msgstr ""
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/onboarding/managed-model-setup.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/PluginsOverlay.tsx
 #: src/pages/PluginSubmissionsPanel.tsx
 #: src/pages/ServerAISettings.tsx
 #: src/pages/SettingsOverlay.tsx
+#: src/pages/shell/dialogs.tsx
 #: src/pages/SpaceSettingOverrides.tsx
 #: src/pages/UsageSettingsPanel.tsx
 msgid "Retry"
@@ -6414,6 +6660,7 @@ msgstr "토요일"
 #: src/pages/model-settings/server-ai-account-form.tsx
 #: src/pages/model-settings/workspace-ai-account-form.tsx
 #: src/pages/ModelSettingsOverlay.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/RoutineEditor.tsx
 #: src/pages/shell/bot-panel.tsx
 #: src/pages/shell/dialogs.tsx
@@ -6468,6 +6715,7 @@ msgstr ""
 #: src/pages/model-settings/connection-controls.tsx
 #: src/pages/model-settings/providers-section.tsx
 #: src/pages/ModelSettingsOverlay.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/RoutineEditor.tsx
 #: src/pages/shell/dialogs.tsx
 #: src/pages/shell/meetings.tsx
@@ -6607,6 +6855,11 @@ msgstr ""
 msgid "Select a bot"
 msgstr "대화할 Bot을 선택하세요"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Select a person"
+msgstr ""
+
 #: src/pages/memory-providers/ConnectionModeFields.tsx
 msgid "Self-hosted"
 msgstr "자체 호스팅"
@@ -6702,6 +6955,7 @@ msgstr "워크스페이스 모델 설정"
 #: src/components/call/CallCard.tsx
 #: src/components/SidebarFooter.tsx
 #: src/pages/MessagingSettingsPanel.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/SettingsOverlay.tsx
 #: src/pages/shell/keyboard-shortcuts-dialog.tsx
 #: src/pages/shell/shell-dialogs.tsx
@@ -7301,6 +7555,10 @@ msgstr ""
 msgid "The connection timed out."
 msgstr "연결 시간이 초과되었습니다."
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "The last attempt failed. The server will retry; check its logs for details."
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/run-error.ts
 msgid "The model hit its output limit before finishing its reply."
@@ -7485,6 +7743,11 @@ msgstr "이 페이지를 불러오지 못했습니다"
 #: src/components/pages/PageViewHost.tsx
 msgid "This page isn't available"
 msgstr "이 페이지를 사용할 수 없습니다"
+
+#. placeholder {0}: workspace.name
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "This permanently deletes {0}, its bots, files, and other data from the server. This cannot be undone."
+msgstr ""
 
 #: src/components/AccountAccess.tsx
 msgid "This permanently deletes your account and data."
@@ -7697,6 +7960,11 @@ msgstr "화요일"
 msgid "Type"
 msgstr ""
 
+#. placeholder {0}: workspace.name
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Type {0} to confirm"
+msgstr ""
+
 #: src/pages/OrganizationSettingsPanel.tsx
 msgid "Type {name} to confirm"
 msgstr "확인하려면 {name}을(를) 입력하세요"
@@ -7715,6 +7983,7 @@ msgstr "답변을 입력하세요"
 msgid "Unassigned"
 msgstr "섹션 없음"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/ServerAISettings.tsx
 msgid "Unavailable"
 msgstr ""
@@ -7805,6 +8074,7 @@ msgstr ""
 
 #: src/components/ProtocolRecovery.tsx
 #: src/lib/client-update.ts
+#: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Update required"
 msgstr "업데이트가 필요합니다"
 
@@ -8039,6 +8309,14 @@ msgstr ""
 msgid "Waiting for authorization."
 msgstr "인증을 기다리는 중입니다."
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Waiting for the server to remove the workspace and its data."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Waiting for the server to stop and save the workspace."
+msgstr ""
+
 #: src/components/ServerUpdates.tsx
 msgid "Waiting for update status…"
 msgstr ""
@@ -8150,6 +8428,11 @@ msgstr "완료 후 전달할 결과"
 msgid "What to watch"
 msgstr "감시 대상"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "What will your team use this workspace for?"
+msgstr ""
+
 #: src/pages/RoutineEditor.tsx
 msgid "When a webhook fires"
 msgstr "웹훅이 실행될 때"
@@ -8213,6 +8496,16 @@ msgstr ""
 msgid "Workspace access"
 msgstr ""
 
+#. placeholder {0}: person.name
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Workspace access for {0}"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Workspace administrator"
+msgstr ""
+
 #: src/pages/WorkspaceModelPolicy.tsx
 msgid "Workspace model"
 msgstr ""
@@ -8221,12 +8514,26 @@ msgstr ""
 msgid "Workspace monthly budget (USD)"
 msgstr "워크스페이스 월 예산 (USD)"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Workspace name"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Workspace settings"
+msgstr ""
+
 #: src/components/WorkspaceAccessGuard.tsx
 msgid "Workspace unavailable"
 msgstr ""
 
+#: src/pages/settings-nav.ts
+#: src/pages/SettingsOverlay.tsx
 #: src/pages/shell/workspace-rail.tsx
 msgid "Workspaces"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Workspaces are unavailable for this account."
 msgstr ""
 
 #: src/lib/roster-status.ts

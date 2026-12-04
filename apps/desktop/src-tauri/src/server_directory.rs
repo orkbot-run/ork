@@ -735,6 +735,121 @@ struct Added {
     server: Server,
 }
 
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ManagedOrganizationPerson {
+    pub id: String,
+    pub name: String,
+    pub email: String,
+    pub role: String,
+    #[serde(default)]
+    pub is_owner: bool,
+}
+
+#[derive(Deserialize)]
+struct OrganizationPeopleResponse {
+    people: Vec<ManagedOrganizationPerson>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ManagedWorkspaceMember {
+    pub user_id: String,
+    pub name: String,
+    pub organization_role: String,
+    pub role: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct WorkspaceMembersResponse {
+    members: Vec<ManagedWorkspaceMember>,
+}
+
+#[derive(Deserialize)]
+struct WorkspaceDescriptionsResponse {
+    workspaces: Vec<WorkspaceDescriptionRow>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WorkspaceDescriptionRow {
+    id: String,
+    #[serde(default)]
+    description: Option<String>,
+    #[serde(default)]
+    archived_at: Option<String>,
+    #[serde(default)]
+    lifecycle_kind: Option<String>,
+    #[serde(default)]
+    lifecycle_status: Option<String>,
+    #[serde(default)]
+    lifecycle_error: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ManagedWorkspaceSummary {
+    pub id: String,
+    pub server_id: String,
+    pub server_name: String,
+    pub server_state: String,
+    pub name: String,
+    pub description: Option<String>,
+    pub state: String,
+    pub role: Option<String>,
+    pub can_open: bool,
+    pub archived_at: Option<String>,
+    pub lifecycle_kind: Option<String>,
+    pub lifecycle_status: Option<String>,
+    pub lifecycle_error: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ManagedOrganizationWorkspaces {
+    pub organization_id: String,
+    pub organization_name: String,
+    pub organization_type: String,
+    pub organization_role: String,
+    pub current_server_id: String,
+    pub current_workspace_id: String,
+    pub workspaces: Vec<ManagedWorkspaceSummary>,
+}
+
+fn validate_workspace_name(name: &str) -> Result<String, String> {
+    let trimmed = name.trim();
+    if trimmed.is_empty()
+        || trimmed.encode_utf16().count() > 60
+        || trimmed.chars().any(char::is_control)
+    {
+        return Err(ERROR.into());
+    }
+    Ok(trimmed.to_owned())
+}
+
+fn normalize_workspace_description(description: Option<&str>) -> Result<Option<String>, String> {
+    match description {
+        None => Ok(None),
+        Some(raw) => {
+            if raw.encode_utf16().count() > 500 {
+                return Err(ERROR.into());
+            }
+            let trimmed = raw.trim();
+            Ok((!trimmed.is_empty()).then(|| trimmed.to_owned()))
+        }
+    }
+}
+
+fn validate_identifier(value: &str) -> Result<(), String> {
+    if value.is_empty()
+        || value.encode_utf16().count() > 200
+        || value.chars().any(char::is_control)
+    {
+        return Err(ERROR.into());
+    }
+    Ok(())
+}
+
 pub struct Directory {
     endpoint: Url,
     client: Client,
@@ -936,6 +1051,43 @@ impl Directory {
         Ok(catalog)
     }
 
+    async fn send_managed(
+        &self,
+        method: Method,
+        url: Url,
+        token: &str,
+        body: Option<serde_json::Value>,
+    ) -> Result<Response, String> {
+        let mut request = self.client.request(method, url).bearer_auth(token);
+        if let Some(body) = body {
+            request = request.json(&body);
+        }
+        let response = request.send().await.map_err(|_| ERROR)?;
+        match response.status() {
+            StatusCode::UNAUTHORIZED => Err("Sign in to Accounts again.".into()),
+            StatusCode::FORBIDDEN => Err("You do not have permission for this action.".into()),
+            StatusCode::NOT_FOUND => Err("This workspace is no longer available.".into()),
+            StatusCode::CONFLICT => Err("This action conflicts with the workspace state.".into()),
+            StatusCode::BAD_REQUEST => Err("Check your input and try again.".into()),
+            status if status.is_success() => Ok(response),
+            _ => Err(ERROR.into()),
+        }
+    }
+
+    async fn identity_managed<T: DeserializeOwned>(
+        &self,
+        token: &str,
+        method: Method,
+        path: &str,
+        body: Option<serde_json::Value>,
+    ) -> Result<T, String> {
+        if !path.starts_with("/api/identity/v2/") {
+            return Err(ERROR.into());
+        }
+        let endpoint = self.endpoint.join(path).map_err(|_| ERROR)?;
+        json(self.send_managed(method, endpoint, token, body).await?).await
+    }
+
     pub async fn identity_request<T: DeserializeOwned>(
         &self,
         token: &str,
@@ -958,21 +1110,60 @@ impl Directory {
         operation_id: &str,
         name: &str,
     ) -> Result<String, String> {
+        self.create_workspace_with_options(token, target, operation_id, name, None, None)
+            .await
+    }
+
+    pub async fn create_workspace_with_options(
+        &self,
+        token: &str,
+        target: &WorkspaceTarget,
+        operation_id: &str,
+        name: &str,
+        description: Option<&str>,
+        members: Option<&[crate::native::WorkspaceMemberGrant]>,
+    ) -> Result<String, String> {
         target.validate()?;
-        let name = name.trim();
-        if !uuid(operation_id)
-            || name.is_empty()
-            || name.chars().count() > 60
-            || name.chars().any(char::is_control)
-        {
+        let name = validate_workspace_name(name)?;
+        if !uuid(operation_id) {
             return Err(ERROR.into());
         }
-        let value: serde_json::Value = self.identity_request(
-            token,
-            Method::POST,
-            &format!("/api/identity/v2/organizations/{}/workspaces", target.organization_id),
-            serde_json::json!({"serverId": target.server_id, "operationId": operation_id, "name": name}),
-        ).await?;
+        let mut body = serde_json::Map::new();
+        body.insert("serverId".into(), serde_json::json!(target.server_id));
+        body.insert("operationId".into(), serde_json::json!(operation_id));
+        body.insert("name".into(), serde_json::json!(name));
+        if let Some(raw_description) = description {
+            let normalized = normalize_workspace_description(Some(raw_description))?;
+            body.insert("description".into(), serde_json::json!(normalized));
+        }
+        if let Some(grants) = members {
+            if grants.len() > 200 {
+                return Err(ERROR.into());
+            }
+            let mut seen = std::collections::HashSet::new();
+            for grant in grants {
+                validate_identifier(&grant.user_id)?;
+                if !matches!(grant.role.as_str(), "admin" | "member")
+                    || !seen.insert(grant.user_id.as_str())
+                {
+                    return Err(ERROR.into());
+                }
+            }
+            if !grants.is_empty() {
+                body.insert("members".into(), serde_json::json!(grants));
+            }
+        }
+        let value: serde_json::Value = self
+            .identity_managed(
+                token,
+                Method::POST,
+                &format!(
+                    "/api/identity/v2/organizations/{}/workspaces",
+                    target.organization_id
+                ),
+                Some(serde_json::Value::Object(body)),
+            )
+            .await?;
         let id = value
             .get("workspace")
             .and_then(|row| row.get("id"))
@@ -980,6 +1171,281 @@ impl Directory {
             .filter(|id| uuid(id))
             .ok_or(ERROR)?;
         Ok(id.to_owned())
+    }
+
+    pub async fn organization_workspaces(
+        &self,
+        token: &str,
+        device_id: &str,
+        target: &WorkspaceTarget,
+    ) -> Result<ManagedOrganizationWorkspaces, String> {
+        target.validate()?;
+        let catalog = self.catalog_for_device(token, device_id).await?;
+        let descriptions_path = format!(
+            "/api/identity/v2/organizations/{}/workspace-descriptions",
+            target.organization_id
+        );
+        let descriptions_url = self.endpoint.join(&descriptions_path).map_err(|_| ERROR)?;
+        let mut metadata: std::collections::HashMap<String, WorkspaceDescriptionRow> =
+            std::collections::HashMap::new();
+        if let Ok(response) = self
+            .client
+            .request(Method::GET, descriptions_url)
+            .bearer_auth(token)
+            .send()
+            .await
+        {
+            if response.status() == StatusCode::UNAUTHORIZED {
+                return Err("Sign in to Accounts again.".into());
+            }
+            if response.status().is_success() {
+                if let Ok(parsed) = json::<WorkspaceDescriptionsResponse>(response).await {
+                    for row in parsed.workspaces {
+                        metadata.insert(row.id.clone(), row);
+                    }
+                }
+            }
+        }
+        let organization = catalog
+            .organizations
+            .into_iter()
+            .find(|row| row.id == target.organization_id)
+            .ok_or_else(|| "This organization is no longer available.".to_owned())?;
+        let mut workspaces = Vec::new();
+        for server in organization.servers {
+            if server.state == "disconnected" {
+                continue;
+            }
+            for workspace in server.workspaces {
+                let extra = metadata.remove(&workspace.id);
+                workspaces.push(ManagedWorkspaceSummary {
+                    id: workspace.id,
+                    server_id: server.id.clone(),
+                    server_name: server.name.clone(),
+                    server_state: server.state.clone(),
+                    name: workspace.name,
+                    description: extra.as_ref().and_then(|row| row.description.clone()),
+                    state: workspace.state,
+                    role: workspace.role,
+                    can_open: workspace.can_open,
+                    archived_at: extra.as_ref().and_then(|row| row.archived_at.clone()),
+                    lifecycle_kind: extra.as_ref().and_then(|row| row.lifecycle_kind.clone()),
+                    lifecycle_status: extra.as_ref().and_then(|row| row.lifecycle_status.clone()),
+                    lifecycle_error: extra.and_then(|row| row.lifecycle_error),
+                });
+            }
+        }
+        Ok(ManagedOrganizationWorkspaces {
+            organization_id: organization.id,
+            organization_name: organization.name,
+            organization_type: organization.kind,
+            organization_role: organization.role,
+            current_server_id: target.server_id.clone(),
+            current_workspace_id: target.workspace_id.clone(),
+            workspaces,
+        })
+    }
+
+    pub async fn organization_people(
+        &self,
+        token: &str,
+        target: &WorkspaceTarget,
+    ) -> Result<Option<Vec<ManagedOrganizationPerson>>, String> {
+        target.validate()?;
+        let endpoint = self
+            .endpoint
+            .join(&format!("/api/organizations/{}/people", target.organization_id))
+            .map_err(|_| ERROR)?;
+        let response = self
+            .client
+            .request(Method::GET, endpoint)
+            .bearer_auth(token)
+            .send()
+            .await
+            .map_err(|_| ERROR)?;
+        match response.status() {
+            StatusCode::UNAUTHORIZED => Err("Sign in to Accounts again.".into()),
+            StatusCode::FORBIDDEN => Ok(None),
+            status if status.is_success() => {
+                let parsed: OrganizationPeopleResponse = json(response).await?;
+                Ok(Some(parsed.people))
+            }
+            _ => Err(ERROR.into()),
+        }
+    }
+
+    pub async fn workspace_members(
+        &self,
+        token: &str,
+        target: &WorkspaceTarget,
+        workspace_id: &str,
+    ) -> Result<Vec<ManagedWorkspaceMember>, String> {
+        target.validate()?;
+        if !uuid(workspace_id) {
+            return Err(ERROR.into());
+        }
+        let parsed: WorkspaceMembersResponse = self
+            .identity_managed(
+                token,
+                Method::GET,
+                &format!(
+                    "/api/identity/v2/organizations/{}/workspaces/{}/members",
+                    target.organization_id, workspace_id
+                ),
+                None,
+            )
+            .await?;
+        Ok(parsed.members)
+    }
+
+    pub async fn set_workspace_member(
+        &self,
+        token: &str,
+        target: &WorkspaceTarget,
+        workspace_id: &str,
+        user_id: &str,
+        role: Option<&str>,
+    ) -> Result<(), String> {
+        target.validate()?;
+        if !uuid(workspace_id) {
+            return Err(ERROR.into());
+        }
+        validate_identifier(user_id)?;
+        if let Some(value) = role {
+            if !matches!(value, "admin" | "member") {
+                return Err(ERROR.into());
+            }
+        }
+        let _: serde_json::Value = self
+            .identity_managed(
+                token,
+                Method::PUT,
+                &format!(
+                    "/api/identity/v2/organizations/{}/workspaces/{}/members",
+                    target.organization_id, workspace_id
+                ),
+                Some(serde_json::json!({ "userId": user_id, "role": role })),
+            )
+            .await?;
+        Ok(())
+    }
+
+    pub async fn update_workspace(
+        &self,
+        token: &str,
+        target: &WorkspaceTarget,
+        workspace_id: &str,
+        name: Option<&str>,
+        description: Option<&str>,
+    ) -> Result<(), String> {
+        target.validate()?;
+        if !uuid(workspace_id) {
+            return Err(ERROR.into());
+        }
+        let normalized_description = normalize_workspace_description(description)?;
+        if let Some(raw_name) = name {
+            let valid_name = validate_workspace_name(raw_name)?;
+            let _: serde_json::Value = self
+                .identity_managed(
+                    token,
+                    Method::PUT,
+                    &format!(
+                        "/api/identity/v2/organizations/{}/workspaces/{}/details",
+                        target.organization_id, workspace_id
+                    ),
+                    Some(serde_json::json!({
+                        "name": valid_name,
+                        "description": normalized_description,
+                    })),
+                )
+                .await?;
+        } else {
+            let _: serde_json::Value = self
+                .identity_managed(
+                    token,
+                    Method::PUT,
+                    &format!(
+                        "/api/identity/v2/organizations/{}/workspaces/{}/description",
+                        target.organization_id, workspace_id
+                    ),
+                    Some(serde_json::json!({ "description": normalized_description })),
+                )
+                .await?;
+        }
+        Ok(())
+    }
+
+    pub async fn archive_workspace(
+        &self,
+        token: &str,
+        target: &WorkspaceTarget,
+        workspace_id: &str,
+    ) -> Result<(), String> {
+        target.validate()?;
+        if !uuid(workspace_id) {
+            return Err(ERROR.into());
+        }
+        let _: serde_json::Value = self
+            .identity_managed(
+                token,
+                Method::POST,
+                &format!(
+                    "/api/identity/v2/organizations/{}/workspaces/{}/archive",
+                    target.organization_id, workspace_id
+                ),
+                Some(serde_json::json!({})),
+            )
+            .await?;
+        Ok(())
+    }
+
+    pub async fn restore_workspace(
+        &self,
+        token: &str,
+        target: &WorkspaceTarget,
+        workspace_id: &str,
+    ) -> Result<(), String> {
+        target.validate()?;
+        if !uuid(workspace_id) {
+            return Err(ERROR.into());
+        }
+        let _: serde_json::Value = self
+            .identity_managed(
+                token,
+                Method::POST,
+                &format!(
+                    "/api/identity/v2/organizations/{}/workspaces/{}/restore",
+                    target.organization_id, workspace_id
+                ),
+                Some(serde_json::json!({})),
+            )
+            .await?;
+        Ok(())
+    }
+
+    pub async fn delete_workspace(
+        &self,
+        token: &str,
+        target: &WorkspaceTarget,
+        workspace_id: &str,
+        confirmation: &str,
+    ) -> Result<(), String> {
+        target.validate()?;
+        if !uuid(workspace_id) || confirmation.encode_utf16().count() > 200 {
+            return Err(ERROR.into());
+        }
+        let _: serde_json::Value = self
+            .identity_managed(
+                token,
+                Method::POST,
+                &format!(
+                    "/api/identity/v2/organizations/{}/workspaces/{}/delete",
+                    target.organization_id, workspace_id
+                ),
+                Some(serde_json::json!({ "confirmation": confirmation })),
+            )
+            .await?;
+        Ok(())
     }
 
     pub async fn set_default_organization(
@@ -1797,6 +2263,120 @@ mod tests {
             serde_json::from_str::<serde_json::Value>(request.split_once("\r\n\r\n").unwrap().1)
                 .unwrap(),
             serde_json::json!({"serverId":target.server_id,"operationId":DEVICE,"name":"New"})
+        );
+    }
+
+    #[tokio::test]
+    async fn creates_workspace_with_description_and_initial_members() {
+        let catalog: WorkspaceCatalog = serde_json::from_value(workspace_catalog()).unwrap();
+        let target = catalog.workspaces().unwrap().remove(0).target.unwrap();
+        let (directory, wire) = response(
+            "201 Created",
+            serde_json::json!({"workspace":{"id": DEVICE}}).to_string(),
+            "",
+        )
+        .await;
+        let grants = vec![crate::native::WorkspaceMemberGrant {
+            user_id: "user-2".into(),
+            role: "member".into(),
+        }];
+        assert_eq!(
+            directory
+                .create_workspace_with_options(
+                    CENTRAL_BEARER,
+                    &target,
+                    DEVICE,
+                    " New ",
+                    Some("  Team space  "),
+                    Some(&grants),
+                )
+                .await
+                .unwrap(),
+            DEVICE
+        );
+        let request = wire.await.unwrap();
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(request.split_once("\r\n\r\n").unwrap().1)
+                .unwrap(),
+            serde_json::json!({
+                "serverId": target.server_id,
+                "operationId": DEVICE,
+                "name": "New",
+                "description": "Team space",
+                "members": [{"userId": "user-2", "role": "member"}]
+            })
+        );
+    }
+
+    #[tokio::test]
+    async fn updates_members_details_and_lifecycle_of_managed_workspaces() {
+        let catalog: WorkspaceCatalog = serde_json::from_value(workspace_catalog()).unwrap();
+        let target = catalog.workspaces().unwrap().remove(0).target.unwrap();
+        let workspace_id = "11111111-1111-4111-8111-111111111111";
+
+        let (directory, wire) = response("200 OK", r#"{"ok":true}"#.into(), "").await;
+        directory
+            .update_workspace(CENTRAL_BEARER, &target, workspace_id, Some(" Renamed "), Some(" Desc "))
+            .await
+            .unwrap();
+        let request = wire.await.unwrap();
+        assert!(request.starts_with(&format!(
+            "PUT /api/identity/v2/organizations/{}/workspaces/{}/details HTTP/1.1\r\n",
+            target.organization_id, workspace_id
+        )));
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(request.split_once("\r\n\r\n").unwrap().1)
+                .unwrap(),
+            serde_json::json!({ "name": "Renamed", "description": "Desc" })
+        );
+
+        let (directory, wire) = response("200 OK", r#"{"ok":true}"#.into(), "").await;
+        directory
+            .update_workspace(CENTRAL_BEARER, &target, workspace_id, None, Some("  "))
+            .await
+            .unwrap();
+        let request = wire.await.unwrap();
+        assert!(request.starts_with(&format!(
+            "PUT /api/identity/v2/organizations/{}/workspaces/{}/description HTTP/1.1\r\n",
+            target.organization_id, workspace_id
+        )));
+
+        let (directory, wire) = response("200 OK", r#"{"ok":true}"#.into(), "").await;
+        directory
+            .set_workspace_member(CENTRAL_BEARER, &target, workspace_id, "user-2", Some("admin"))
+            .await
+            .unwrap();
+        let request = wire.await.unwrap();
+        assert!(request.starts_with(&format!(
+            "PUT /api/identity/v2/organizations/{}/workspaces/{}/members HTTP/1.1\r\n",
+            target.organization_id, workspace_id
+        )));
+
+        let (directory, wire) = response("200 OK", r#"{"ok":true}"#.into(), "").await;
+        directory
+            .archive_workspace(CENTRAL_BEARER, &target, workspace_id)
+            .await
+            .unwrap();
+        assert!(wire.await.unwrap().contains("/archive HTTP/1.1"));
+
+        let (directory, wire) = response("200 OK", r#"{"workspace":{}}"#.into(), "").await;
+        directory
+            .restore_workspace(CENTRAL_BEARER, &target, workspace_id)
+            .await
+            .unwrap();
+        assert!(wire.await.unwrap().contains("/restore HTTP/1.1"));
+
+        let (directory, wire) = response("200 OK", r#"{"ok":true}"#.into(), "").await;
+        directory
+            .delete_workspace(CENTRAL_BEARER, &target, workspace_id, "Renamed")
+            .await
+            .unwrap();
+        let request = wire.await.unwrap();
+        assert!(request.contains("/delete HTTP/1.1"));
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(request.split_once("\r\n\r\n").unwrap().1)
+                .unwrap(),
+            serde_json::json!({ "confirmation": "Renamed" })
         );
     }
 

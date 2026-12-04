@@ -75,8 +75,31 @@ if (
       session: () => call("accounts.session"),
       workspaceTarget: () => call("accounts.workspaceTarget"),
       workspaceAccess: () => call("accounts.workspaceAccess"),
-      createWorkspace: (name, operationId) =>
-        call("accounts.createWorkspace", { name, operation_id: operationId }),
+      createWorkspace: (name, operationId, options) =>
+        call("accounts.createWorkspace", {
+          name,
+          operation_id: operationId,
+          ...(options?.description !== undefined ? { description: options.description } : {}),
+          ...(options?.members?.length ? { members: options.members } : {}),
+        }),
+      organizationWorkspaces: () => call("accounts.organizationWorkspaces"),
+      organizationPeople: () => call("accounts.organizationPeople"),
+      workspaceMembers: (workspaceId) =>
+        call("accounts.workspaceMembers", { workspace_id: workspaceId }),
+      setWorkspaceMember: (workspaceId, userId, role) =>
+        call("accounts.setWorkspaceMember", { workspace_id: workspaceId, user_id: userId, role }),
+      updateWorkspace: (workspaceId, details) =>
+        call("accounts.updateWorkspace", {
+          workspace_id: workspaceId,
+          ...(details.name !== undefined ? { name: details.name } : {}),
+          description: details.description,
+        }),
+      archiveWorkspace: (workspaceId) =>
+        call("accounts.archiveWorkspace", { workspace_id: workspaceId }),
+      restoreWorkspace: (workspaceId) =>
+        call("accounts.restoreWorkspace", { workspace_id: workspaceId }),
+      deleteWorkspace: (workspaceId, confirmation) =>
+        call("accounts.deleteWorkspace", { workspace_id: workspaceId, confirmation }),
       logout: () => call("accounts.logout"),
       retryRevocations: () => call("accounts.retryRevocations"),
       ...(config.transport

@@ -1694,6 +1694,67 @@ export const JA_MESSAGES: Record<string, string> = {
   "Discard changes?": "変更を破棄しますか？",
   Discard: "破棄",
   "Could not delete note": "メモを削除できませんでした",
+  Admin: "管理者",
+  "Admin · automatic": "管理者 · 自動",
+  "Archive workspace": "ワークスペースをアーカイブ",
+  "Archive workspace?": "ワークスペースをアーカイブしますか？",
+  "Archived workspaces": "アーカイブ済みのワークスペース",
+  "Archived workspaces keep their data and can be restored.":
+    "アーカイブ済みのワークスペースはデータを保持し、復元できます。",
+  "Archiving is paused because this computer's provider cannot preserve its complete disk when stopped.":
+    "このコンピューターのプロバイダーが停止時にディスク全体を保持できないため、アーカイブは一時停止されています。",
+  "Archiving…": "アーカイブ中…",
+  "Back to workspaces": "ワークスペース一覧へ戻る",
+  "Choose workspace access": "ワークスペースへのアクセス権を選択",
+  "Connecting server": "サーバーに接続中",
+  "Could not archive workspace.": "ワークスペースをアーカイブできませんでした。",
+  "Could not delete workspace.": "ワークスペースを削除できませんでした。",
+  "Could not load workspace access.": "ワークスペースのアクセス権を読み込めませんでした。",
+  "Could not load workspaces.": "ワークスペースを読み込めませんでした。",
+  "Could not restore workspace.": "ワークスペースを復元できませんでした。",
+  "Could not update workspace access.": "ワークスペースのアクセス権を更新できませんでした。",
+  "Could not update workspace.": "ワークスペースを更新できませんでした。",
+  "Create workspace": "ワークスペースを作成",
+  "Delete permanently": "完全に削除",
+  "Delete workspace?": "ワークスペースを削除しますか？",
+  "Deleting…": "削除中…",
+  "Deletion is paused because this workspace uses external memory that cannot yet be erased safely.":
+    "このワークスペースは安全に消去できない外部メモリを使用しているため、削除は一時停止されています。",
+  "Manage workspaces and member permissions across your organization.":
+    "組織内のワークスペースとメンバーの権限を管理します。",
+  "Manage workspaces in the Ork desktop or mobile app, or open Ork Accounts in your browser.":
+    "Ork デスクトップまたはモバイルアプリでワークスペースを管理するか、ブラウザーで Ork Accounts を開いてください。",
+  "No active workspaces. Archived workspaces can be restored below.":
+    "アクティブなワークスペースはありません。アーカイブ済みのワークスペースを下から復元できます。",
+  "No other organization members to add.": "追加できる他の組織メンバーはいません。",
+  "No workspace access": "ワークスペースへのアクセス権なし",
+  "No workspaces yet.": "まだワークスペースがありません。",
+  "Organization admin": "組織の管理者",
+  "Organization admins and managers always have access.":
+    "組織の管理者とマネージャーは常にアクセスできます。",
+  "Organization manager": "組織のマネージャー",
+  "Organization member": "組織のメンバー",
+  "People will lose access to this workspace. Its data will be kept and you can restore it later.":
+    "メンバーはこのワークスペースにアクセスできなくなります。データは保持され、後で復元できます。",
+  "People will lose access to {name}. Its data will be kept and you can restore it later.":
+    "メンバーは {name} にアクセスできなくなります。データは保持され、後で復元できます。",
+  Ready: "準備完了",
+  "Remove access": "アクセス権を削除",
+  "Restore workspace": "ワークスペースを復元",
+  "Restoring…": "復元中…",
+  Role: "役割",
+  "The last attempt failed. The server will retry; check its logs for details.":
+    "前回の試行は失敗しました。サーバーは再試行します。詳細はログを確認してください。",
+  Unavailable: "利用不可",
+  "Waiting for the server to remove the workspace and its data.":
+    "サーバーがワークスペースとそのデータを削除するのを待っています。",
+  "Waiting for the server to stop and save the workspace.":
+    "サーバーがワークスペースを停止して保存するのを待っています。",
+  "What will your team use this workspace for?": "チームはこのワークスペースを何に使いますか？",
+  "Workspace administrator": "ワークスペース管理者",
+  "Workspace name": "ワークスペース名",
+  "Workspace settings": "ワークスペース設定",
+  Workspaces: "ワークスペース",
 };
 
 export const PEER_MESSAGE_FORMS = { other: "{peer}とのメッセージ{count}件" };

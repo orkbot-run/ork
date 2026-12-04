@@ -1653,6 +1653,65 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Discard changes?": "要放弃更改吗？",
   Discard: "放弃",
   "Could not delete note": "无法删除笔记",
+  Admin: "管理员",
+  "Admin · automatic": "管理员 · 自动",
+  "Archive workspace": "归档工作区",
+  "Archive workspace?": "要归档此工作区吗？",
+  "Archived workspaces": "已归档的工作区",
+  "Archived workspaces keep their data and can be restored.":
+    "已归档的工作区会保留数据，且可以恢复。",
+  "Archiving is paused because this computer's provider cannot preserve its complete disk when stopped.":
+    "归档已暂停，因为此电脑的提供商无法在停止时保留完整磁盘。",
+  "Archiving…": "正在归档…",
+  "Back to workspaces": "返回工作区列表",
+  "Choose workspace access": "选择工作区访问权限",
+  "Connecting server": "正在连接服务器",
+  "Could not archive workspace.": "无法归档工作区。",
+  "Could not delete workspace.": "无法删除工作区。",
+  "Could not load workspace access.": "无法加载工作区访问权限。",
+  "Could not load workspaces.": "无法加载工作区。",
+  "Could not restore workspace.": "无法恢复工作区。",
+  "Could not update workspace access.": "无法更新工作区访问权限。",
+  "Could not update workspace.": "无法更新工作区。",
+  "Create workspace": "创建工作区",
+  "Delete permanently": "永久删除",
+  "Delete workspace?": "要删除工作区吗？",
+  "Deleting…": "正在删除…",
+  "Deletion is paused because this workspace uses external memory that cannot yet be erased safely.":
+    "删除已暂停，因为此工作区使用了尚无法安全擦除的外部存储。",
+  "Manage workspaces and member permissions across your organization.":
+    "管理组织内的工作区和成员权限。",
+  "Manage workspaces in the Ork desktop or mobile app, or open Ork Accounts in your browser.":
+    "在 Ork 桌面或移动应用中管理工作区，或在浏览器中打开 Ork Accounts。",
+  "No active workspaces. Archived workspaces can be restored below.":
+    "没有活跃的工作区。可在下方恢复已归档的工作区。",
+  "No other organization members to add.": "没有可添加的其他组织成员。",
+  "No workspace access": "无工作区访问权限",
+  "No workspaces yet.": "还没有工作区。",
+  "Organization admin": "组织管理员",
+  "Organization admins and managers always have access.": "组织管理员和经理始终拥有访问权限。",
+  "Organization manager": "组织经理",
+  "Organization member": "组织成员",
+  "People will lose access to this workspace. Its data will be kept and you can restore it later.":
+    "成员将失去对此工作区的访问权限。数据将被保留，您稍后可以恢复。",
+  "People will lose access to {name}. Its data will be kept and you can restore it later.":
+    "成员将失去对 {name} 的访问权限。数据将被保留，您稍后可以恢复。",
+  Ready: "就绪",
+  "Remove access": "移除权限",
+  "Restore workspace": "恢复工作区",
+  "Restoring…": "正在恢复…",
+  Role: "角色",
+  "The last attempt failed. The server will retry; check its logs for details.":
+    "上次尝试失败。服务器将重试；请查看日志了解详情。",
+  Unavailable: "不可用",
+  "Waiting for the server to remove the workspace and its data.":
+    "正在等待服务器删除工作区及其数据。",
+  "Waiting for the server to stop and save the workspace.": "正在等待服务器停止并保存工作区。",
+  "What will your team use this workspace for?": "您的团队将使用此工作区做什么？",
+  "Workspace administrator": "工作区管理员",
+  "Workspace name": "工作区名称",
+  "Workspace settings": "工作区设置",
+  Workspaces: "工作区",
 };
 
 export const PEER_MESSAGE_FORMS: Partial<Record<Intl.LDMLPluralRule, string>> = {

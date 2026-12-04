@@ -1650,6 +1650,65 @@ export const ZH_TW_MESSAGES: Record<string, string> = {
   "Discard changes?": "要捨棄變更嗎？",
   Discard: "捨棄",
   "Could not delete note": "無法刪除筆記",
+  Admin: "管理員",
+  "Admin · automatic": "管理員 · 自動",
+  "Archive workspace": "封存工作區",
+  "Archive workspace?": "要封存工作區嗎？",
+  "Archived workspaces": "已封存的工作區",
+  "Archived workspaces keep their data and can be restored.":
+    "已封存的工作區會保留資料，且可隨時還原。",
+  "Archiving is paused because this computer's provider cannot preserve its complete disk when stopped.":
+    "封存已暫停，因為此電腦的提供者無法在停止時保留完整磁碟。",
+  "Archiving…": "正在封存…",
+  "Back to workspaces": "返回工作區列表",
+  "Choose workspace access": "選擇工作區存取權限",
+  "Connecting server": "正在連線伺服器",
+  "Could not archive workspace.": "無法封存工作區。",
+  "Could not delete workspace.": "無法刪除工作區。",
+  "Could not load workspace access.": "無法載入工作區存取權限。",
+  "Could not load workspaces.": "無法載入工作區。",
+  "Could not restore workspace.": "無法還原工作區。",
+  "Could not update workspace access.": "無法更新工作區存取權限。",
+  "Could not update workspace.": "無法更新工作區。",
+  "Create workspace": "建立工作區",
+  "Delete permanently": "永久刪除",
+  "Delete workspace?": "要刪除工作區嗎？",
+  "Deleting…": "正在刪除…",
+  "Deletion is paused because this workspace uses external memory that cannot yet be erased safely.":
+    "刪除已暫停，因為此工作區使用了尚無法安全清除的外部記憶體。",
+  "Manage workspaces and member permissions across your organization.":
+    "管理組織內的工作區與成員權限。",
+  "Manage workspaces in the Ork desktop or mobile app, or open Ork Accounts in your browser.":
+    "在 Ork 桌面或行動應用程式中管理工作區，或在瀏覽器中開啟 Ork Accounts。",
+  "No active workspaces. Archived workspaces can be restored below.":
+    "沒有使用中的工作區。可在下方還原已封存的工作區。",
+  "No other organization members to add.": "沒有其他可新增的組織成員。",
+  "No workspace access": "無工作區存取權限",
+  "No workspaces yet.": "尚未有工作區。",
+  "Organization admin": "組織管理員",
+  "Organization admins and managers always have access.": "組織管理員與經理一律擁有存取權限。",
+  "Organization manager": "組織經理",
+  "Organization member": "組織成員",
+  "People will lose access to this workspace. Its data will be kept and you can restore it later.":
+    "成員將失去對此工作區的存取權限。資料會保留，您稍後可以還原。",
+  "People will lose access to {name}. Its data will be kept and you can restore it later.":
+    "成員將失去對 {name} 的存取權限。資料會保留，您稍後可以還原。",
+  Ready: "就緒",
+  "Remove access": "移除存取權限",
+  "Restore workspace": "還原工作區",
+  "Restoring…": "正在還原…",
+  Role: "角色",
+  "The last attempt failed. The server will retry; check its logs for details.":
+    "上次嘗試失敗。伺服器將重試；請查看日誌以了解詳細資訊。",
+  Unavailable: "無法使用",
+  "Waiting for the server to remove the workspace and its data.":
+    "正在等待伺服器移除工作區及其資料。",
+  "Waiting for the server to stop and save the workspace.": "正在等待伺服器停止並儲存工作區。",
+  "What will your team use this workspace for?": "您的團隊會將此工作區用於什麼用途？",
+  "Workspace administrator": "工作區管理員",
+  "Workspace name": "工作區名稱",
+  "Workspace settings": "工作區設定",
+  Workspaces: "工作區",
 };
 
 export const PEER_MESSAGE_FORMS = { other: "與{peer}的 {count} 則訊息" };

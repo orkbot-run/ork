@@ -532,8 +532,10 @@ msgstr ""
 #: src/components/integrations/plugin-marketplace.tsx
 #: src/components/SecretAskCard.tsx
 #: src/pages/McpServersOverlay.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/PluginsOverlay.tsx
 #: src/pages/ScratchpadSection.tsx
+#: src/pages/shell/dialogs.tsx
 msgid "Add"
 msgstr "添加"
 
@@ -561,6 +563,11 @@ msgstr ""
 #: src/components/PasskeyOffer.tsx
 msgid "Add a passkey for faster sign-in?"
 msgstr "添加通行密钥以更快登录？"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Add a person"
+msgstr ""
 
 #: src/pages/shell/use-routine-editor.ts
 msgid "Add a run time for this one-shot."
@@ -690,6 +697,16 @@ msgstr ""
 
 #: src/components/vault/VaultItemEditor.tsx
 msgid "Address line 2"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Admin"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Admin · automatic"
 msgstr ""
 
 #: src/pages/PluginsOverlay.tsx
@@ -983,16 +1000,46 @@ msgid "Apps"
 msgstr "应用"
 
 #: src/pages/BotContextMenu.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Archive"
 msgstr "归档"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Archive this workspace or permanently delete its data."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Archive workspace"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Archive workspace?"
+msgstr ""
 
 #: src/pages/shell/message-view.tsx
 msgid "archived"
 msgstr "已归档"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/archived-chats.tsx
 msgid "Archived"
 msgstr "已归档"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Archived workspaces"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Archived workspaces keep their data and can be restored."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Archiving is paused because this computer's provider cannot preserve its complete disk when stopped."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Archiving…"
+msgstr ""
 
 #: src/pages/McpServersOverlay.tsx
 msgid "Arguments"
@@ -1117,10 +1164,12 @@ msgstr "头像工作室"
 #: src/pages/Board.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/NavLinkPage.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/PluginsOverlay.tsx
 #: src/pages/RoutineEditor.tsx
 #: src/pages/SettingsOverlay.tsx
 #: src/pages/shell/agent-import.tsx
+#: src/pages/shell/dialogs.tsx
 msgid "Back"
 msgstr "返回"
 
@@ -1343,6 +1392,7 @@ msgstr "无法读取图像"
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/OrganizationSettingsPanel.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/PaymentWalletSettingsPanel.tsx
 #: src/pages/PluginSubmissionsPanel.tsx
 #: src/pages/shell/create-bot-dialog.tsx
@@ -1589,8 +1639,23 @@ msgstr "选择如何使用 Ork"
 msgid "Choose which workspaces can use this secret."
 msgstr ""
 
+#. placeholder {0}: name.trim()
+#. placeholder {0}: workspace.name
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Choose who can access {0}. Organization admins and managers always have access."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Choose who can access this workspace. Organization admins and managers always have access."
+msgstr ""
+
 #: src/components/WorkspaceAccessGuard.tsx
 msgid "Choose workspace"
+msgstr ""
+
+#: src/pages/shell/dialogs.tsx
+msgid "Choose workspace access"
 msgstr ""
 
 #: src/components/vault/VaultItemEditor.tsx
@@ -1980,6 +2045,10 @@ msgstr ""
 msgid "Connected, but could not refresh."
 msgstr "已连接，但无法刷新。"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Connecting server"
+msgstr ""
+
 #: src/components/integrations/plugin-marketplace.tsx
 #: src/components/NativeComputerScreen.tsx
 #: src/pages/McpServersOverlay.tsx
@@ -2040,6 +2109,7 @@ msgstr "上下文限制"
 #: src/components/vault/VaultItemEditor.tsx
 #: src/pages/Auth.tsx
 #: src/pages/Onboarding.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/agent-import.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Continue"
@@ -2127,6 +2197,10 @@ msgstr "无法批准插件"
 #: src/pages/shell/message-cards.tsx
 msgid "Could not approve this server"
 msgstr "无法批准此服务器"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Could not archive workspace."
+msgstr ""
 
 #: src/pages/shell/message-cards.tsx
 msgid "Could not authorize this app"
@@ -2254,6 +2328,10 @@ msgstr "无法创建分组"
 msgid "Could not create space"
 msgstr "无法创建工作区"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Could not create workspace."
+msgstr ""
+
 #: src/pages/Onboarding.tsx
 msgid "Could not create your bot"
 msgstr "无法创建你的 Bot"
@@ -2293,6 +2371,10 @@ msgstr "无法删除工作区"
 #: src/pages/Artifacts.tsx
 msgid "Could not delete this artifact."
 msgstr "无法删除此产物。"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Could not delete workspace."
+msgstr ""
 
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "Could not disconnect memory provider"
@@ -2405,6 +2487,11 @@ msgstr "无法加载 MCP 服务器"
 msgid "Could not load model settings"
 msgstr "无法加载模型设置"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Could not load organization people."
+msgstr ""
+
 #: src/pages/SettingsOverlay.tsx
 msgid "Could not load organization settings."
 msgstr ""
@@ -2452,11 +2539,16 @@ msgid "Could not load webhook key"
 msgstr "Could not load webhook key"
 
 #: src/pages/OrganizationVaultSettings.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Could not load workspace access."
 msgstr ""
 
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Could not load workspace model settings."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Could not load workspaces."
 msgstr ""
 
 #: src/lib/sign-out.ts
@@ -2573,6 +2665,10 @@ msgstr "无法渲染图表"
 #: src/pages/Auth.tsx
 msgid "Could not reset password"
 msgstr "无法重置密码"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Could not restore workspace."
+msgstr ""
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not revoke connection"
@@ -2744,6 +2840,14 @@ msgstr "无法更新反应"
 msgid "Could not update the default memory scope"
 msgstr "无法更新默认记忆范围"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Could not update workspace access."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Could not update workspace."
+msgstr ""
+
 #: src/pages/OrganizationVaultSettings.tsx
 msgid "Could not verify this organization. Sign in again and try again."
 msgstr ""
@@ -2830,6 +2934,7 @@ msgstr "新建例行任务"
 msgid "Create space"
 msgstr "创建工作区"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/workspace-rail.tsx
 msgid "Create workspace"
 msgstr ""
@@ -2843,6 +2948,7 @@ msgid "Created"
 msgstr "已创建"
 
 #: src/pages/GroupPanel.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/agent-import.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Creating…"
@@ -2998,6 +3104,7 @@ msgstr "默认范围"
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/OrganizationSettingsPanel.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/RoutineEditor.tsx
 #: src/pages/shell/archived-chats.tsx
 #: src/pages/shell/dialogs.tsx
@@ -3050,6 +3157,10 @@ msgstr "同时删除记忆"
 msgid "Delete organization"
 msgstr "删除组织"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Delete permanently"
+msgstr ""
+
 #: src/pages/shell/sidebar-roster.tsx
 msgid "Delete section"
 msgstr "删除分组"
@@ -3067,6 +3178,14 @@ msgstr ""
 msgid "Delete this Space's credentials?"
 msgstr "要删除此工作区的凭据吗？"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Delete workspace"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Delete workspace?"
+msgstr ""
+
 #: src/pages/shell/message-view.tsx
 msgid "deleted"
 msgstr "已删除"
@@ -3082,6 +3201,7 @@ msgstr ""
 #: src/components/PasskeySettings.tsx
 #: src/pages/Artifacts.tsx
 #: src/pages/OrganizationSettingsPanel.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Deleting…"
 msgstr "正在删除…"
@@ -3089,6 +3209,10 @@ msgstr "正在删除…"
 #: src/components/AccountAccess.tsx
 msgid "Deletion code"
 msgstr "删除验证码"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Deletion is paused because this workspace uses external memory that cannot yet be erased safely."
+msgstr ""
 
 #: src/components/AskCard.tsx
 #: src/components/AuditLog.tsx
@@ -3101,7 +3225,9 @@ msgid "Deny"
 msgstr "拒绝"
 
 #: src/pages/Board.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/agent-import.tsx
+#: src/pages/shell/dialogs.tsx
 msgid "Description"
 msgstr "描述"
 
@@ -3299,6 +3425,10 @@ msgstr "拖放或粘贴图片"
 #: src/pages/BotContextMenu.tsx
 msgid "Duplicate"
 msgstr "复制"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "e.g. Product team"
+msgstr ""
 
 #: src/pages/McpServersOverlay.tsx
 msgid "Each name can be used once."
@@ -3775,6 +3905,10 @@ msgstr "Git 事件"
 #: src/components/InviteDialog.tsx
 msgid "Give a friend {weeks} weeks free"
 msgstr "送朋友 {weeks} 周免费"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Give your workspace a name and an optional description."
+msgstr ""
 
 #: src/pages/NotFound.tsx
 msgid "Go home"
@@ -4306,6 +4440,11 @@ msgstr "正在加载记忆设置…"
 msgid "Loading model catalog…"
 msgstr "正在加载模型目录…"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Loading organization people…"
+msgstr ""
+
 #: src/pages/SettingsOverlay.tsx
 msgid "Loading organization settings…"
 msgstr ""
@@ -4332,9 +4471,17 @@ msgstr ""
 msgid "Loading voice providers…"
 msgstr "正在加载语音提供方…"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Loading workspace access…"
+msgstr ""
+
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/shell/bot-panel.tsx
 msgid "Loading workspace model…"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Loading workspaces…"
 msgstr ""
 
 #: src/components/AuditLog.tsx
@@ -4410,6 +4557,10 @@ msgstr "管理"
 msgid "Manage {0}"
 msgstr "管理 {0}"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Manage access"
+msgstr ""
+
 #: src/components/BillingRecovery.tsx
 #: src/components/ModelCredits.tsx
 #: src/pages/Paywall.tsx
@@ -4427,6 +4578,27 @@ msgstr "管理 MCP 服务器"
 #: src/pages/shell/bot-panel.tsx
 msgid "Manage other bots"
 msgstr "管理其他机器人"
+
+#. placeholder {0}: workspace.name
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Manage settings for {0}."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Manage workspace"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Manage workspace access"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Manage workspaces and member permissions across your organization."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Manage workspaces in the Ork desktop or mobile app, or open Ork Accounts in your browser."
+msgstr ""
 
 #: src/pages/SettingsOverlay.tsx
 msgid "Manage your organization, servers and people in Ork Accounts."
@@ -4527,6 +4699,8 @@ msgid "Meetings are not available on this server."
 msgstr ""
 
 #: src/lib/identity-display.ts
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
 msgid "Member"
 msgstr "成员"
 
@@ -4979,6 +5153,10 @@ msgstr "下一组设置项"
 msgid "No"
 msgstr ""
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "No active workspaces. Archived workspaces can be restored below."
+msgstr ""
+
 #: src/components/AuditLog.tsx
 msgid "No activity yet"
 msgstr ""
@@ -5007,6 +5185,10 @@ msgstr ""
 #: src/pages/shell/bot-picker.tsx
 msgid "No bots match"
 msgstr "没有匹配的 Bot"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "No description yet."
+msgstr ""
 
 #: src/components/AskCard.tsx
 #: src/components/OutgoingDraftCard.tsx
@@ -5064,6 +5246,15 @@ msgstr "未找到 OpenClaw、Hermes 或 Agent 文档。"
 #: src/components/pages/PagesList.tsx
 msgid "No pages match “{query}”."
 msgstr "没有与“{query}”匹配的页面。"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "No people have access yet."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "No people to add"
+msgstr ""
 
 #: src/components/integrations/IntegrationSetup.tsx
 msgid "No remote MCP servers found"
@@ -5123,6 +5314,14 @@ msgstr ""
 #: src/pages/shell/use-routine-editor.ts
 msgid "No webhook key configured"
 msgstr "No webhook key configured"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "No workspace access"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "No workspaces yet."
+msgstr ""
 
 #: src/components/vault/VaultItemEditor.tsx
 msgid "None"
@@ -5302,6 +5501,7 @@ msgstr "在完整窗口中打开"
 msgid "Open navigation"
 msgstr "打开导航"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/SettingsOverlay.tsx
 msgid "Open Ork Accounts"
 msgstr ""
@@ -5357,6 +5557,11 @@ msgstr "或粘贴 API 密钥"
 msgid "Organization"
 msgstr "组织"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Organization admin"
+msgstr ""
+
 #: src/pages/SettingsOverlay.tsx
 msgid "Organization administrators manage integrations in Ork Accounts."
 msgstr "组织管理员在 Ork Accounts 中管理集成。"
@@ -5372,6 +5577,16 @@ msgstr ""
 #: src/pages/SettingsOverlay.tsx
 msgid "Organization integrations"
 msgstr "组织集成"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Organization manager"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Organization member"
+msgstr ""
 
 #: src/pages/settings-nav.ts
 #: src/pages/SettingsOverlay.tsx
@@ -5563,6 +5778,15 @@ msgstr ""
 msgid "Pending"
 msgstr "待处理"
 
+#. placeholder {0}: archiveTarget.name
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "People will lose access to {0}. Its data will be kept and you can restore it later."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "People with access"
+msgstr ""
+
 #: src/pages/UsageSettingsPanel.tsx
 msgid "Period"
 msgstr ""
@@ -5570,6 +5794,11 @@ msgstr ""
 #: src/pages/shell/bot-panel.tsx
 msgid "Permissions"
 msgstr "权限"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Person to add"
+msgstr ""
 
 #: src/pages/shell/agent-import.tsx
 msgid "Persona"
@@ -5683,6 +5912,10 @@ msgstr "偏好设置"
 msgid "Preparing update…"
 msgstr ""
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Preparing workspace"
+msgstr ""
+
 #: src/components/teach/TeachCaptureOverlay.tsx
 msgid "Press Shift+Escape to leave computer controls."
 msgstr "按 Shift+Escape 退出计算机控制。"
@@ -5784,6 +6017,7 @@ msgstr "表情回应"
 msgid "Read replies aloud"
 msgstr "朗读回复"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/import-status.ts
 msgid "Ready"
 msgstr "就绪"
@@ -5995,6 +6229,11 @@ msgstr "要移除 {secretName} 吗？机器人将无法再使用它。"
 msgid "Remove {site}"
 msgstr "移除 {site}"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Remove access"
+msgstr ""
+
 #: src/pages/RoutineEditor.tsx
 msgid "Remove change trigger"
 msgstr "移除变化触发器"
@@ -6190,6 +6429,7 @@ msgid "Restarting server…"
 msgstr ""
 
 #: src/components/InstructionSettings.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/archived-chats.tsx
 msgid "Restore"
 msgstr "恢复"
@@ -6214,6 +6454,10 @@ msgstr ""
 msgid "Restoring your workspace"
 msgstr "正在恢复工作区"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Restoring…"
+msgstr ""
+
 #: src/components/AccountAccess.tsx
 #: src/components/AuditLog.tsx
 #: src/components/integrations/plugin-marketplace.tsx
@@ -6227,10 +6471,12 @@ msgstr "正在恢复工作区"
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/onboarding/managed-model-setup.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/PluginsOverlay.tsx
 #: src/pages/PluginSubmissionsPanel.tsx
 #: src/pages/ServerAISettings.tsx
 #: src/pages/SettingsOverlay.tsx
+#: src/pages/shell/dialogs.tsx
 #: src/pages/SpaceSettingOverrides.tsx
 #: src/pages/UsageSettingsPanel.tsx
 msgid "Retry"
@@ -6414,6 +6660,7 @@ msgstr "周六"
 #: src/pages/model-settings/server-ai-account-form.tsx
 #: src/pages/model-settings/workspace-ai-account-form.tsx
 #: src/pages/ModelSettingsOverlay.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/RoutineEditor.tsx
 #: src/pages/shell/bot-panel.tsx
 #: src/pages/shell/dialogs.tsx
@@ -6468,6 +6715,7 @@ msgstr "正在保存…"
 #: src/pages/model-settings/connection-controls.tsx
 #: src/pages/model-settings/providers-section.tsx
 #: src/pages/ModelSettingsOverlay.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/RoutineEditor.tsx
 #: src/pages/shell/dialogs.tsx
 #: src/pages/shell/meetings.tsx
@@ -6607,6 +6855,11 @@ msgstr ""
 msgid "Select a bot"
 msgstr "选择 Bot"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Select a person"
+msgstr ""
+
 #: src/pages/memory-providers/ConnectionModeFields.tsx
 msgid "Self-hosted"
 msgstr "自托管"
@@ -6702,6 +6955,7 @@ msgstr "设置工作区模型"
 #: src/components/call/CallCard.tsx
 #: src/components/SidebarFooter.tsx
 #: src/pages/MessagingSettingsPanel.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/SettingsOverlay.tsx
 #: src/pages/shell/keyboard-shortcuts-dialog.tsx
 #: src/pages/shell/shell-dialogs.tsx
@@ -7301,6 +7555,10 @@ msgstr ""
 msgid "The connection timed out."
 msgstr "连接超时。"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "The last attempt failed. The server will retry; check its logs for details."
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/run-error.ts
 msgid "The model hit its output limit before finishing its reply."
@@ -7485,6 +7743,11 @@ msgstr "无法加载此页面"
 #: src/components/pages/PageViewHost.tsx
 msgid "This page isn't available"
 msgstr "此页面不可用"
+
+#. placeholder {0}: workspace.name
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "This permanently deletes {0}, its bots, files, and other data from the server. This cannot be undone."
+msgstr ""
 
 #: src/components/AccountAccess.tsx
 msgid "This permanently deletes your account and data."
@@ -7697,6 +7960,11 @@ msgstr "周二"
 msgid "Type"
 msgstr "类型"
 
+#. placeholder {0}: workspace.name
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Type {0} to confirm"
+msgstr ""
+
 #: src/pages/OrganizationSettingsPanel.tsx
 msgid "Type {name} to confirm"
 msgstr "输入 {name} 以确认"
@@ -7715,6 +7983,7 @@ msgstr "输入你的回答"
 msgid "Unassigned"
 msgstr "未分配"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/ServerAISettings.tsx
 msgid "Unavailable"
 msgstr ""
@@ -7805,6 +8074,7 @@ msgstr "更新进度"
 
 #: src/components/ProtocolRecovery.tsx
 #: src/lib/client-update.ts
+#: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Update required"
 msgstr "需要更新"
 
@@ -8039,6 +8309,14 @@ msgstr ""
 msgid "Waiting for authorization."
 msgstr "正在等待授权。"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Waiting for the server to remove the workspace and its data."
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Waiting for the server to stop and save the workspace."
+msgstr ""
+
 #: src/components/ServerUpdates.tsx
 msgid "Waiting for update status…"
 msgstr ""
@@ -8150,6 +8428,11 @@ msgstr "返回什么"
 msgid "What to watch"
 msgstr "监视内容"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "What will your team use this workspace for?"
+msgstr ""
+
 #: src/pages/RoutineEditor.tsx
 msgid "When a webhook fires"
 msgstr "当 Webhook 触发时"
@@ -8213,6 +8496,16 @@ msgstr "工作区"
 msgid "Workspace access"
 msgstr ""
 
+#. placeholder {0}: person.name
+#: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/shell/dialogs.tsx
+msgid "Workspace access for {0}"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Workspace administrator"
+msgstr ""
+
 #: src/pages/WorkspaceModelPolicy.tsx
 msgid "Workspace model"
 msgstr ""
@@ -8221,12 +8514,26 @@ msgstr ""
 msgid "Workspace monthly budget (USD)"
 msgstr "工作区每月预算（美元）"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Workspace name"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Workspace settings"
+msgstr ""
+
 #: src/components/WorkspaceAccessGuard.tsx
 msgid "Workspace unavailable"
 msgstr ""
 
+#: src/pages/settings-nav.ts
+#: src/pages/SettingsOverlay.tsx
 #: src/pages/shell/workspace-rail.tsx
 msgid "Workspaces"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Workspaces are unavailable for this account."
 msgstr ""
 
 #: src/lib/roster-status.ts

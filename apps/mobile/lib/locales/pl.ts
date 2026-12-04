@@ -1690,6 +1690,69 @@ export const PL_MESSAGES: Record<string, string> = {
   "Discard changes?": "Odrzucić zmiany?",
   Discard: "Odrzuć",
   "Could not delete note": "Nie udało się usunąć notatki",
+  Admin: "Administrator",
+  "Admin · automatic": "Administrator · automatycznie",
+  "Archive workspace": "Archiwizuj przestrzeń roboczą",
+  "Archive workspace?": "Zarchiwizować przestrzeń roboczą?",
+  "Archived workspaces": "Zarchiwizowane przestrzenie robocze",
+  "Archived workspaces keep their data and can be restored.":
+    "Zarchiwizowane przestrzenie robocze zachowują swoje dane i można je przywrócić.",
+  "Archiving is paused because this computer's provider cannot preserve its complete disk when stopped.":
+    "Archiwizacja jest wstrzymana, ponieważ dostawca tego komputera nie może zachować całego dysku po zatrzymaniu.",
+  "Archiving…": "Archiwizowanie…",
+  "Back to workspaces": "Powrót do przestrzeni roboczych",
+  "Choose workspace access": "Wybierz dostęp do przestrzeni roboczej",
+  "Connecting server": "Łączenie serwera",
+  "Could not archive workspace.": "Nie udało się zarchiwizować przestrzeni roboczej.",
+  "Could not delete workspace.": "Nie udało się usunąć przestrzeni roboczej.",
+  "Could not load workspace access.": "Nie udało się wczytać dostępu do przestrzeni roboczej.",
+  "Could not load workspaces.": "Nie udało się wczytać przestrzeni roboczych.",
+  "Could not restore workspace.": "Nie udało się przywrócić przestrzeni roboczej.",
+  "Could not update workspace access.":
+    "Nie udało się zaktualizować dostępu do przestrzeni roboczej.",
+  "Could not update workspace.": "Nie udało się zaktualizować przestrzeni roboczej.",
+  "Create workspace": "Utwórz przestrzeń roboczą",
+  "Delete permanently": "Usuń trwale",
+  "Delete workspace?": "Usunąć przestrzeń roboczą?",
+  "Deleting…": "Usuwanie…",
+  "Deletion is paused because this workspace uses external memory that cannot yet be erased safely.":
+    "Usuwanie jest wstrzymane, ponieważ ta przestrzeń robocza używa pamięci zewnętrznej, której nie można jeszcze bezpiecznie wymazać.",
+  "Manage workspaces and member permissions across your organization.":
+    "Zarządzaj przestrzeniami roboczymi i uprawnieniami członków w swojej organizacji.",
+  "Manage workspaces in the Ork desktop or mobile app, or open Ork Accounts in your browser.":
+    "Zarządzaj przestrzeniami roboczymi w aplikacji desktopowej lub mobilnej Ork albo otwórz Ork Accounts w przeglądarce.",
+  "No active workspaces. Archived workspaces can be restored below.":
+    "Brak aktywnych przestrzeni roboczych. Zarchiwizowane przestrzenie robocze możesz przywrócić poniżej.",
+  "No other organization members to add.": "Brak innych członków organizacji do dodania.",
+  "No workspace access": "Brak dostępu do przestrzeni roboczej",
+  "No workspaces yet.": "Nie ma jeszcze przestrzeni roboczych.",
+  "Organization admin": "Administrator organizacji",
+  "Organization admins and managers always have access.":
+    "Administratorzy i menedżerowie organizacji zawsze mają dostęp.",
+  "Organization manager": "Menedżer organizacji",
+  "Organization member": "Członek organizacji",
+  "People will lose access to this workspace. Its data will be kept and you can restore it later.":
+    "Użytkownicy utracą dostęp do tej przestrzeni roboczej. Jej dane zostaną zachowane i będzie można ją później przywrócić.",
+  "People will lose access to {name}. Its data will be kept and you can restore it later.":
+    "Użytkownicy utracą dostęp do {name}. Dane zostaną zachowane i będzie można przywrócić tę przestrzeń później.",
+  Ready: "Gotowe",
+  "Remove access": "Usuń dostęp",
+  "Restore workspace": "Przywróć przestrzeń roboczą",
+  "Restoring…": "Przywracanie…",
+  Role: "Rola",
+  "The last attempt failed. The server will retry; check its logs for details.":
+    "Ostatnia próba nie powiodła się. Serwer spróbuje ponownie; szczegóły sprawdzisz w logach.",
+  Unavailable: "Niedostępne",
+  "Waiting for the server to remove the workspace and its data.":
+    "Oczekiwanie, aż serwer usunie przestrzeń roboczą i jej dane.",
+  "Waiting for the server to stop and save the workspace.":
+    "Oczekiwanie, aż serwer zatrzyma i zapisze przestrzeń roboczą.",
+  "What will your team use this workspace for?":
+    "Do czego Twój zespół będzie używać tej przestrzeni roboczej?",
+  "Workspace administrator": "Administrator przestrzeni roboczej",
+  "Workspace name": "Nazwa przestrzeni roboczej",
+  "Workspace settings": "Ustawienia przestrzeni roboczej",
+  Workspaces: "Przestrzenie robocze",
 };
 
 export const PEER_MESSAGE_FORMS: Partial<Record<Intl.LDMLPluralRule, string>> = {

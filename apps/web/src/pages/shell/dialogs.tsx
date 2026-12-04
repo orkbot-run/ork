@@ -1,5 +1,12 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import type { AccountItem, Bot, BotSection } from "@orkbot/contracts";
+import type {
+  AccountItem,
+  Bot,
+  BotSection,
+  ManagedOrganizationPerson,
+  ManagedWorkspaceCreateOptions,
+  ManagedWorkspaceRole,
+} from "@orkbot/contracts";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,8 +25,11 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
+  NativeSelect,
+  NativeSelectOption,
   RadioGroup,
   RadioGroupItem,
+  Textarea,
 } from "@orkbot/ui-web";
 import { Lock } from "lucide-react";
 import { useId, useState } from "react";
@@ -35,14 +45,19 @@ function closeUnlessBusy(busy: boolean, onCancel: () => void) {
 }
 
 export function NewSpaceDialog({
+  managedWorkspace = false,
   onCancel,
   onCreate,
+  loadPeople,
   loadItems,
   chooseItems,
   onDone,
 }: {
+  managedWorkspace?: boolean;
   onCancel: () => void;
-  onCreate: (name: string) => Promise<string>;
+  onCreate: (name: string, options?: ManagedWorkspaceCreateOptions) => Promise<string>;
+  /** Organization members available to grant access to a newly created managed workspace. */
+  loadPeople?: () => Promise<ManagedOrganizationPerson[] | null>;
   /** The user's own skills, servers, plugins and tool sources, across their spaces. */
   loadItems: () => Promise<AccountItem[]>;
   chooseItems: (spaceId: string, items: AccountItem[]) => Promise<void>;
@@ -50,14 +65,22 @@ export function NewSpaceDialog({
 }) {
   const { t } = useLingui();
   const nameId = useId();
+  const descriptionId = useId();
   const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [accessStep, setAccessStep] = useState(false);
+  const [people, setPeople] = useState<ManagedOrganizationPerson[] | null>(null);
+  const [peopleLoading, setPeopleLoading] = useState(false);
+  const [peopleError, setPeopleError] = useState<string | null>(null);
+  const [selectedPerson, setSelectedPerson] = useState("");
+  const [memberRoles, setMemberRoles] = useState<Record<string, ManagedWorkspaceRole>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ id: string; items: AccountItem[] } | null>(null);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const key = (item: AccountItem) => `${item.kind}:${item.id}`;
 
-  const create = () => {
+  const submitCreate = (options?: ManagedWorkspaceCreateOptions) => {
     const trimmed = name.trim();
     if (!trimmed || saving) return;
     setSaving(true);
@@ -65,7 +88,7 @@ export function NewSpaceDialog({
     void (async () => {
       let spaceId: string;
       try {
-        spaceId = await onCreate(trimmed);
+        spaceId = await onCreate(trimmed, options);
       } catch (reason) {
         setError(errorText(reason, t`Could not create space`));
         setSaving(false);
@@ -78,6 +101,45 @@ export function NewSpaceDialog({
       setCreated({ id: spaceId, items });
       setSaving(false);
     })();
+  };
+
+  const fetchPeople = () => {
+    if (!loadPeople) return;
+    setPeopleLoading(true);
+    setPeopleError(null);
+    void loadPeople()
+      .then((rows) => {
+        if (rows === null) {
+          setAccessStep(false);
+          submitCreate(description.trim() ? { description: description.trim() } : undefined);
+          return;
+        }
+        setPeople(rows);
+      })
+      .catch((reason: unknown) => {
+        setPeopleError(errorText(reason, t`Could not load organization people.`));
+      })
+      .finally(() => setPeopleLoading(false));
+  };
+
+  const create = () => {
+    const trimmed = name.trim();
+    if (!trimmed || saving) return;
+    if (managedWorkspace && loadPeople && !accessStep) {
+      setError(null);
+      setAccessStep(true);
+      if (!people) fetchPeople();
+      return;
+    }
+    if (accessStep) {
+      const members = Object.entries(memberRoles).map(([userId, role]) => ({ userId, role }));
+      submitCreate({
+        description: description.trim() || null,
+        ...(members.length ? { members } : {}),
+      });
+      return;
+    }
+    submitCreate();
   };
 
   const finish = () => {
@@ -138,6 +200,151 @@ export function NewSpaceDialog({
       </Dialog>
     );
 
+  if (accessStep) {
+    const automatic = (people ?? []).filter(
+      (person) => person.role === "admin" || person.role === "manager",
+    );
+    const added = (people ?? []).filter(
+      (person) =>
+        person.role !== "admin" && person.role !== "manager" && Boolean(memberRoles[person.id]),
+    );
+    const available = (people ?? []).filter(
+      (person) => person.role !== "admin" && person.role !== "manager" && !memberRoles[person.id],
+    );
+    return (
+      <Dialog open onOpenChange={closeUnlessBusy(saving, onCancel)}>
+        <DialogContent showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>
+              <Trans>Choose workspace access</Trans>
+            </DialogTitle>
+            <DialogDescription>
+              <Trans>
+                Choose who can access {name.trim()}. Organization admins and managers always have
+                access.
+              </Trans>
+            </DialogDescription>
+          </DialogHeader>
+          {peopleError ? (
+            <div className="space-y-2">
+              <p role="alert" className="text-[13.5px] text-destructive">
+                {peopleError}
+              </p>
+              <Button type="button" variant="outline" size="sm" onClick={fetchPeople}>
+                <Trans>Retry</Trans>
+              </Button>
+            </div>
+          ) : peopleLoading || people === null ? (
+            <p role="status" className="text-[13.5px] text-muted-foreground">
+              <Trans>Loading organization people…</Trans>
+            </p>
+          ) : (
+            <div data-testid="new-space-access" className="space-y-4">
+              <div className="flex items-end gap-2">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <span className="text-xs text-muted-foreground">
+                    <Trans>Add a person</Trans>
+                  </span>
+                  <NativeSelect
+                    aria-label={t`Person to add`}
+                    value={selectedPerson}
+                    disabled={saving || !available.length}
+                    onChange={(event) => setSelectedPerson(event.target.value)}
+                    className="w-full"
+                  >
+                    <NativeSelectOption value="">
+                      {available.length ? t`Select a person` : t`No people to add`}
+                    </NativeSelectOption>
+                    {available.map((person) => (
+                      <NativeSelectOption key={person.id} value={person.id}>
+                        {person.name}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={saving || !selectedPerson}
+                  onClick={() => {
+                    if (!selectedPerson) return;
+                    setMemberRoles((current) => ({ ...current, [selectedPerson]: "member" }));
+                    setSelectedPerson("");
+                  }}
+                >
+                  <Trans>Add</Trans>
+                </Button>
+              </div>
+              <div className="max-h-56 space-y-2 overflow-y-auto">
+                {automatic.map((person) => (
+                  <div
+                    key={person.id}
+                    className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-foreground">{person.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {person.role === "admin" ? t`Organization admin` : t`Organization manager`}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      <Trans>Admin · automatic</Trans>
+                    </span>
+                  </div>
+                ))}
+                {added.map((person) => (
+                  <div
+                    key={person.id}
+                    className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-foreground">{person.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        <Trans>Organization member</Trans>
+                      </p>
+                    </div>
+                    <NativeSelect
+                      aria-label={t`Workspace access for ${person.name}`}
+                      value={memberRoles[person.id] ?? "member"}
+                      disabled={saving}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        setMemberRoles((current) => {
+                          const next = { ...current };
+                          if (value === "none") delete next[person.id];
+                          else next[person.id] = value as ManagedWorkspaceRole;
+                          return next;
+                        });
+                      }}
+                    >
+                      <NativeSelectOption value="member">{t`Member`}</NativeSelectOption>
+                      <NativeSelectOption value="admin">{t`Admin`}</NativeSelectOption>
+                      <NativeSelectOption value="none">{t`Remove access`}</NativeSelectOption>
+                    </NativeSelect>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {error ? <p className="text-[13.5px] text-destructive">{error}</p> : null}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving}
+              onClick={() => setAccessStep(false)}
+            >
+              <Trans>Back</Trans>
+            </Button>
+            <Button disabled={saving} onClick={create}>
+              {saving ? <Trans>Creating…</Trans> : <Trans>Create space</Trans>}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog open onOpenChange={closeUnlessBusy(saving, onCancel)}>
       <DialogContent showCloseButton={false}>
@@ -152,31 +359,52 @@ export function NewSpaceDialog({
             <Trans>New space</Trans>
           </DialogTitle>
         </DialogHeader>
-        <label htmlFor={nameId} className="block text-[13.5px] text-foreground/75">
-          <Trans>Name</Trans>
-          <Input
-            id={nameId}
-            maxLength={60}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing || event.keyCode === 229) {
-                if (event.key === "Escape") event.stopPropagation();
-                return;
-              }
-              if (event.key === "Enter") create();
-            }}
-            placeholder={t`Customer support`}
-            className="mt-2"
-          />
-        </label>
+        <div className="space-y-4">
+          <label htmlFor={nameId} className="block text-[13.5px] text-foreground/75">
+            <Trans>Name</Trans>
+            <Input
+              id={nameId}
+              maxLength={60}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing || event.keyCode === 229) {
+                  if (event.key === "Escape") event.stopPropagation();
+                  return;
+                }
+                if (event.key === "Enter") create();
+              }}
+              placeholder={t`Customer support`}
+              className="mt-2"
+            />
+          </label>
+          {managedWorkspace && loadPeople ? (
+            <label htmlFor={descriptionId} className="block text-[13.5px] text-foreground/75">
+              <Trans>Description</Trans>
+              <Textarea
+                id={descriptionId}
+                maxLength={500}
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                placeholder={t`What will your team use this workspace for?`}
+                className="mt-2"
+              />
+            </label>
+          ) : null}
+        </div>
         {error ? <p className="text-[13.5px] text-destructive">{error}</p> : null}
         <DialogFooter>
           <Button variant="outline" disabled={saving} onClick={onCancel}>
             <Trans>Cancel</Trans>
           </Button>
           <Button disabled={saving || !name.trim()} onClick={create}>
-            {saving ? <Trans>Creating…</Trans> : <Trans>Create space</Trans>}
+            {managedWorkspace && loadPeople ? (
+              <Trans>Continue</Trans>
+            ) : saving ? (
+              <Trans>Creating…</Trans>
+            ) : (
+              <Trans>Create space</Trans>
+            )}
           </Button>
         </DialogFooter>
       </DialogContent>

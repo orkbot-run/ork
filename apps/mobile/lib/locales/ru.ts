@@ -1701,6 +1701,68 @@ export const RU_MESSAGES: Record<string, string> = {
   "Discard changes?": "Отменить изменения?",
   Discard: "Не сохранять",
   "Could not delete note": "Не удалось удалить заметку",
+  Admin: "Администратор",
+  "Admin · automatic": "Администратор · автоматически",
+  "Archive workspace": "Архивировать рабочую область",
+  "Archive workspace?": "Архивировать рабочую область?",
+  "Archived workspaces": "Архивные рабочие области",
+  "Archived workspaces keep their data and can be restored.":
+    "Архивные рабочие области сохраняют данные и могут быть восстановлены.",
+  "Archiving is paused because this computer's provider cannot preserve its complete disk when stopped.":
+    "Архивирование приостановлено, так как провайдер этого компьютера не может сохранить весь диск при остановке.",
+  "Archiving…": "Архивирование…",
+  "Back to workspaces": "Назад к рабочим областям",
+  "Choose workspace access": "Выберите доступ к рабочей области",
+  "Connecting server": "Подключение сервера",
+  "Could not archive workspace.": "Не удалось архивировать рабочую область.",
+  "Could not delete workspace.": "Не удалось удалить рабочую область.",
+  "Could not load workspace access.": "Не удалось загрузить доступ к рабочей области.",
+  "Could not load workspaces.": "Не удалось загрузить рабочие области.",
+  "Could not restore workspace.": "Не удалось восстановить рабочую область.",
+  "Could not update workspace access.": "Не удалось обновить доступ к рабочей области.",
+  "Could not update workspace.": "Не удалось обновить рабочую область.",
+  "Create workspace": "Создать рабочую область",
+  "Delete permanently": "Удалить навсегда",
+  "Delete workspace?": "Удалить рабочую область?",
+  "Deleting…": "Удаление…",
+  "Deletion is paused because this workspace uses external memory that cannot yet be erased safely.":
+    "Удаление приостановлено, так как эта рабочая область использует внешнюю память, которую пока нельзя безопасно очистить.",
+  "Manage workspaces and member permissions across your organization.":
+    "Управляйте рабочими областями и правами участников в организации.",
+  "Manage workspaces in the Ork desktop or mobile app, or open Ork Accounts in your browser.":
+    "Управляйте рабочими областями в приложении Ork для компьютера или телефона либо откройте Ork Accounts в браузере.",
+  "No active workspaces. Archived workspaces can be restored below.":
+    "Нет активных рабочих областей. Архивные рабочие области можно восстановить ниже.",
+  "No other organization members to add.": "Нет других участников организации для добавления.",
+  "No workspace access": "Нет доступа к рабочей области",
+  "No workspaces yet.": "Рабочих областей пока нет.",
+  "Organization admin": "Администратор организации",
+  "Organization admins and managers always have access.":
+    "Администраторы и менеджеры организации всегда имеют доступ.",
+  "Organization manager": "Менеджер организации",
+  "Organization member": "Участник организации",
+  "People will lose access to this workspace. Its data will be kept and you can restore it later.":
+    "Пользователи потеряют доступ к этой рабочей области. Данные сохранятся, и вы сможете восстановить её позже.",
+  "People will lose access to {name}. Its data will be kept and you can restore it later.":
+    "Пользователи потеряют доступ к {name}. Данные сохранятся, и вы сможете восстановить рабочую область позже.",
+  Ready: "Готово",
+  "Remove access": "Убрать доступ",
+  "Restore workspace": "Восстановить рабочую область",
+  "Restoring…": "Восстановление…",
+  Role: "Роль",
+  "The last attempt failed. The server will retry; check its logs for details.":
+    "Последняя попытка не удалась. Сервер повторит попытку; подробности смотрите в журналах.",
+  Unavailable: "Недоступно",
+  "Waiting for the server to remove the workspace and its data.":
+    "Ожидание удаления рабочей области и её данных на сервере.",
+  "Waiting for the server to stop and save the workspace.":
+    "Ожидание остановки и сохранения рабочей области сервером.",
+  "What will your team use this workspace for?":
+    "Для чего ваша команда будет использовать эту рабочую область?",
+  "Workspace administrator": "Администратор рабочей области",
+  "Workspace name": "Название рабочей области",
+  "Workspace settings": "Настройки рабочей области",
+  Workspaces: "Рабочие области",
 };
 
 export const PEER_MESSAGE_FORMS: Partial<Record<Intl.LDMLPluralRule, string>> = {

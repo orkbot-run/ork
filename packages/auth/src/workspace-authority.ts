@@ -198,6 +198,10 @@ export class WorkspaceAuthority {
               },
             });
             if (!ready) continue;
+            await tx.space?.update?.({
+              where: { id: binding.spaceId },
+              data: { name: workspace.name.slice(0, 60) },
+            });
             for (const member of workspace.members) {
               const accounts = await tx.account.findMany({
                 where: {

@@ -1664,6 +1664,67 @@ export const NL_MESSAGES: Record<string, string> = {
   "Discard changes?": "Wijzigingen verwerpen?",
   Discard: "Verwerpen",
   "Could not delete note": "Notitie kon niet worden verwijderd",
+  Admin: "Beheerder",
+  "Admin · automatic": "Beheerder · automatisch",
+  "Archive workspace": "Werkruimte archiveren",
+  "Archive workspace?": "Werkruimte archiveren?",
+  "Archived workspaces": "Gearchiveerde werkruimten",
+  "Archived workspaces keep their data and can be restored.":
+    "Gearchiveerde werkruimten bewaren hun gegevens en kunnen worden hersteld.",
+  "Archiving is paused because this computer's provider cannot preserve its complete disk when stopped.":
+    "Archiveren is gepauzeerd omdat de provider van deze computer de volledige schijf niet kan bewaren bij het stoppen.",
+  "Archiving…": "Archiveren…",
+  "Back to workspaces": "Terug naar werkruimten",
+  "Choose workspace access": "Werkruimtetoegang kiezen",
+  "Connecting server": "Server verbinden",
+  "Could not archive workspace.": "Werkruimte kon niet worden gearchiveerd.",
+  "Could not delete workspace.": "Werkruimte kon niet worden verwijderd.",
+  "Could not load workspace access.": "Werkruimtetoegang kon niet worden geladen.",
+  "Could not load workspaces.": "Werkruimten konden niet worden geladen.",
+  "Could not restore workspace.": "Werkruimte kon niet worden hersteld.",
+  "Could not update workspace access.": "Werkruimtetoegang kon niet worden bijgewerkt.",
+  "Could not update workspace.": "Werkruimte kon niet worden bijgewerkt.",
+  "Create workspace": "Werkruimte maken",
+  "Delete permanently": "Definitief verwijderen",
+  "Delete workspace?": "Werkruimte verwijderen?",
+  "Deleting…": "Verwijderen…",
+  "Deletion is paused because this workspace uses external memory that cannot yet be erased safely.":
+    "Verwijderen is gepauzeerd omdat deze werkruimte extern geheugen gebruikt dat nog niet veilig kan worden gewist.",
+  "Manage workspaces and member permissions across your organization.":
+    "Beheer werkruimten en ledentoegang binnen je organisatie.",
+  "Manage workspaces in the Ork desktop or mobile app, or open Ork Accounts in your browser.":
+    "Beheer werkruimten in de Ork-desktop- of mobiele app, of open Ork Accounts in je browser.",
+  "No active workspaces. Archived workspaces can be restored below.":
+    "Geen actieve werkruimten. Gearchiveerde werkruimten kunnen hieronder worden hersteld.",
+  "No other organization members to add.": "Geen andere organisatieleden om toe te voegen.",
+  "No workspace access": "Geen toegang tot werkruimte",
+  "No workspaces yet.": "Nog geen werkruimten.",
+  "Organization admin": "Organisatiebeheerder",
+  "Organization admins and managers always have access.":
+    "Organisatiebeheerders en -managers hebben altijd toegang.",
+  "Organization manager": "Organisatiemanager",
+  "Organization member": "Organisatielid",
+  "People will lose access to this workspace. Its data will be kept and you can restore it later.":
+    "Mensen verliezen de toegang tot deze werkruimte. De gegevens blijven bewaard en je kunt deze later herstellen.",
+  "People will lose access to {name}. Its data will be kept and you can restore it later.":
+    "Mensen verliezen de toegang tot {name}. De gegevens blijven bewaard en je kunt de werkruimte later herstellen.",
+  Ready: "Gereed",
+  "Remove access": "Toegang verwijderen",
+  "Restore workspace": "Werkruimte herstellen",
+  "Restoring…": "Herstellen…",
+  Role: "Rol",
+  "The last attempt failed. The server will retry; check its logs for details.":
+    "De laatste poging is mislukt. De server probeert het opnieuw; bekijk de logs voor details.",
+  Unavailable: "Niet beschikbaar",
+  "Waiting for the server to remove the workspace and its data.":
+    "Wachten tot de server de werkruimte en de gegevens verwijdert.",
+  "Waiting for the server to stop and save the workspace.":
+    "Wachten tot de server de werkruimte stopt en opslaat.",
+  "What will your team use this workspace for?": "Waarvoor gaat je team deze werkruimte gebruiken?",
+  "Workspace administrator": "Werkruimtebeheerder",
+  "Workspace name": "Naam van werkruimte",
+  "Workspace settings": "Werkruimte-instellingen",
+  Workspaces: "Werkruimten",
 };
 
 export const PEER_MESSAGE_FORMS: Partial<Record<Intl.LDMLPluralRule, string>> = {

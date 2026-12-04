@@ -1673,6 +1673,68 @@ export const DE_MESSAGES: Record<string, string> = {
   "Discard changes?": "Änderungen verwerfen?",
   Discard: "Verwerfen",
   "Could not delete note": "Notiz konnte nicht gelöscht werden",
+  Admin: "Admin",
+  "Admin · automatic": "Admin · automatisch",
+  "Archive workspace": "Arbeitsbereich archivieren",
+  "Archive workspace?": "Arbeitsbereich archivieren?",
+  "Archived workspaces": "Archivierte Arbeitsbereiche",
+  "Archived workspaces keep their data and can be restored.":
+    "Archivierte Arbeitsbereiche behalten ihre Daten und können wiederhergestellt werden.",
+  "Archiving is paused because this computer's provider cannot preserve its complete disk when stopped.":
+    "Die Archivierung ist pausiert, da der Anbieter dieses Computers die vollständige Festplatte beim Stoppen nicht sichern kann.",
+  "Archiving…": "Wird archiviert…",
+  "Back to workspaces": "Zurück zu den Arbeitsbereichen",
+  "Choose workspace access": "Arbeitsbereichszugriff auswählen",
+  "Connecting server": "Server wird verbunden",
+  "Could not archive workspace.": "Arbeitsbereich konnte nicht archiviert werden.",
+  "Could not delete workspace.": "Arbeitsbereich konnte nicht gelöscht werden.",
+  "Could not load workspace access.": "Arbeitsbereichszugriff konnte nicht geladen werden.",
+  "Could not load workspaces.": "Arbeitsbereiche konnten nicht geladen werden.",
+  "Could not restore workspace.": "Arbeitsbereich konnte nicht wiederhergestellt werden.",
+  "Could not update workspace access.": "Arbeitsbereichszugriff konnte nicht aktualisiert werden.",
+  "Could not update workspace.": "Arbeitsbereich konnte nicht aktualisiert werden.",
+  "Create workspace": "Arbeitsbereich erstellen",
+  "Delete permanently": "Endgültig löschen",
+  "Delete workspace?": "Arbeitsbereich löschen?",
+  "Deleting…": "Wird gelöscht…",
+  "Deletion is paused because this workspace uses external memory that cannot yet be erased safely.":
+    "Das Löschen ist pausiert, da dieser Arbeitsbereich externen Speicher nutzt, der noch nicht sicher gelöscht werden kann.",
+  "Manage workspaces and member permissions across your organization.":
+    "Arbeitsbereiche und Mitgliederberechtigungen in deiner Organisation verwalten.",
+  "Manage workspaces in the Ork desktop or mobile app, or open Ork Accounts in your browser.":
+    "Verwalte Arbeitsbereiche in der Ork-Desktop- oder Mobil-App oder öffne Ork Accounts im Browser.",
+  "No active workspaces. Archived workspaces can be restored below.":
+    "Keine aktiven Arbeitsbereiche. Archivierte Arbeitsbereiche können unten wiederhergestellt werden.",
+  "No other organization members to add.": "Keine weiteren Organisationsmitglieder zum Hinzufügen.",
+  "No workspace access": "Kein Zugriff auf den Arbeitsbereich",
+  "No workspaces yet.": "Noch keine Arbeitsbereiche.",
+  "Organization admin": "Organisationsadmin",
+  "Organization admins and managers always have access.":
+    "Organisationsadmins und -manager haben immer Zugriff.",
+  "Organization manager": "Organisationsmanager",
+  "Organization member": "Organisationsmitglied",
+  "People will lose access to this workspace. Its data will be kept and you can restore it later.":
+    "Personen verlieren den Zugriff auf diesen Arbeitsbereich. Seine Daten bleiben erhalten und du kannst ihn später wiederherstellen.",
+  "People will lose access to {name}. Its data will be kept and you can restore it later.":
+    "Personen verlieren den Zugriff auf {name}. Die Daten bleiben erhalten und du kannst den Arbeitsbereich später wiederherstellen.",
+  Ready: "Bereit",
+  "Remove access": "Zugriff entfernen",
+  "Restore workspace": "Arbeitsbereich wiederherstellen",
+  "Restoring…": "Wird wiederhergestellt…",
+  Role: "Rolle",
+  "The last attempt failed. The server will retry; check its logs for details.":
+    "Der letzte Versuch ist fehlgeschlagen. Der Server versucht es erneut; Details stehen in den Protokollen.",
+  Unavailable: "Nicht verfügbar",
+  "Waiting for the server to remove the workspace and its data.":
+    "Warte darauf, dass der Server den Arbeitsbereich und seine Daten entfernt.",
+  "Waiting for the server to stop and save the workspace.":
+    "Warte darauf, dass der Server den Arbeitsbereich stoppt und speichert.",
+  "What will your team use this workspace for?":
+    "Wofür wird dein Team diesen Arbeitsbereich nutzen?",
+  "Workspace administrator": "Arbeitsbereichsadministrator",
+  "Workspace name": "Name des Arbeitsbereichs",
+  "Workspace settings": "Arbeitsbereichseinstellungen",
+  Workspaces: "Arbeitsbereiche",
 };
 
 export const PEER_MESSAGE_FORMS: Partial<Record<Intl.LDMLPluralRule, string>> = {

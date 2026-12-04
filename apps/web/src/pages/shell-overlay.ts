@@ -5,6 +5,7 @@
 const SETTINGS_SECTIONS = [
   "general",
   "organization",
+  "organization-workspaces",
   "organization-models",
   "organization-vault",
   "organization-activity",

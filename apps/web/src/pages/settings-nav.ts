@@ -10,6 +10,7 @@ import {
   CreditCard,
   Gauge,
   KeyRound,
+  Layers,
   MessageCircle,
   Monitor,
   Settings,
@@ -41,6 +42,7 @@ export function useSettingsNavItems(available: {
     { id: "organization", label: t`Organization`, icon: Building2 },
     ...(available.organizationModels
       ? [
+          { id: "organization-workspaces" as const, label: t`Workspaces`, icon: Layers },
           { id: "organization-models" as const, label: t`Organization models`, icon: Cpu },
           { id: "organization-vault" as const, label: t`Organization vault`, icon: KeyRound },
         ]
