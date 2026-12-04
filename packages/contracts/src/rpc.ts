@@ -1236,6 +1236,14 @@ export const appContract = {
     pluginPreview: oc
       .input(z.object({ source: z.string().min(1).max(2048) }))
       .output(PluginPreviewSchema),
+    requestIntegration: oc
+      .input(
+        z.object({
+          name: z.string().trim().min(1).max(120),
+          details: z.string().trim().max(2000).optional(),
+        }),
+      )
+      .output(z.object({ ok: z.literal(true) })),
     remove: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
   },
   mcp: {

@@ -24,6 +24,11 @@ msgstr " (अपठित)"
 msgid "— = not reported"
 msgstr ""
 
+#. placeholder {0}: mailAccounts.length
+#: src/pages/PluginsOverlay.tsx
+msgid "{0, plural, one {# account configured} other {# accounts configured}}"
+msgstr ""
+
 #. placeholder {0}: pinned.length
 #: src/pages/model-settings/space-bots-model.tsx
 msgid "{0, plural, one {# bot has its own model:} other {# bots have their own model:}}"
@@ -686,6 +691,10 @@ msgstr ""
 msgid "Add workspace"
 msgstr "वर्कस्पेस जोड़ें"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Add your own"
+msgstr ""
+
 #: src/components/integrations/plugin-marketplace.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Added"
@@ -959,6 +968,10 @@ msgstr ""
 msgid "API URL"
 msgstr ""
 
+#: src/pages/PluginsOverlay.tsx
+msgid "App or service name"
+msgstr ""
+
 #: src/pages/AccountSettingsOverlay.tsx
 msgid "Appearance"
 msgstr "रूप"
@@ -1158,6 +1171,10 @@ msgstr ""
 msgid "Available in"
 msgstr ""
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Available now"
+msgstr ""
+
 #: src/components/vault/VaultItemEditor.tsx
 msgid "Available to shell commands as {commandVariable}"
 msgstr "शेल कमांड के लिए {commandVariable} के रूप में उपलब्ध"
@@ -1196,6 +1213,10 @@ msgstr "पीछे या आगे"
 #: src/components/pages/PageNotice.tsx
 msgid "Back to chat"
 msgstr "चैट पर वापस जाएँ"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Back to integrations"
+msgstr ""
 
 #: src/pages/shell/meetings.tsx
 msgid "Back to meetings"
@@ -1341,6 +1362,10 @@ msgstr ""
 msgid "Browse models"
 msgstr ""
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Build or request"
+msgstr ""
+
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/shell/agent-import.tsx
 msgid "Built-in"
@@ -1415,6 +1440,7 @@ msgstr "तस्वीरें नहीं पढ़ सकता"
 #: src/pages/OrganizationSettingsPanel.tsx
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/PaymentWalletSettingsPanel.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/PluginSubmissionsPanel.tsx
 #: src/pages/shell/create-bot-dialog.tsx
 #: src/pages/shell/dialogs.tsx
@@ -1937,7 +1963,7 @@ msgid "Concurrent requests"
 msgstr "एक साथ अनुरोध"
 
 #: src/pages/PluginsOverlay.tsx
-msgid "Configure a plugin catalog on the server to connect apps."
+msgid "Configure"
 msgstr ""
 
 #: src/pages/MailSettingsPanel.tsx
@@ -2004,6 +2030,14 @@ msgstr "एक मॉडल कनेक्ट करें"
 msgid "Connect a model in Settings before running bots."
 msgstr "बॉट चलाने से पहले सेटिंग्स में एक मॉडल कनेक्ट करें।"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect an MCP server, OpenAPI spec, or GraphQL endpoint with your own key."
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect any mailbox using IMAP and SMTP credentials."
+msgstr ""
+
 #: src/pages/model-settings/connection-controls.tsx
 msgid "Connect API key"
 msgstr "API कुंजी कनेक्ट करें"
@@ -2013,6 +2047,10 @@ msgstr "API कुंजी कनेक्ट करें"
 #: src/pages/shell/keyboard-shortcuts-dialog.tsx
 msgid "Connect apps"
 msgstr "ऐप कनेक्ट करें"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect Gmail and choose which bots have access in Ork Accounts."
+msgstr ""
 
 #: src/pages/shell/message-cards.tsx
 msgid "Connect MCP server “{name}”"
@@ -2829,6 +2867,10 @@ msgstr "आपका सर्वर सहेजा नहीं जा सक�
 msgid "Could not search catalog"
 msgstr ""
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not send integration request"
+msgstr ""
+
 #: src/pages/Auth.tsx
 msgid "Could not send reset email"
 msgstr "रीसेट ईमेल नहीं भेजा जा सका"
@@ -2898,6 +2940,7 @@ msgid "Could not update billing"
 msgstr ""
 
 #: src/pages/McpServersOverlay.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Could not update bot access"
 msgstr ""
 
@@ -3578,6 +3621,10 @@ msgstr "प्रोफ़ाइल संपादित करें"
 msgid "Email"
 msgstr "ईमेल"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Email (IMAP / SMTP)"
+msgstr ""
+
 #: src/pages/MailSettingsPanel.tsx
 msgid "Email address"
 msgstr ""
@@ -3751,6 +3798,10 @@ msgstr "हर सप्ताह"
 
 #: src/pages/shell/bot-panel.tsx
 msgid "Everyone in this workspace uses the model selected by the owner."
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Example: Read incoming invoices and notify the finance channel"
 msgstr ""
 
 #: src/pages/shell/message-cards.tsx
@@ -4188,6 +4239,10 @@ msgstr "जांच कैसे करें"
 
 #: src/components/SignupSurvey.tsx
 msgid "How will you use Ork?"
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "How would you use it? (optional)"
 msgstr ""
 
 #: src/pages/RoutineEditor.tsx
@@ -4747,6 +4802,7 @@ msgstr ""
 
 #: src/components/integrations/plugin-marketplace.tsx
 #: src/pages/BillingSettingsPanel.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/SettingsOverlay.tsx
 msgid "Manage"
 msgstr "प्रबंधित करें"
@@ -4773,8 +4829,16 @@ msgid "Manage billing to resume your plan."
 msgstr ""
 
 #: src/pages/PluginsOverlay.tsx
+msgid "Manage in Ork Accounts"
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
 msgid "Manage MCP servers"
 msgstr "MCP सर्वर प्रबंधित करें"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Manage organization Google accounts and bot access in Ork Accounts."
+msgstr ""
 
 #: src/pages/shell/bot-panel.tsx
 msgid "Manage other bots"
@@ -5216,6 +5280,14 @@ msgstr ""
 
 #: src/pages/shell/create-bot-dialog.tsx
 msgid "Name your Bot"
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Need a specific app or tool connected? Tell our team what you want to integrate and how your bots will use it."
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Need another app verified and added by our team? Tell us what you need."
 msgstr ""
 
 #: src/lib/roster-status.ts
@@ -5828,6 +5900,10 @@ msgstr ""
 #: src/pages/shell/chat-context.tsx
 msgid "Original message unavailable"
 msgstr "मूल संदेश उपलब्ध नहीं है"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Ork Accounts"
+msgstr ""
 
 #: src/pages/Onboarding.tsx
 msgid "Ork credits"
@@ -6620,6 +6696,22 @@ msgstr ""
 msgid "Request a new code"
 msgstr "नया कोड मँगाएँ"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Request an integration"
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Request another"
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Request integration"
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Request received"
+msgstr ""
+
 #: src/pages/MessagingSettingsPanel.tsx
 msgid "Requests"
 msgstr ""
@@ -7167,6 +7259,10 @@ msgstr "इसे भेजें"
 msgid "Send recording"
 msgstr "रिकॉर्डिंग भेजें"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Send request"
+msgstr ""
+
 #: src/pages/Auth.tsx
 msgid "Send reset link"
 msgstr "रीसेट लिंक भेजें"
@@ -7188,6 +7284,7 @@ msgstr ""
 #: src/components/OutgoingDraftCard.tsx
 #: src/components/SecretAskCard.tsx
 #: src/components/vault/VaultItemEditor.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/shell/transcript.tsx
 msgid "Sending…"
 msgstr "भेजा जा रहा है…"
@@ -8675,6 +8772,10 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/lib/approval-messages.ts
 msgid "Watching an HTTPS address requires approval."
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "We received your request for {requestSentName}."
 msgstr ""
 
 #: src/components/ModelCredits.tsx

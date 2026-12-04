@@ -1025,6 +1025,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     analytics,
     pluginRepoFetcher,
     pluginMarketplaceRead,
+    publicPluginMarketplaceEnabled: env.publicPluginMarketplaceEnabled,
     cloudAgent,
     meetings,
     paymentWallet,

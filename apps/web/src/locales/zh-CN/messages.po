@@ -24,6 +24,11 @@ msgstr "（未读）"
 msgid "— = not reported"
 msgstr ""
 
+#. placeholder {0}: mailAccounts.length
+#: src/pages/PluginsOverlay.tsx
+msgid "{0, plural, one {# account configured} other {# accounts configured}}"
+msgstr ""
+
 #. placeholder {0}: pinned.length
 #: src/pages/model-settings/space-bots-model.tsx
 msgid "{0, plural, one {# bot has its own model:} other {# bots have their own model:}}"
@@ -686,6 +691,10 @@ msgstr "添加触发器"
 msgid "Add workspace"
 msgstr "添加工作区"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Add your own"
+msgstr ""
+
 #: src/components/integrations/plugin-marketplace.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Added"
@@ -959,6 +968,10 @@ msgstr ""
 msgid "API URL"
 msgstr ""
 
+#: src/pages/PluginsOverlay.tsx
+msgid "App or service name"
+msgstr ""
+
 #: src/pages/AccountSettingsOverlay.tsx
 msgid "Appearance"
 msgstr "外观"
@@ -1158,6 +1171,10 @@ msgstr "可用额度"
 msgid "Available in"
 msgstr "可用于"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Available now"
+msgstr ""
+
 #: src/components/vault/VaultItemEditor.tsx
 msgid "Available to shell commands as {commandVariable}"
 msgstr "Shell 命令可通过 {commandVariable} 使用"
@@ -1196,6 +1213,10 @@ msgstr "后退或前进"
 #: src/components/pages/PageNotice.tsx
 msgid "Back to chat"
 msgstr "返回聊天"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Back to integrations"
+msgstr ""
 
 #: src/pages/shell/meetings.tsx
 msgid "Back to meetings"
@@ -1341,6 +1362,10 @@ msgstr "浏览 MCP 服务器"
 msgid "Browse models"
 msgstr ""
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Build or request"
+msgstr ""
+
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/shell/agent-import.tsx
 msgid "Built-in"
@@ -1415,6 +1440,7 @@ msgstr "无法读取图像"
 #: src/pages/OrganizationSettingsPanel.tsx
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/PaymentWalletSettingsPanel.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/PluginSubmissionsPanel.tsx
 #: src/pages/shell/create-bot-dialog.tsx
 #: src/pages/shell/dialogs.tsx
@@ -1937,8 +1963,8 @@ msgid "Concurrent requests"
 msgstr "并发请求数"
 
 #: src/pages/PluginsOverlay.tsx
-msgid "Configure a plugin catalog on the server to connect apps."
-msgstr "要连接应用，请先在服务器上配置插件目录。"
+msgid "Configure"
+msgstr ""
 
 #: src/pages/MailSettingsPanel.tsx
 msgid "Configure IMAP inbox access and outgoing delivery. If port 465 or 587 SMTP is blocked in your environment, choose port 2525, HTTPS Relay, or IMAP Drafts."
@@ -2004,6 +2030,14 @@ msgstr "连接模型"
 msgid "Connect a model in Settings before running bots."
 msgstr "运行机器人前，请先在设置中连接模型。"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect an MCP server, OpenAPI spec, or GraphQL endpoint with your own key."
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect any mailbox using IMAP and SMTP credentials."
+msgstr ""
+
 #: src/pages/model-settings/connection-controls.tsx
 msgid "Connect API key"
 msgstr "连接 API 密钥"
@@ -2013,6 +2047,10 @@ msgstr "连接 API 密钥"
 #: src/pages/shell/keyboard-shortcuts-dialog.tsx
 msgid "Connect apps"
 msgstr "连接应用"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect Gmail and choose which bots have access in Ork Accounts."
+msgstr ""
 
 #: src/pages/shell/message-cards.tsx
 msgid "Connect MCP server “{name}”"
@@ -2829,6 +2867,10 @@ msgstr "无法保存你的服务器。"
 msgid "Could not search catalog"
 msgstr "无法搜索目录"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not send integration request"
+msgstr ""
+
 #: src/pages/Auth.tsx
 msgid "Could not send reset email"
 msgstr "无法发送重置邮件"
@@ -2898,6 +2940,7 @@ msgid "Could not update billing"
 msgstr "无法更新账单"
 
 #: src/pages/McpServersOverlay.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Could not update bot access"
 msgstr ""
 
@@ -3578,6 +3621,10 @@ msgstr "编辑资料"
 msgid "Email"
 msgstr "邮箱"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Email (IMAP / SMTP)"
+msgstr ""
+
 #: src/pages/MailSettingsPanel.tsx
 msgid "Email address"
 msgstr ""
@@ -3751,6 +3798,10 @@ msgstr "每周"
 
 #: src/pages/shell/bot-panel.tsx
 msgid "Everyone in this workspace uses the model selected by the owner."
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Example: Read incoming invoices and notify the finance channel"
 msgstr ""
 
 #: src/pages/shell/message-cards.tsx
@@ -4189,6 +4240,10 @@ msgstr "如何检查"
 #: src/components/SignupSurvey.tsx
 msgid "How will you use Ork?"
 msgstr "你会如何使用 Ork？"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "How would you use it? (optional)"
+msgstr ""
 
 #: src/pages/RoutineEditor.tsx
 msgid "HTTPS address"
@@ -4747,6 +4802,7 @@ msgstr ""
 
 #: src/components/integrations/plugin-marketplace.tsx
 #: src/pages/BillingSettingsPanel.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/SettingsOverlay.tsx
 msgid "Manage"
 msgstr "管理"
@@ -4773,8 +4829,16 @@ msgid "Manage billing to resume your plan."
 msgstr ""
 
 #: src/pages/PluginsOverlay.tsx
+msgid "Manage in Ork Accounts"
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
 msgid "Manage MCP servers"
 msgstr "管理 MCP 服务器"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Manage organization Google accounts and bot access in Ork Accounts."
+msgstr ""
 
 #: src/pages/shell/bot-panel.tsx
 msgid "Manage other bots"
@@ -5217,6 +5281,14 @@ msgstr "给这个例行任务命名"
 #: src/pages/shell/create-bot-dialog.tsx
 msgid "Name your Bot"
 msgstr "给 Bot 命名"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Need a specific app or tool connected? Tell our team what you want to integrate and how your bots will use it."
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Need another app verified and added by our team? Tell us what you need."
+msgstr ""
 
 #: src/lib/roster-status.ts
 msgid "Needs an answer"
@@ -5828,6 +5900,10 @@ msgstr ""
 #: src/pages/shell/chat-context.tsx
 msgid "Original message unavailable"
 msgstr "原消息不可用"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Ork Accounts"
+msgstr ""
 
 #: src/pages/Onboarding.tsx
 msgid "Ork credits"
@@ -6620,6 +6696,22 @@ msgstr "正在回复 {0}"
 msgid "Request a new code"
 msgstr "请重新获取验证码"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Request an integration"
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Request another"
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Request integration"
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Request received"
+msgstr ""
+
 #: src/pages/MessagingSettingsPanel.tsx
 msgid "Requests"
 msgstr "请求"
@@ -7167,6 +7259,10 @@ msgstr "发送"
 msgid "Send recording"
 msgstr "发送录音"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Send request"
+msgstr ""
+
 #: src/pages/Auth.tsx
 msgid "Send reset link"
 msgstr "发送重置链接"
@@ -7188,6 +7284,7 @@ msgstr ""
 #: src/components/OutgoingDraftCard.tsx
 #: src/components/SecretAskCard.tsx
 #: src/components/vault/VaultItemEditor.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/shell/transcript.tsx
 msgid "Sending…"
 msgstr "正在发送…"
@@ -8675,6 +8772,10 @@ msgstr "钱包"
 #. js-lingui-explicit-id
 #: src/lib/approval-messages.ts
 msgid "Watching an HTTPS address requires approval."
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "We received your request for {requestSentName}."
 msgstr ""
 
 #: src/components/ModelCredits.tsx

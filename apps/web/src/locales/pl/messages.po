@@ -24,6 +24,11 @@ msgstr " (nieprzeczytane)"
 msgid "— = not reported"
 msgstr "— = brak danych"
 
+#. placeholder {0}: mailAccounts.length
+#: src/pages/PluginsOverlay.tsx
+msgid "{0, plural, one {# account configured} other {# accounts configured}}"
+msgstr "{0, plural, one {# skonfigurowane konto} few {# skonfigurowane konta} many {# skonfigurowanych kont} other {# skonfigurowanego konta}}"
+
 #. placeholder {0}: pinned.length
 #: src/pages/model-settings/space-bots-model.tsx
 msgid "{0, plural, one {# bot has its own model:} other {# bots have their own model:}}"
@@ -686,6 +691,10 @@ msgstr "Dodaj wyzwalacz"
 msgid "Add workspace"
 msgstr "Dodaj obszar roboczy"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Add your own"
+msgstr "Dodaj własną"
+
 #: src/components/integrations/plugin-marketplace.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Added"
@@ -959,6 +968,10 @@ msgstr "Token API"
 msgid "API URL"
 msgstr "Adres API"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "App or service name"
+msgstr "Nazwa aplikacji lub usługi"
+
 #: src/pages/AccountSettingsOverlay.tsx
 msgid "Appearance"
 msgstr "Wygląd"
@@ -1158,6 +1171,10 @@ msgstr "Dostępne środki"
 msgid "Available in"
 msgstr "Dostępne w"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Available now"
+msgstr "Dostępne teraz"
+
 #: src/components/vault/VaultItemEditor.tsx
 msgid "Available to shell commands as {commandVariable}"
 msgstr "Dostępne dla poleceń powłoki jako {commandVariable}"
@@ -1196,6 +1213,10 @@ msgstr "Wstecz lub dalej"
 #: src/components/pages/PageNotice.tsx
 msgid "Back to chat"
 msgstr "Wróć do czatu"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Back to integrations"
+msgstr "Wróć do integracji"
 
 #: src/pages/shell/meetings.tsx
 msgid "Back to meetings"
@@ -1341,6 +1362,10 @@ msgstr "Przeglądaj serwery MCP"
 msgid "Browse models"
 msgstr "Przeglądaj modele"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Build or request"
+msgstr "Własne lub na zamówienie"
+
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/shell/agent-import.tsx
 msgid "Built-in"
@@ -1415,6 +1440,7 @@ msgstr "Nie odczytuje obrazów"
 #: src/pages/OrganizationSettingsPanel.tsx
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/PaymentWalletSettingsPanel.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/PluginSubmissionsPanel.tsx
 #: src/pages/shell/create-bot-dialog.tsx
 #: src/pages/shell/dialogs.tsx
@@ -1937,8 +1963,8 @@ msgid "Concurrent requests"
 msgstr "Równoczesne żądania"
 
 #: src/pages/PluginsOverlay.tsx
-msgid "Configure a plugin catalog on the server to connect apps."
-msgstr "Skonfiguruj katalog wtyczek na serwerze, aby łączyć aplikacje."
+msgid "Configure"
+msgstr "Skonfiguruj"
 
 #: src/pages/MailSettingsPanel.tsx
 msgid "Configure IMAP inbox access and outgoing delivery. If port 465 or 587 SMTP is blocked in your environment, choose port 2525, HTTPS Relay, or IMAP Drafts."
@@ -2004,6 +2030,14 @@ msgstr "Połącz model"
 msgid "Connect a model in Settings before running bots."
 msgstr "Przed uruchomieniem botów połącz model w Ustawieniach."
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect an MCP server, OpenAPI spec, or GraphQL endpoint with your own key."
+msgstr "Połącz serwer MCP, specyfikację OpenAPI lub endpoint GraphQL z własnym kluczem."
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect any mailbox using IMAP and SMTP credentials."
+msgstr "Połącz dowolną skrzynkę pocztową przy użyciu danych IMAP i SMTP."
+
 #: src/pages/model-settings/connection-controls.tsx
 msgid "Connect API key"
 msgstr "Połącz klucz API"
@@ -2013,6 +2047,10 @@ msgstr "Połącz klucz API"
 #: src/pages/shell/keyboard-shortcuts-dialog.tsx
 msgid "Connect apps"
 msgstr "Połącz aplikacje"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect Gmail and choose which bots have access in Ork Accounts."
+msgstr "Połącz Gmaila i wybierz, które boty mają dostęp w Ork Accounts."
 
 #: src/pages/shell/message-cards.tsx
 msgid "Connect MCP server “{name}”"
@@ -2829,6 +2867,10 @@ msgstr "Nie udało się zapisać serwera."
 msgid "Could not search catalog"
 msgstr "Nie udało się przeszukać katalogu"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not send integration request"
+msgstr "Nie udało się wysłać prośby o integrację"
+
 #: src/pages/Auth.tsx
 msgid "Could not send reset email"
 msgstr "Nie udało się wysłać wiadomości do resetowania hasła"
@@ -2898,6 +2940,7 @@ msgid "Could not update billing"
 msgstr "Nie udało się zaktualizować rozliczeń"
 
 #: src/pages/McpServersOverlay.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Could not update bot access"
 msgstr "Nie udało się zaktualizować dostępu botów"
 
@@ -3578,6 +3621,10 @@ msgstr "Edytuj profil"
 msgid "Email"
 msgstr "E-mail"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Email (IMAP / SMTP)"
+msgstr "Poczta e-mail (IMAP / SMTP)"
+
 #: src/pages/MailSettingsPanel.tsx
 msgid "Email address"
 msgstr "Adres e-mail"
@@ -3752,6 +3799,10 @@ msgstr "Co tydzień"
 #: src/pages/shell/bot-panel.tsx
 msgid "Everyone in this workspace uses the model selected by the owner."
 msgstr "Wszyscy w tym workspace’ie korzystają z modelu wybranego przez właściciela."
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Example: Read incoming invoices and notify the finance channel"
+msgstr "Przykład: odczytuj przychodzące faktury i powiadamiaj kanał finansowy"
 
 #: src/pages/shell/message-cards.tsx
 msgid "Expand"
@@ -4189,6 +4240,10 @@ msgstr "Jak sprawdzić"
 #: src/components/SignupSurvey.tsx
 msgid "How will you use Ork?"
 msgstr "Jak będziesz korzystać z Ork?"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "How would you use it? (optional)"
+msgstr "Jak zamierzasz z niej korzystać? (opcjonalnie)"
 
 #: src/pages/RoutineEditor.tsx
 msgid "HTTPS address"
@@ -4747,6 +4802,7 @@ msgstr "Udostępnij organizacji"
 
 #: src/components/integrations/plugin-marketplace.tsx
 #: src/pages/BillingSettingsPanel.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/SettingsOverlay.tsx
 msgid "Manage"
 msgstr "Zarządzaj"
@@ -4773,8 +4829,16 @@ msgid "Manage billing to resume your plan."
 msgstr "Przejdź do rozliczeń, aby wznowić plan."
 
 #: src/pages/PluginsOverlay.tsx
+msgid "Manage in Ork Accounts"
+msgstr "Zarządzaj w Ork Accounts"
+
+#: src/pages/PluginsOverlay.tsx
 msgid "Manage MCP servers"
 msgstr "Zarządzaj serwerami MCP"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Manage organization Google accounts and bot access in Ork Accounts."
+msgstr "Zarządzaj kontami Google organizacji oraz dostępem botów w Ork Accounts."
 
 #: src/pages/shell/bot-panel.tsx
 msgid "Manage other bots"
@@ -5217,6 +5281,14 @@ msgstr "Nazwij tę rutynę"
 #: src/pages/shell/create-bot-dialog.tsx
 msgid "Name your Bot"
 msgstr "Nazwij swojego bota"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Need a specific app or tool connected? Tell our team what you want to integrate and how your bots will use it."
+msgstr "Potrzebujesz połączenia z konkretną aplikacją lub narzędziem? Opisz naszemu zespołowi, co chcesz zintegrować i jak boty mają z tego korzystać."
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Need another app verified and added by our team? Tell us what you need."
+msgstr "Potrzebujesz innej aplikacji zweryfikowanej i dodanej przez nasz zespół? Daj nam znać, czego szukasz."
 
 #: src/lib/roster-status.ts
 msgid "Needs an answer"
@@ -5828,6 +5900,10 @@ msgstr "Sejf organizacji"
 #: src/pages/shell/chat-context.tsx
 msgid "Original message unavailable"
 msgstr "Oryginalna wiadomość jest niedostępna"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Ork Accounts"
+msgstr "Ork Accounts"
 
 #: src/pages/Onboarding.tsx
 msgid "Ork credits"
@@ -6620,6 +6696,22 @@ msgstr "Odpowiedź do {0}"
 msgid "Request a new code"
 msgstr "Poproś o nowy kod"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Request an integration"
+msgstr "Poproś o integrację"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Request another"
+msgstr "Poproś o kolejną"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Request integration"
+msgstr "Poproś o integrację"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Request received"
+msgstr "Zgłoszenie przyjęte"
+
 #: src/pages/MessagingSettingsPanel.tsx
 msgid "Requests"
 msgstr "Żądania"
@@ -7167,6 +7259,10 @@ msgstr "Wyślij"
 msgid "Send recording"
 msgstr "Wyślij nagranie"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Send request"
+msgstr "Wyślij prośbę"
+
 #: src/pages/Auth.tsx
 msgid "Send reset link"
 msgstr "Wyślij link do resetowania"
@@ -7188,6 +7284,7 @@ msgstr "Wysyłanie do grupy…"
 #: src/components/OutgoingDraftCard.tsx
 #: src/components/SecretAskCard.tsx
 #: src/components/vault/VaultItemEditor.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/shell/transcript.tsx
 msgid "Sending…"
 msgstr "Wysyłanie…"
@@ -8676,6 +8773,10 @@ msgstr "Portfel"
 #: src/lib/approval-messages.ts
 msgid "Watching an HTTPS address requires approval."
 msgstr "Obserwowanie adresu HTTPS wymaga zatwierdzenia."
+
+#: src/pages/PluginsOverlay.tsx
+msgid "We received your request for {requestSentName}."
+msgstr "Otrzymaliśmy Twoją prośbę dotyczącą integracji {requestSentName}."
 
 #: src/components/ModelCredits.tsx
 msgid "Web, desktop and mobile"
