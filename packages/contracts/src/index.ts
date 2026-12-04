@@ -30,6 +30,7 @@ export * from "./ids.js";
 export * from "./installation-transport.js";
 export * from "./integration-settings.js";
 export * from "./local-settings.js";
+export * from "./mail.js";
 export * from "./markdown-text.js";
 export * from "./mcp.js";
 export * from "./mcp-form.js";

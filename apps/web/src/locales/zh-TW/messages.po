@@ -481,6 +481,10 @@ msgstr "帳號"
 msgid "Account default"
 msgstr "帳號預設"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Account enabled"
+msgstr ""
+
 #: src/pages/PluginsOverlay.tsx
 msgid "Account label"
 msgstr "帳號標籤"
@@ -583,6 +587,10 @@ msgstr "新增觸發器以執行此例行任務。"
 msgid "Add a voice provider key and pick a voice in Voice settings."
 msgstr ""
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Add account"
+msgstr ""
+
 #: src/pages/McpServersOverlay.tsx
 msgid "Add an HTTPS server URL."
 msgstr "請填寫 HTTPS 伺服器 URL。"
@@ -614,6 +622,10 @@ msgstr "新增標頭"
 #: src/pages/ScratchpadSection.tsx
 msgid "Add item"
 msgstr "新增項目"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Add mail account"
+msgstr ""
 
 #: src/components/integrations/IntegrationSetup.tsx
 msgid "Add MCP server"
@@ -748,6 +760,10 @@ msgstr "所有機器人"
 
 #: src/pages/UsageSettingsPanel.tsx
 msgid "All models"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "All outgoing messages are appended directly to your IMAP Drafts folder for review instead of opening an SMTP socket."
 msgstr ""
 
 #: src/components/integrations/space-availability.tsx
@@ -1282,6 +1298,10 @@ msgstr ""
 msgid "Built-in"
 msgstr "內建"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Built-in Mail MCP server"
+msgstr ""
+
 #: src/pages/UsageSettingsPanel.tsx
 msgid "By bot"
 msgstr ""
@@ -1336,6 +1356,7 @@ msgstr "無法讀取影像"
 #: src/pages/AccountSettingsOverlay.tsx
 #: src/pages/Artifacts.tsx
 #: src/pages/KnowledgeSection.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/model-settings/connection-controls.tsx
 #: src/pages/model-settings/server-ai-account-form.tsx
@@ -1854,6 +1875,10 @@ msgstr "同時請求數"
 msgid "Configure a plugin catalog on the server to connect apps."
 msgstr "請在伺服器上設定外掛程式目錄，以連接應用程式。"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Configure IMAP inbox access and outgoing delivery. If port 465 or 587 SMTP is blocked in your environment, choose port 2525, HTTPS Relay, or IMAP Drafts."
+msgstr ""
+
 #: src/pages/KnowledgeSection.tsx
 msgid "Confirm delete"
 msgstr "確認刪除"
@@ -1948,6 +1973,10 @@ msgstr ""
 msgid "Connect this model's provider first."
 msgstr "請先連結此模型的供應商。"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Connect your IMAP and SMTP email accounts so bots and Ork's built-in Mail MCP server can read, triage, draft, and send emails across multiple mailboxes."
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/run-error.ts
 msgid "Connect your own API key in Models or choose Ork credits in Billing."
@@ -1956,6 +1985,7 @@ msgstr "請在「模型」中連接你自己的 API 金鑰，或在「帳務」�
 #: src/components/ComputerDeviceSettings.tsx
 #: src/components/integrations/IntegrationSetup.tsx
 #: src/components/integrations/plugin-marketplace.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/McpOAuthCallback.tsx
 #: src/pages/MemorySettingsOverlay.tsx
 #: src/pages/PluginsOverlay.tsx
@@ -1968,6 +1998,10 @@ msgstr "已連線"
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Connected {0}."
 msgstr "已連線 {0}。"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Connected accounts"
+msgstr ""
 
 #: src/components/integrations/plugin-marketplace.tsx
 msgid "Connected by your organization"
@@ -2001,6 +2035,7 @@ msgid "Connection ID"
 msgstr ""
 
 #: src/lib/model-connection-preflight.ts
+#: src/pages/MailSettingsPanel.tsx
 msgid "Connection test failed."
 msgstr "連線測試失敗。"
 
@@ -2070,6 +2105,7 @@ msgstr "對話"
 #: src/components/InviteDialog.tsx
 #: src/components/markdown-copy.tsx
 #: src/components/vault/VaultItemDetail.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/model-settings/connection-controls.tsx
 #: src/pages/model-settings/server-ai-account-form.tsx
 #: src/pages/Onboarding.tsx
@@ -2093,6 +2129,10 @@ msgstr "複製程式碼"
 msgid "Copy diagram source"
 msgstr "複製圖表原始碼"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Copy failed. Select and copy the value manually."
+msgstr ""
+
 #: src/components/InviteDialog.tsx
 msgid "Copy link"
 msgstr "複製連結"
@@ -2104,6 +2144,18 @@ msgstr "複製提示詞"
 #: src/components/markdown-copy.tsx
 msgid "Copy rows"
 msgstr "複製列"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Copy this Bearer token now — it will not be shown again:"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Copy token"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Copy URL"
+msgstr ""
 
 #: src/pages/UsageSettingsPanel.tsx
 msgid "Cost (USD)"
@@ -2246,6 +2298,10 @@ msgstr "無法建立機器人"
 #: src/pages/GroupPanel.tsx
 msgid "Could not create group"
 msgstr "無法建立群組"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Could not create MCP token."
+msgstr ""
 
 #: src/pages/shell/dialogs.tsx
 msgid "Could not create section"
@@ -2392,6 +2448,10 @@ msgstr "無法載入憑證。"
 msgid "Could not load integrations"
 msgstr "無法載入整合"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Could not load mail accounts."
+msgstr ""
+
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not load MCP servers"
@@ -2529,6 +2589,10 @@ msgstr "無法移除"
 msgid "Could not remove connector"
 msgstr "無法移除連接器"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Could not remove mail account."
+msgstr ""
+
 #: src/components/integrations/plugin-marketplace.tsx
 msgid "Could not remove plugin"
 msgstr ""
@@ -2583,6 +2647,10 @@ msgstr "無法撤銷連線授權"
 msgid "Could not revoke grant"
 msgstr ""
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Could not revoke MCP token."
+msgstr ""
+
 #: src/pages/shell/use-routine-editor.ts
 msgid "Could not run routine"
 msgstr "無法執行例行任務"
@@ -2611,6 +2679,10 @@ msgstr ""
 #: src/pages/GroupPanel.tsx
 msgid "Could not save group"
 msgstr "無法儲存群組"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Could not save mail account."
+msgstr ""
 
 #: src/pages/Onboarding.tsx
 msgid "Could not save model"
@@ -2669,6 +2741,10 @@ msgstr "無法傳送重設郵件"
 #: src/lib/call-session.ts
 msgid "Could not send that"
 msgstr "無法傳送"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Could not set default account."
+msgstr ""
 
 #: src/components/VaultSettings.tsx
 msgid "Could not show the credential"
@@ -2732,6 +2808,10 @@ msgstr ""
 #: src/components/ComputerMaintenanceActions.tsx
 msgid "Could not update computer"
 msgstr "無法更新電腦"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Could not update mail account."
+msgstr ""
 
 #: src/pages/AccountSettingsOverlay.tsx
 msgid "Could not update name"
@@ -2831,6 +2911,10 @@ msgstr "建立例行任務"
 msgid "Create space"
 msgstr "建立空間"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Create token"
+msgstr ""
+
 #: src/pages/shell/workspace-rail.tsx
 msgid "Create workspace"
 msgstr ""
@@ -2844,6 +2928,7 @@ msgid "Created"
 msgstr "已建立"
 
 #: src/pages/GroupPanel.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/shell/agent-import.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Creating…"
@@ -2897,6 +2982,10 @@ msgstr "自訂連接器"
 #: src/components/vault/VaultItemEditor.tsx
 msgid "Custom header"
 msgstr "自訂標頭"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Custom IMAP / SMTP"
+msgstr ""
 
 #: src/pages/shell/dialogs.tsx
 msgid "Customer support"
@@ -2962,6 +3051,7 @@ msgid "Declined"
 msgstr ""
 
 #: src/components/ComputerProviderSettings.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/model-settings/compatible-model-fields.tsx
 #: src/pages/model-settings/role-model-picker.tsx
 #: src/pages/ModelRoleSettings.tsx
@@ -2974,6 +3064,10 @@ msgstr "預設"
 #: src/pages/shell/bot-panel.tsx
 msgid "Default ({0})"
 msgstr "預設（{0}）"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Default account"
+msgstr ""
 
 #: src/pages/shell/agent-import.tsx
 msgid "Default from Hermes"
@@ -3151,6 +3245,10 @@ msgstr ""
 msgid "Did you mean <0>{emailSuggestion}</0>?"
 msgstr "你是指 <0>{emailSuggestion}</0> 嗎？"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Direct SMTP"
+msgstr ""
+
 #: src/pages/shell/bot-panel.tsx
 msgid "Disable a tool"
 msgstr "停用工具"
@@ -3159,6 +3257,7 @@ msgstr "停用工具"
 msgid "Disable connection"
 msgstr ""
 
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/PluginsOverlay.tsx
 #: src/pages/ServerAISettings.tsx
 msgid "Disabled"
@@ -3205,6 +3304,7 @@ msgstr "正在中斷…"
 #: src/components/SecretAskCard.tsx
 #: src/components/teach/TeachComputerOverlay.tsx
 #: src/components/vault/VaultItemEditor.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/shell/computer-panel.tsx
 #: src/pages/shell/message-cards.tsx
 msgid "Dismiss"
@@ -3308,6 +3408,7 @@ msgstr "每個名稱只能使用一次。"
 #: src/components/AskCard.tsx
 #: src/components/vault/VaultItemDetail.tsx
 #: src/pages/AccountSettingsOverlay.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/McpServersOverlay.tsx
 msgid "Edit"
 msgstr "編輯"
@@ -3315,6 +3416,10 @@ msgstr "編輯"
 #: src/components/AskCard.tsx
 msgid "Edit first"
 msgstr "先編輯"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Edit mail account"
+msgstr ""
 
 #: src/pages/ServerAISettings.tsx
 msgid "Edit model connection"
@@ -3343,6 +3448,10 @@ msgstr "編輯資料"
 msgid "Email"
 msgstr "電子信箱"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Email address"
+msgstr ""
+
 #: src/lib/user-error.ts
 msgid "Email is not allowed to register"
 msgstr "該電子信箱不允許註冊"
@@ -3355,7 +3464,9 @@ msgstr ""
 msgid "Email verification required"
 msgstr "需要驗證電子信箱"
 
+#. placeholder {0}: account.label
 #. placeholder {0}: humanizeTool(toolName)
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/shell/bot-panel.tsx
 msgid "Enable {0}"
 msgstr "啟用 {0}"
@@ -3440,6 +3551,7 @@ msgid "Environment variables: {names}"
 msgstr "環境變數：{names}"
 
 #: src/lib/roster-status.ts
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/shell/sidebar-roster.tsx
 msgid "Error"
 msgstr "錯誤"
@@ -3567,6 +3679,14 @@ msgstr ""
 msgid "External conversation"
 msgstr "外部對話"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "External MCP client"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "External MCP clients can connect with Authorization: Bearer <token>. Built-in Ork bots access these accounts automatically."
+msgstr ""
+
 #: src/pages/model-settings/compatible-model-fields.tsx
 msgid "Extra high"
 msgstr "極高"
@@ -3614,6 +3734,10 @@ msgstr "備用連線"
 #: src/pages/model-settings/workspace-ai-account-form.tsx
 msgid "Fallback priority"
 msgstr "備用優先順序"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Fastmail"
+msgstr ""
 
 #: src/pages/RoutineEditor.tsx
 msgid "Fields that mark a change"
@@ -3777,6 +3901,10 @@ msgstr "Git 事件"
 msgid "Give a friend {weeks} weeks free"
 msgstr "送朋友 {weeks} 週免費"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Gmail"
+msgstr ""
+
 #: src/pages/NotFound.tsx
 msgid "Go home"
 msgstr "返回首頁"
@@ -3932,6 +4060,18 @@ msgstr "你會如何使用 Ork？"
 msgid "HTTPS address"
 msgstr ""
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "HTTPS Relay"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "HTTPS Relay (bypasses blocked SMTP ports)"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "HTTPS Relay URL"
+msgstr ""
+
 #: src/pages/shell/meetings.tsx
 msgid "I have informed all participants and have permission to record and transcribe this meeting."
 msgstr ""
@@ -3939,6 +4079,10 @@ msgstr ""
 #: src/pages/shell/computer-release-actions.tsx
 msgid "I’m done"
 msgstr "我做完了"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "iCloud Mail"
+msgstr ""
 
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "If you heard that, voice is ready."
@@ -3960,6 +4104,44 @@ msgstr "此模型尚未設定圖片輸入。"
 #: src/pages/shell/avatar-studio-popover.tsx
 msgid "Image upload area"
 msgstr "圖片上傳區域"
+
+#. placeholder {0}: latestTest.imap.folders ?? 0
+#: src/pages/MailSettingsPanel.tsx
+msgid "IMAP connected ({0} folders)."
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "IMAP Drafts"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "IMAP Drafts only (never uses SMTP)"
+msgstr ""
+
+#. placeholder {0}: latestTest.imap.error ?? "Unknown error"
+#: src/pages/MailSettingsPanel.tsx
+msgid "IMAP failed: {0}"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "IMAP host"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "IMAP password / app password"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "IMAP port"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "IMAP username"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Implicit TLS (port 465)"
+msgstr ""
 
 #: src/components/AccountDataSettings.tsx
 msgid "Import"
@@ -4183,6 +4365,7 @@ msgstr ""
 
 #: src/components/vault/LoginFieldsInput.tsx
 #: src/components/vault/VaultItemEditor.tsx
+#: src/pages/MailSettingsPanel.tsx
 msgid "Label"
 msgstr "標籤"
 
@@ -4208,6 +4391,11 @@ msgstr "上次檢查 {0}：有變化"
 msgid "Last check {0}: no changes"
 msgstr "上次檢查 {0}：無變化"
 
+#. placeholder {0}: new Date(token.lastUsedAt).toLocaleString()
+#: src/pages/MailSettingsPanel.tsx
+msgid "Last used {0}"
+msgstr ""
+
 #: src/components/DesktopUpdates.tsx
 msgid "Later"
 msgstr "稍後"
@@ -4215,6 +4403,10 @@ msgstr "稍後"
 #: src/pages/MessagingSettingsPanel.tsx
 msgid "Leave"
 msgstr "退出"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Leave blank to keep saved"
+msgstr ""
 
 #: src/pages/shell/meetings.tsx
 msgid "Leave empty to join now. Scheduled time uses your device time zone."
@@ -4297,6 +4489,10 @@ msgstr ""
 #: src/pages/PluginsOverlay.tsx
 msgid "Loading integrations…"
 msgstr "正在載入整合…"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Loading mail accounts…"
+msgstr ""
 
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "Loading memory settings…"
@@ -4389,6 +4585,10 @@ msgstr "低"
 #: src/lib/model-catalog.ts
 msgid "Low"
 msgstr "低"
+
+#: src/pages/settings-nav.ts
+msgid "Mail"
+msgstr ""
 
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Main model"
@@ -4878,6 +5078,10 @@ msgstr "需要：{names}"
 msgid "Never ask"
 msgstr "永不詢問"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Never used yet"
+msgstr ""
+
 #: src/components/VaultSettings.tsx
 #: src/pages/OrganizationVaultSettings.tsx
 #: src/pages/shell/chat-context.tsx
@@ -4919,6 +5123,10 @@ msgstr "新增群組聊天"
 
 #: src/components/VaultSettings.tsx
 msgid "New login"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "New MCP token label"
 msgstr ""
 
 #: src/pages/shell/chat-context.tsx
@@ -5014,6 +5222,10 @@ msgstr "沒有符合的機器人"
 #: src/components/SecretAskCard.tsx
 msgid "No longer active"
 msgstr "已停用"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "No mail accounts connected yet."
+msgstr ""
 
 #: src/pages/PluginsOverlay.tsx
 msgid "No managed app catalog is configured on this deployment."
@@ -5338,6 +5550,7 @@ msgstr "開啟瀏覽器的列印對話框。目的地請選擇「另存為 PDF�
 
 #: src/components/McpFormCard.tsx
 #: src/components/SignupSurvey.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/model-settings/connection-controls.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
@@ -5400,6 +5613,11 @@ msgstr "原訊息不可用"
 msgid "Ork credits"
 msgstr "Ork 額度"
 
+#. placeholder {0}: removingAccount.email
+#: src/pages/MailSettingsPanel.tsx
+msgid "Ork will delete encrypted credentials for {0}."
+msgstr ""
+
 #: src/pages/memory-providers/HonchoSettingsForm.tsx
 msgid "orkbot-shared and IDs starting with bot- are reserved for Ork."
 msgstr "orkbot-shared 與以 bot- 開頭的 ID 保留給 Ork 使用。"
@@ -5419,6 +5637,18 @@ msgstr ""
 
 #: src/components/OutgoingDraftCard.tsx
 msgid "Outgoing draft"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Outgoing mode"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Outgoing transport verified."
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Outlook / Office 365"
 msgstr ""
 
 #: src/pages/UsageSettingsPanel.tsx
@@ -5761,6 +5991,10 @@ msgstr ""
 msgid "Provider"
 msgstr "供應商"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Provider preset"
+msgstr ""
+
 #: src/pages/model-settings/providers-section.tsx
 msgid "Providers"
 msgstr "供應商"
@@ -5954,6 +6188,10 @@ msgstr ""
 msgid "Rejecting…"
 msgstr ""
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Relay Bearer API key"
+msgstr ""
+
 #: src/pages/shell/computer-release-actions.tsx
 msgid "Release control"
 msgstr "交還控制權"
@@ -5968,6 +6206,7 @@ msgstr "重新載入"
 #: src/components/TrustedLinkSitesSettings.tsx
 #: src/components/vault/LoginFieldsInput.tsx
 #: src/components/vault/VaultItemDetail.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/ModelRoleSettings.tsx
 #: src/pages/PluginsOverlay.tsx
@@ -5976,9 +6215,11 @@ msgstr "重新載入"
 msgid "Remove"
 msgstr "移除"
 
+#. placeholder {0}: account.label
 #. placeholder {0}: attachment.file.name
 #. placeholder {0}: device.name
 #: src/components/ComputerDeviceSettings.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/shell/composer.tsx
 msgid "Remove {0}"
 msgstr "移除 {0}"
@@ -6030,6 +6271,10 @@ msgstr "移除 Git 事件"
 #: src/components/ModelHeadersEditor.tsx
 msgid "Remove header"
 msgstr "移除標頭"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Remove mail account?"
+msgstr ""
 
 #: src/pages/RoutineEditor.tsx
 msgid "Remove message trigger"
@@ -6281,6 +6526,7 @@ msgid "Review the link and participant consent before inviting your bot."
 msgstr ""
 
 #: src/pages/AdminAccessPage.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/MessagingSettingsPanel.tsx
 msgid "Revoke"
 msgstr "撤銷授權"
@@ -6390,6 +6636,10 @@ msgstr ""
 msgid "Same as {botName}"
 msgstr "與 {botName} 相同"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Same as IMAP if empty"
+msgstr ""
+
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Same as main model"
 msgstr "與主模型相同"
@@ -6421,6 +6671,10 @@ msgstr "週六"
 #: src/pages/WorkspaceModelPolicy.tsx
 msgid "Save"
 msgstr "儲存"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Save account"
+msgstr ""
 
 #: src/pages/model-settings/workspace-ai-account-form.tsx
 msgid "Save budget"
@@ -6465,6 +6719,7 @@ msgstr "儲存中…"
 #: src/components/teach/SkillDraftCard.tsx
 #: src/components/vault/VaultItemEditor.tsx
 #: src/pages/GroupPanel.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/model-settings/connection-controls.tsx
 #: src/pages/model-settings/providers-section.tsx
@@ -6633,6 +6888,11 @@ msgstr "傳送回答"
 msgid "Send as file"
 msgstr "以檔案傳送"
 
+#. placeholder {0}: latestTest.send.error ?? "Unknown error"
+#: src/pages/MailSettingsPanel.tsx
+msgid "Send check failed: {0}"
+msgstr ""
+
 #: src/components/AccountAccess.tsx
 msgid "Send deletion code"
 msgstr "傳送刪除驗證碼"
@@ -6653,6 +6913,10 @@ msgstr "傳送重設連結"
 msgid "Send with Enter"
 msgstr "按 Enter 傳送"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Sender display name"
+msgstr ""
+
 #: src/pages/shell/transcript.tsx
 msgid "Sending to group…"
 msgstr ""
@@ -6665,6 +6929,10 @@ msgstr ""
 #: src/pages/shell/transcript.tsx
 msgid "Sending…"
 msgstr "正在傳送…"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Sends outgoing mail via HTTPS POST over port 443 with your Bearer token, bypassing outbound SMTP blocks."
+msgstr ""
 
 #: src/components/AskCard.tsx
 #: src/components/SecretAskCard.tsx
@@ -6695,6 +6963,10 @@ msgstr ""
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Server URL"
 msgstr "伺服器 URL"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Set default"
+msgstr ""
 
 #: src/pages/WorkspaceModelPolicy.tsx
 msgid "Set workspace model"
@@ -6906,6 +7178,26 @@ msgstr "未啟用 Slack"
 #: src/components/composer/HoldToTalk.tsx
 msgid "Slide up to lock"
 msgstr "向上滑動以鎖定"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "SMTP"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "SMTP host"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "SMTP password"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "SMTP port"
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "SMTP username"
+msgstr ""
 
 #: src/pages/BotContextMenu.tsx
 msgid "Snooze"
@@ -7127,6 +7419,10 @@ msgstr "已加密儲存"
 msgid "Stream replies"
 msgstr "串流回覆"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Streamable HTTP endpoint"
+msgstr ""
+
 #: src/lib/identity-display.ts
 msgid "subagent"
 msgstr "子代理程式"
@@ -7252,6 +7548,7 @@ msgid "Template"
 msgstr ""
 
 #: src/components/teach/SkillDraftCard.tsx
+#: src/pages/MailSettingsPanel.tsx
 msgid "Test"
 msgstr "測試"
 
@@ -7273,6 +7570,7 @@ msgid "Testing"
 msgstr ""
 
 #: src/components/ModelConnectionPreflightNotice.tsx
+#: src/pages/MailSettingsPanel.tsx
 msgid "Testing…"
 msgstr "正在測試…"
 
@@ -7601,6 +7899,10 @@ msgstr "今天"
 msgid "Toggle sidebar"
 msgstr "顯示或隱藏側邊欄"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Token label (e.g. Claude Desktop)"
+msgstr ""
+
 #: src/pages/BotContextMenu.tsx
 msgid "Tomorrow at 9"
 msgstr "明天9點"
@@ -7876,6 +8178,10 @@ msgstr "使用 {hostLabel}"
 msgid "Use {oauthEnvReference} for the access token."
 msgstr "存取權杖請使用 {oauthEnvReference}。"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Use 465 (TLS) or 587 (STARTTLS). If firewall blocks standard SMTP ports, try 2525 or switch to HTTPS Relay."
+msgstr ""
+
 #: src/components/McpFormCard.tsx
 msgid "Use a date and time with timezone, e.g. 2026-11-20T14:30:00+01:00"
 msgstr ""
@@ -7924,6 +8230,10 @@ msgstr ""
 #: src/pages/model-settings/space-bots-model.tsx
 msgid "Use space default"
 msgstr "使用空間預設模型"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Use TLS for IMAP"
+msgstr ""
 
 #: src/pages/memory-providers/HonchoSettingsForm.tsx
 msgid "Use up to 512 letters, digits, _ or -."
@@ -8188,6 +8498,10 @@ msgstr "不處理"
 #: src/components/SignupSurvey.tsx
 msgid "Work"
 msgstr "工作"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Work inbox"
+msgstr ""
 
 #: src/pages/ActivityList.tsx
 msgid "Working"

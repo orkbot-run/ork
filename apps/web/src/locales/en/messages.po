@@ -480,6 +480,10 @@ msgstr "Account"
 msgid "Account default"
 msgstr "Account default"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Account enabled"
+msgstr "Account enabled"
+
 #: src/pages/PluginsOverlay.tsx
 msgid "Account label"
 msgstr "Account label"
@@ -582,6 +586,10 @@ msgstr "Add a trigger to run this routine."
 msgid "Add a voice provider key and pick a voice in Voice settings."
 msgstr "Add a voice provider key and pick a voice in Voice settings."
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Add account"
+msgstr "Add account"
+
 #: src/pages/McpServersOverlay.tsx
 msgid "Add an HTTPS server URL."
 msgstr "Add an HTTPS server URL."
@@ -613,6 +621,10 @@ msgstr "Add header"
 #: src/pages/ScratchpadSection.tsx
 msgid "Add item"
 msgstr "Add item"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Add mail account"
+msgstr "Add mail account"
 
 #: src/components/integrations/IntegrationSetup.tsx
 msgid "Add MCP server"
@@ -748,6 +760,10 @@ msgstr "All bots"
 #: src/pages/UsageSettingsPanel.tsx
 msgid "All models"
 msgstr "All models"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "All outgoing messages are appended directly to your IMAP Drafts folder for review instead of opening an SMTP socket."
+msgstr "All outgoing messages are appended directly to your IMAP Drafts folder for review instead of opening an SMTP socket."
 
 #: src/components/integrations/space-availability.tsx
 msgid "All spaces"
@@ -1281,6 +1297,10 @@ msgstr "Browse models"
 msgid "Built-in"
 msgstr "Built-in"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Built-in Mail MCP server"
+msgstr "Built-in Mail MCP server"
+
 #: src/pages/UsageSettingsPanel.tsx
 msgid "By bot"
 msgstr "By bot"
@@ -1335,6 +1355,7 @@ msgstr "Can't read images"
 #: src/pages/AccountSettingsOverlay.tsx
 #: src/pages/Artifacts.tsx
 #: src/pages/KnowledgeSection.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/model-settings/connection-controls.tsx
 #: src/pages/model-settings/server-ai-account-form.tsx
@@ -1853,6 +1874,10 @@ msgstr "Concurrent requests"
 msgid "Configure a plugin catalog on the server to connect apps."
 msgstr "Configure a plugin catalog on the server to connect apps."
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Configure IMAP inbox access and outgoing delivery. If port 465 or 587 SMTP is blocked in your environment, choose port 2525, HTTPS Relay, or IMAP Drafts."
+msgstr "Configure IMAP inbox access and outgoing delivery. If port 465 or 587 SMTP is blocked in your environment, choose port 2525, HTTPS Relay, or IMAP Drafts."
+
 #: src/pages/KnowledgeSection.tsx
 msgid "Confirm delete"
 msgstr "Confirm delete"
@@ -1947,6 +1972,10 @@ msgstr "Connect organization models"
 msgid "Connect this model's provider first."
 msgstr "Connect this model's provider first."
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Connect your IMAP and SMTP email accounts so bots and Ork's built-in Mail MCP server can read, triage, draft, and send emails across multiple mailboxes."
+msgstr "Connect your IMAP and SMTP email accounts so bots and Ork's built-in Mail MCP server can read, triage, draft, and send emails across multiple mailboxes."
+
 #. js-lingui-explicit-id
 #: src/lib/run-error.ts
 msgid "Connect your own API key in Models or choose Ork credits in Billing."
@@ -1955,6 +1984,7 @@ msgstr "Connect your own API key in Models or choose Ork credits in Billing."
 #: src/components/ComputerDeviceSettings.tsx
 #: src/components/integrations/IntegrationSetup.tsx
 #: src/components/integrations/plugin-marketplace.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/McpOAuthCallback.tsx
 #: src/pages/MemorySettingsOverlay.tsx
 #: src/pages/PluginsOverlay.tsx
@@ -1967,6 +1997,10 @@ msgstr "Connected"
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Connected {0}."
 msgstr "Connected {0}."
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Connected accounts"
+msgstr "Connected accounts"
 
 #: src/components/integrations/plugin-marketplace.tsx
 msgid "Connected by your organization"
@@ -2000,6 +2034,7 @@ msgid "Connection ID"
 msgstr "Connection ID"
 
 #: src/lib/model-connection-preflight.ts
+#: src/pages/MailSettingsPanel.tsx
 msgid "Connection test failed."
 msgstr "Connection test failed."
 
@@ -2069,6 +2104,7 @@ msgstr "Conversations"
 #: src/components/InviteDialog.tsx
 #: src/components/markdown-copy.tsx
 #: src/components/vault/VaultItemDetail.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/model-settings/connection-controls.tsx
 #: src/pages/model-settings/server-ai-account-form.tsx
 #: src/pages/Onboarding.tsx
@@ -2092,6 +2128,10 @@ msgstr "Copy code"
 msgid "Copy diagram source"
 msgstr "Copy diagram source"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Copy failed. Select and copy the value manually."
+msgstr "Copy failed. Select and copy the value manually."
+
 #: src/components/InviteDialog.tsx
 msgid "Copy link"
 msgstr "Copy link"
@@ -2103,6 +2143,18 @@ msgstr "Copy prompt"
 #: src/components/markdown-copy.tsx
 msgid "Copy rows"
 msgstr "Copy rows"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Copy this Bearer token now — it will not be shown again:"
+msgstr "Copy this Bearer token now — it will not be shown again:"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Copy token"
+msgstr "Copy token"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Copy URL"
+msgstr "Copy URL"
 
 #: src/pages/UsageSettingsPanel.tsx
 msgid "Cost (USD)"
@@ -2245,6 +2297,10 @@ msgstr "Could not create bot"
 #: src/pages/GroupPanel.tsx
 msgid "Could not create group"
 msgstr "Could not create group"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Could not create MCP token."
+msgstr "Could not create MCP token."
 
 #: src/pages/shell/dialogs.tsx
 msgid "Could not create section"
@@ -2391,6 +2447,10 @@ msgstr "Could not load credentials."
 msgid "Could not load integrations"
 msgstr "Could not load integrations"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Could not load mail accounts."
+msgstr "Could not load mail accounts."
+
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not load MCP servers"
@@ -2528,6 +2588,10 @@ msgstr "Could not remove"
 msgid "Could not remove connector"
 msgstr "Could not remove connector"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Could not remove mail account."
+msgstr "Could not remove mail account."
+
 #: src/components/integrations/plugin-marketplace.tsx
 msgid "Could not remove plugin"
 msgstr "Could not remove plugin"
@@ -2582,6 +2646,10 @@ msgstr "Could not revoke connection"
 msgid "Could not revoke grant"
 msgstr "Could not revoke grant"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Could not revoke MCP token."
+msgstr "Could not revoke MCP token."
+
 #: src/pages/shell/use-routine-editor.ts
 msgid "Could not run routine"
 msgstr "Could not run routine"
@@ -2610,6 +2678,10 @@ msgstr "Could not save computer settings"
 #: src/pages/GroupPanel.tsx
 msgid "Could not save group"
 msgstr "Could not save group"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Could not save mail account."
+msgstr "Could not save mail account."
 
 #: src/pages/Onboarding.tsx
 msgid "Could not save model"
@@ -2668,6 +2740,10 @@ msgstr "Could not send reset email"
 #: src/lib/call-session.ts
 msgid "Could not send that"
 msgstr "Could not send that"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Could not set default account."
+msgstr "Could not set default account."
 
 #: src/components/VaultSettings.tsx
 msgid "Could not show the credential"
@@ -2731,6 +2807,10 @@ msgstr "Could not update bot access"
 #: src/components/ComputerMaintenanceActions.tsx
 msgid "Could not update computer"
 msgstr "Could not update computer"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Could not update mail account."
+msgstr "Could not update mail account."
 
 #: src/pages/AccountSettingsOverlay.tsx
 msgid "Could not update name"
@@ -2830,6 +2910,10 @@ msgstr "Create Routine"
 msgid "Create space"
 msgstr "Create space"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Create token"
+msgstr "Create token"
+
 #: src/pages/shell/workspace-rail.tsx
 msgid "Create workspace"
 msgstr "Create workspace"
@@ -2843,6 +2927,7 @@ msgid "Created"
 msgstr "Created"
 
 #: src/pages/GroupPanel.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/shell/agent-import.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Creating…"
@@ -2896,6 +2981,10 @@ msgstr "Custom connector"
 #: src/components/vault/VaultItemEditor.tsx
 msgid "Custom header"
 msgstr "Custom header"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Custom IMAP / SMTP"
+msgstr "Custom IMAP / SMTP"
 
 #: src/pages/shell/dialogs.tsx
 msgid "Customer support"
@@ -2961,6 +3050,7 @@ msgid "Declined"
 msgstr "Declined"
 
 #: src/components/ComputerProviderSettings.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/model-settings/compatible-model-fields.tsx
 #: src/pages/model-settings/role-model-picker.tsx
 #: src/pages/ModelRoleSettings.tsx
@@ -2973,6 +3063,10 @@ msgstr "Default"
 #: src/pages/shell/bot-panel.tsx
 msgid "Default ({0})"
 msgstr "Default ({0})"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Default account"
+msgstr "Default account"
 
 #: src/pages/shell/agent-import.tsx
 msgid "Default from Hermes"
@@ -3150,6 +3244,10 @@ msgstr "Dictation failed."
 msgid "Did you mean <0>{emailSuggestion}</0>?"
 msgstr "Did you mean <0>{emailSuggestion}</0>?"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Direct SMTP"
+msgstr "Direct SMTP"
+
 #: src/pages/shell/bot-panel.tsx
 msgid "Disable a tool"
 msgstr "Disable a tool"
@@ -3158,6 +3256,7 @@ msgstr "Disable a tool"
 msgid "Disable connection"
 msgstr "Disable connection"
 
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/PluginsOverlay.tsx
 #: src/pages/ServerAISettings.tsx
 msgid "Disabled"
@@ -3204,6 +3303,7 @@ msgstr "Disconnecting…"
 #: src/components/SecretAskCard.tsx
 #: src/components/teach/TeachComputerOverlay.tsx
 #: src/components/vault/VaultItemEditor.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/shell/computer-panel.tsx
 #: src/pages/shell/message-cards.tsx
 msgid "Dismiss"
@@ -3307,6 +3407,7 @@ msgstr "Each name can be used once."
 #: src/components/AskCard.tsx
 #: src/components/vault/VaultItemDetail.tsx
 #: src/pages/AccountSettingsOverlay.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/McpServersOverlay.tsx
 msgid "Edit"
 msgstr "Edit"
@@ -3314,6 +3415,10 @@ msgstr "Edit"
 #: src/components/AskCard.tsx
 msgid "Edit first"
 msgstr "Edit first"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Edit mail account"
+msgstr "Edit mail account"
 
 #: src/pages/ServerAISettings.tsx
 msgid "Edit model connection"
@@ -3342,6 +3447,10 @@ msgstr "Edit Profile"
 msgid "Email"
 msgstr "Email"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Email address"
+msgstr "Email address"
+
 #: src/lib/user-error.ts
 msgid "Email is not allowed to register"
 msgstr "Email is not allowed to register"
@@ -3354,7 +3463,9 @@ msgstr "Email me a code"
 msgid "Email verification required"
 msgstr "Email verification required"
 
+#. placeholder {0}: account.label
 #. placeholder {0}: humanizeTool(toolName)
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/shell/bot-panel.tsx
 msgid "Enable {0}"
 msgstr "Enable {0}"
@@ -3439,6 +3550,7 @@ msgid "Environment variables: {names}"
 msgstr "Environment variables: {names}"
 
 #: src/lib/roster-status.ts
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/shell/sidebar-roster.tsx
 msgid "Error"
 msgstr "Error"
@@ -3566,6 +3678,14 @@ msgstr "Exporting…"
 msgid "External conversation"
 msgstr "External conversation"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "External MCP client"
+msgstr "External MCP client"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "External MCP clients can connect with Authorization: Bearer <token>. Built-in Ork bots access these accounts automatically."
+msgstr "External MCP clients can connect with Authorization: Bearer <token>. Built-in Ork bots access these accounts automatically."
+
 #: src/pages/model-settings/compatible-model-fields.tsx
 msgid "Extra high"
 msgstr "Extra high"
@@ -3613,6 +3733,10 @@ msgstr "Fallback"
 #: src/pages/model-settings/workspace-ai-account-form.tsx
 msgid "Fallback priority"
 msgstr "Fallback priority"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Fastmail"
+msgstr "Fastmail"
 
 #: src/pages/RoutineEditor.tsx
 msgid "Fields that mark a change"
@@ -3776,6 +3900,10 @@ msgstr "Git event"
 msgid "Give a friend {weeks} weeks free"
 msgstr "Give a friend {weeks} weeks free"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Gmail"
+msgstr "Gmail"
+
 #: src/pages/NotFound.tsx
 msgid "Go home"
 msgstr "Go home"
@@ -3931,6 +4059,18 @@ msgstr "How will you use Ork?"
 msgid "HTTPS address"
 msgstr "HTTPS address"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "HTTPS Relay"
+msgstr "HTTPS Relay"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "HTTPS Relay (bypasses blocked SMTP ports)"
+msgstr "HTTPS Relay (bypasses blocked SMTP ports)"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "HTTPS Relay URL"
+msgstr "HTTPS Relay URL"
+
 #: src/pages/shell/meetings.tsx
 msgid "I have informed all participants and have permission to record and transcribe this meeting."
 msgstr "I have informed all participants and have permission to record and transcribe this meeting."
@@ -3938,6 +4078,10 @@ msgstr "I have informed all participants and have permission to record and trans
 #: src/pages/shell/computer-release-actions.tsx
 msgid "I’m done"
 msgstr "I’m done"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "iCloud Mail"
+msgstr "iCloud Mail"
 
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "If you heard that, voice is ready."
@@ -3959,6 +4103,44 @@ msgstr "Image input is not configured for this model."
 #: src/pages/shell/avatar-studio-popover.tsx
 msgid "Image upload area"
 msgstr "Image upload area"
+
+#. placeholder {0}: latestTest.imap.folders ?? 0
+#: src/pages/MailSettingsPanel.tsx
+msgid "IMAP connected ({0} folders)."
+msgstr "IMAP connected ({0} folders)."
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "IMAP Drafts"
+msgstr "IMAP Drafts"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "IMAP Drafts only (never uses SMTP)"
+msgstr "IMAP Drafts only (never uses SMTP)"
+
+#. placeholder {0}: latestTest.imap.error ?? "Unknown error"
+#: src/pages/MailSettingsPanel.tsx
+msgid "IMAP failed: {0}"
+msgstr "IMAP failed: {0}"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "IMAP host"
+msgstr "IMAP host"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "IMAP password / app password"
+msgstr "IMAP password / app password"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "IMAP port"
+msgstr "IMAP port"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "IMAP username"
+msgstr "IMAP username"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Implicit TLS (port 465)"
+msgstr "Implicit TLS (port 465)"
 
 #: src/components/AccountDataSettings.tsx
 msgid "Import"
@@ -4182,6 +4364,7 @@ msgstr "Keys"
 
 #: src/components/vault/LoginFieldsInput.tsx
 #: src/components/vault/VaultItemEditor.tsx
+#: src/pages/MailSettingsPanel.tsx
 msgid "Label"
 msgstr "Label"
 
@@ -4207,6 +4390,11 @@ msgstr "Last check {0}: changed"
 msgid "Last check {0}: no changes"
 msgstr "Last check {0}: no changes"
 
+#. placeholder {0}: new Date(token.lastUsedAt).toLocaleString()
+#: src/pages/MailSettingsPanel.tsx
+msgid "Last used {0}"
+msgstr "Last used {0}"
+
 #: src/components/DesktopUpdates.tsx
 msgid "Later"
 msgstr "Later"
@@ -4214,6 +4402,10 @@ msgstr "Later"
 #: src/pages/MessagingSettingsPanel.tsx
 msgid "Leave"
 msgstr "Leave"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Leave blank to keep saved"
+msgstr "Leave blank to keep saved"
 
 #: src/pages/shell/meetings.tsx
 msgid "Leave empty to join now. Scheduled time uses your device time zone."
@@ -4296,6 +4488,10 @@ msgstr "Loading connection…"
 #: src/pages/PluginsOverlay.tsx
 msgid "Loading integrations…"
 msgstr "Loading integrations…"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Loading mail accounts…"
+msgstr "Loading mail accounts…"
 
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "Loading memory settings…"
@@ -4388,6 +4584,10 @@ msgstr "Low"
 #: src/lib/model-catalog.ts
 msgid "Low"
 msgstr "Low"
+
+#: src/pages/settings-nav.ts
+msgid "Mail"
+msgstr "Mail"
 
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Main model"
@@ -4877,6 +5077,10 @@ msgstr "Needs: {names}"
 msgid "Never ask"
 msgstr "Never ask"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Never used yet"
+msgstr "Never used yet"
+
 #: src/components/VaultSettings.tsx
 #: src/pages/OrganizationVaultSettings.tsx
 #: src/pages/shell/chat-context.tsx
@@ -4919,6 +5123,10 @@ msgstr "New group chat"
 #: src/components/VaultSettings.tsx
 msgid "New login"
 msgstr "New login"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "New MCP token label"
+msgstr "New MCP token label"
 
 #: src/pages/shell/chat-context.tsx
 msgid "New messages"
@@ -5013,6 +5221,10 @@ msgstr "No bots match"
 #: src/components/SecretAskCard.tsx
 msgid "No longer active"
 msgstr "No longer active"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "No mail accounts connected yet."
+msgstr "No mail accounts connected yet."
 
 #: src/pages/PluginsOverlay.tsx
 msgid "No managed app catalog is configured on this deployment."
@@ -5337,6 +5549,7 @@ msgstr "Opens your browser's print dialog. Choose Save as PDF as the destination
 
 #: src/components/McpFormCard.tsx
 #: src/components/SignupSurvey.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/model-settings/connection-controls.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
@@ -5399,6 +5612,11 @@ msgstr "Original message unavailable"
 msgid "Ork credits"
 msgstr "Ork credits"
 
+#. placeholder {0}: removingAccount.email
+#: src/pages/MailSettingsPanel.tsx
+msgid "Ork will delete encrypted credentials for {0}."
+msgstr "Ork will delete encrypted credentials for {0}."
+
 #: src/pages/memory-providers/HonchoSettingsForm.tsx
 msgid "orkbot-shared and IDs starting with bot- are reserved for Ork."
 msgstr "orkbot-shared and IDs starting with bot- are reserved for Ork."
@@ -5419,6 +5637,18 @@ msgstr "Outcome"
 #: src/components/OutgoingDraftCard.tsx
 msgid "Outgoing draft"
 msgstr "Outgoing draft"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Outgoing mode"
+msgstr "Outgoing mode"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Outgoing transport verified."
+msgstr "Outgoing transport verified."
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Outlook / Office 365"
+msgstr "Outlook / Office 365"
 
 #: src/pages/UsageSettingsPanel.tsx
 msgid "Output tokens"
@@ -5760,6 +5990,10 @@ msgstr "Protocol"
 msgid "Provider"
 msgstr "Provider"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Provider preset"
+msgstr "Provider preset"
+
 #: src/pages/model-settings/providers-section.tsx
 msgid "Providers"
 msgstr "Providers"
@@ -5953,6 +6187,10 @@ msgstr "Rejected"
 msgid "Rejecting…"
 msgstr "Rejecting…"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Relay Bearer API key"
+msgstr "Relay Bearer API key"
+
 #: src/pages/shell/computer-release-actions.tsx
 msgid "Release control"
 msgstr "Release control"
@@ -5967,6 +6205,7 @@ msgstr "Reload"
 #: src/components/TrustedLinkSitesSettings.tsx
 #: src/components/vault/LoginFieldsInput.tsx
 #: src/components/vault/VaultItemDetail.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/ModelRoleSettings.tsx
 #: src/pages/PluginsOverlay.tsx
@@ -5975,9 +6214,11 @@ msgstr "Reload"
 msgid "Remove"
 msgstr "Remove"
 
+#. placeholder {0}: account.label
 #. placeholder {0}: attachment.file.name
 #. placeholder {0}: device.name
 #: src/components/ComputerDeviceSettings.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/shell/composer.tsx
 msgid "Remove {0}"
 msgstr "Remove {0}"
@@ -6029,6 +6270,10 @@ msgstr "Remove Git event"
 #: src/components/ModelHeadersEditor.tsx
 msgid "Remove header"
 msgstr "Remove header"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Remove mail account?"
+msgstr "Remove mail account?"
 
 #: src/pages/RoutineEditor.tsx
 msgid "Remove message trigger"
@@ -6280,6 +6525,7 @@ msgid "Review the link and participant consent before inviting your bot."
 msgstr "Review the link and participant consent before inviting your bot."
 
 #: src/pages/AdminAccessPage.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/MessagingSettingsPanel.tsx
 msgid "Revoke"
 msgstr "Revoke"
@@ -6389,6 +6635,10 @@ msgstr "Sales & CRM"
 msgid "Same as {botName}"
 msgstr "Same as {botName}"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Same as IMAP if empty"
+msgstr "Same as IMAP if empty"
+
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Same as main model"
 msgstr "Same as main model"
@@ -6420,6 +6670,10 @@ msgstr "Saturday"
 #: src/pages/WorkspaceModelPolicy.tsx
 msgid "Save"
 msgstr "Save"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Save account"
+msgstr "Save account"
 
 #: src/pages/model-settings/workspace-ai-account-form.tsx
 msgid "Save budget"
@@ -6464,6 +6718,7 @@ msgstr "Saving..."
 #: src/components/teach/SkillDraftCard.tsx
 #: src/components/vault/VaultItemEditor.tsx
 #: src/pages/GroupPanel.tsx
+#: src/pages/MailSettingsPanel.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/model-settings/connection-controls.tsx
 #: src/pages/model-settings/providers-section.tsx
@@ -6632,6 +6887,11 @@ msgstr "Send answer"
 msgid "Send as file"
 msgstr "Send as file"
 
+#. placeholder {0}: latestTest.send.error ?? "Unknown error"
+#: src/pages/MailSettingsPanel.tsx
+msgid "Send check failed: {0}"
+msgstr "Send check failed: {0}"
+
 #: src/components/AccountAccess.tsx
 msgid "Send deletion code"
 msgstr "Send deletion code"
@@ -6652,6 +6912,10 @@ msgstr "Send reset link"
 msgid "Send with Enter"
 msgstr "Send with Enter"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Sender display name"
+msgstr "Sender display name"
+
 #: src/pages/shell/transcript.tsx
 msgid "Sending to group…"
 msgstr "Sending to group…"
@@ -6664,6 +6928,10 @@ msgstr "Sending to group…"
 #: src/pages/shell/transcript.tsx
 msgid "Sending…"
 msgstr "Sending…"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Sends outgoing mail via HTTPS POST over port 443 with your Bearer token, bypassing outbound SMTP blocks."
+msgstr "Sends outgoing mail via HTTPS POST over port 443 with your Bearer token, bypassing outbound SMTP blocks."
 
 #: src/components/AskCard.tsx
 #: src/components/SecretAskCard.tsx
@@ -6694,6 +6962,10 @@ msgstr "Server updated"
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Server URL"
 msgstr "Server URL"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Set default"
+msgstr "Set default"
 
 #: src/pages/WorkspaceModelPolicy.tsx
 msgid "Set workspace model"
@@ -6905,6 +7177,26 @@ msgstr "Slack not enabled"
 #: src/components/composer/HoldToTalk.tsx
 msgid "Slide up to lock"
 msgstr "Slide up to lock"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "SMTP"
+msgstr "SMTP"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "SMTP host"
+msgstr "SMTP host"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "SMTP password"
+msgstr "SMTP password"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "SMTP port"
+msgstr "SMTP port"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "SMTP username"
+msgstr "SMTP username"
 
 #: src/pages/BotContextMenu.tsx
 msgid "Snooze"
@@ -7126,6 +7418,10 @@ msgstr "Stored encrypted"
 msgid "Stream replies"
 msgstr "Stream replies"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Streamable HTTP endpoint"
+msgstr "Streamable HTTP endpoint"
+
 #: src/lib/identity-display.ts
 msgid "subagent"
 msgstr "subagent"
@@ -7251,6 +7547,7 @@ msgid "Template"
 msgstr "Template"
 
 #: src/components/teach/SkillDraftCard.tsx
+#: src/pages/MailSettingsPanel.tsx
 msgid "Test"
 msgstr "Test"
 
@@ -7272,6 +7569,7 @@ msgid "Testing"
 msgstr "Testing"
 
 #: src/components/ModelConnectionPreflightNotice.tsx
+#: src/pages/MailSettingsPanel.tsx
 msgid "Testing…"
 msgstr "Testing…"
 
@@ -7600,6 +7898,10 @@ msgstr "Today"
 msgid "Toggle sidebar"
 msgstr "Toggle sidebar"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Token label (e.g. Claude Desktop)"
+msgstr "Token label (e.g. Claude Desktop)"
+
 #: src/pages/BotContextMenu.tsx
 msgid "Tomorrow at 9"
 msgstr "Tomorrow at 9"
@@ -7875,6 +8177,10 @@ msgstr "Use {hostLabel}"
 msgid "Use {oauthEnvReference} for the access token."
 msgstr "Use {oauthEnvReference} for the access token."
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Use 465 (TLS) or 587 (STARTTLS). If firewall blocks standard SMTP ports, try 2525 or switch to HTTPS Relay."
+msgstr "Use 465 (TLS) or 587 (STARTTLS). If firewall blocks standard SMTP ports, try 2525 or switch to HTTPS Relay."
+
 #: src/components/McpFormCard.tsx
 msgid "Use a date and time with timezone, e.g. 2026-11-20T14:30:00+01:00"
 msgstr "Use a date and time with timezone, e.g. 2026-11-20T14:30:00+01:00"
@@ -7923,6 +8229,10 @@ msgstr "Use server default"
 #: src/pages/model-settings/space-bots-model.tsx
 msgid "Use space default"
 msgstr "Use space default"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Use TLS for IMAP"
+msgstr "Use TLS for IMAP"
 
 #: src/pages/memory-providers/HonchoSettingsForm.tsx
 msgid "Use up to 512 letters, digits, _ or -."
@@ -8187,6 +8497,10 @@ msgstr "Won't do"
 #: src/components/SignupSurvey.tsx
 msgid "Work"
 msgstr "Work"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Work inbox"
+msgstr "Work inbox"
 
 #: src/pages/ActivityList.tsx
 msgid "Working"

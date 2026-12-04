@@ -14,6 +14,7 @@ const SETTINGS_SECTIONS = [
   "voice",
   "confirmations",
   "vault",
+  "mail",
   "messaging",
   "wallet",
   "usage",

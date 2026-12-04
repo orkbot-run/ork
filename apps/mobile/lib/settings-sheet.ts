@@ -20,6 +20,7 @@ const settingsScreens = new Set([
   "integrations",
   "messaging",
   "language",
+  "mail",
   "memory",
   "memory-note",
   "models",

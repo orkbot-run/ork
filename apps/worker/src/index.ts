@@ -71,6 +71,7 @@ import {
   isComposioEnabled,
   isMessagingSurfaceEnabled,
   isPipedreamEnabled,
+  MailMcpConnector,
   ManagedIntegrationConnector,
   McpConnector,
   McpOAuthBroker,
@@ -315,6 +316,7 @@ async function main() {
     installedConnectors,
     ...integrationSettings.providers(),
     mcp,
+    new MailMcpConnector(prisma, secrets, { allowPrivateEndpoint }),
     ...(installation ? [new ManagedIntegrationConnector(prisma, installation)] : []),
   ]);
   integrationSettings.warmDirectories();

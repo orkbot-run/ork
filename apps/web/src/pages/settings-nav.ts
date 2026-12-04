@@ -10,6 +10,7 @@ import {
   CreditCard,
   Gauge,
   KeyRound,
+  Mail,
   MessageCircle,
   Monitor,
   Settings,
@@ -53,6 +54,7 @@ export function useSettingsNavItems(available: {
     { id: "voice", label: t`Voice`, icon: Volume2 },
     { id: "confirmations", label: t`Approvals`, icon: ShieldCheck },
     { id: "vault", label: t`Vault`, icon: KeyRound },
+    { id: "mail", label: t`Mail`, icon: Mail },
     ...(available.messaging
       ? [{ id: "messaging" as const, label: t`Messaging`, icon: MessageCircle }]
       : []),

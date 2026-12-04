@@ -142,4 +142,29 @@ describe("outgoing drafts bound to known send requests", () => {
       patchOutgoingDraftEffect("gmail_send_email", email, { ...edited, body }),
     ).toBeUndefined();
   });
+  it("supports built-in mail_send_email outgoing draft editing", () => {
+    expect(
+      outgoingDraftForEffect("mail_send_email", {
+        to: email.to,
+        subject: email.subject,
+        body: email.body,
+      }),
+    ).toEqual({
+      kind: "email",
+      recipient: email.to,
+      subject: email.subject,
+      body: email.body,
+    });
+    expect(
+      patchOutgoingDraftEffect(
+        "mail_send_email",
+        { to: email.to, subject: email.subject, body: email.body },
+        edited,
+      ),
+    ).toEqual({
+      to: email.to,
+      subject: edited.subject,
+      body: edited.body,
+    });
+  });
 });

@@ -21,6 +21,7 @@ const UNCOVERED: Record<string, string> = {
   "organization-vault":
     "requires a verified organization administrator session; screenshot fixtures use local password sessions",
   "oauth2/callback": "native Accounts consumes this callback before redirecting; no standalone UI",
+  mail: "requires external IMAP/SMTP accounts; screenshot fixtures do not provision external mail servers",
   meetings:
     "requires an enabled meeting provider; the iOS screenshot backend has no meeting provider",
   share: "Android only: iOS has no share extension yet",

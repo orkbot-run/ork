@@ -20,6 +20,7 @@ import type {
   CodexLiveCatalog,
   ConnectorRegistry,
   FaviconResolver,
+  MailOperations,
   McpConnector,
   McpOAuthBroker,
   MeetingConnection,
@@ -51,6 +52,7 @@ import { boardsRoutes } from "#modules/content/routes/boards";
 import { contentRoutes } from "#modules/content/routes/content";
 import { pagesRoutes } from "#modules/content/routes/pages";
 import { connectionsRoutes } from "#modules/integrations/routes/connections";
+import { mailRoutes } from "#modules/mail/routes/mail";
 import { mcpRoutes } from "#modules/mcp/routes/mcp";
 import { meetingsRoutes } from "#modules/meetings/routes";
 import { memoryRoutes } from "#modules/memory/routes/memory";
@@ -163,6 +165,7 @@ export interface RouterDeps {
     mcpStdioEnabled?: boolean;
     mcpStdioAllowedCommands?: string[];
   };
+  mailOperations?: MailOperations;
 }
 
 export function createRouter(deps: RouterDeps) {
@@ -176,6 +179,7 @@ export function createRouter(deps: RouterDeps) {
     ...modelsRoutes(ctx),
     ...serverAIRoutes(ctx),
     ...organizationVaultRoutes(ctx),
+    ...mailRoutes(ctx),
     ...botsRoutes(ctx),
     ...threadsRoutes(ctx),
     ...computerRoutes(ctx),
