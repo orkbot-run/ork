@@ -841,9 +841,7 @@ fn normalize_workspace_description(description: Option<&str>) -> Result<Option<S
 }
 
 fn validate_identifier(value: &str) -> Result<(), String> {
-    if value.is_empty()
-        || value.encode_utf16().count() > 200
-        || value.chars().any(char::is_control)
+    if value.is_empty() || value.encode_utf16().count() > 200 || value.chars().any(char::is_control)
     {
         return Err(ERROR.into());
     }
@@ -1254,7 +1252,10 @@ impl Directory {
         target.validate()?;
         let endpoint = self
             .endpoint
-            .join(&format!("/api/organizations/{}/people", target.organization_id))
+            .join(&format!(
+                "/api/organizations/{}/people",
+                target.organization_id
+            ))
             .map_err(|_| ERROR)?;
         let response = self
             .client
@@ -2316,7 +2317,13 @@ mod tests {
 
         let (directory, wire) = response("200 OK", r#"{"ok":true}"#.into(), "").await;
         directory
-            .update_workspace(CENTRAL_BEARER, &target, workspace_id, Some(" Renamed "), Some(" Desc "))
+            .update_workspace(
+                CENTRAL_BEARER,
+                &target,
+                workspace_id,
+                Some(" Renamed "),
+                Some(" Desc "),
+            )
             .await
             .unwrap();
         let request = wire.await.unwrap();
@@ -2343,7 +2350,13 @@ mod tests {
 
         let (directory, wire) = response("200 OK", r#"{"ok":true}"#.into(), "").await;
         directory
-            .set_workspace_member(CENTRAL_BEARER, &target, workspace_id, "user-2", Some("admin"))
+            .set_workspace_member(
+                CENTRAL_BEARER,
+                &target,
+                workspace_id,
+                "user-2",
+                Some("admin"),
+            )
             .await
             .unwrap();
         let request = wire.await.unwrap();

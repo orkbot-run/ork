@@ -25,6 +25,7 @@ const settingsScreens = new Set([
   "models",
   "organization",
   "organization-vault",
+  "organization-workspaces",
   "plugin",
   "signup-survey",
   "skill",

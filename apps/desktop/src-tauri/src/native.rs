@@ -97,7 +97,10 @@ pub enum Command {
     #[serde(rename = "accounts.restoreWorkspace")]
     AccountsRestoreWorkspace { workspace_id: String },
     #[serde(rename = "accounts.deleteWorkspace")]
-    AccountsDeleteWorkspace { workspace_id: String, confirmation: String },
+    AccountsDeleteWorkspace {
+        workspace_id: String,
+        confirmation: String,
+    },
     #[serde(rename = "accounts.logout")]
     AccountsLogout,
     #[serde(rename = "accounts.retryRevocations")]

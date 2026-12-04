@@ -567,7 +567,7 @@ msgstr "Dodać klucz dostępu, aby szybciej się logować?"
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Add a person"
-msgstr ""
+msgstr "Dodaj osobę"
 
 #: src/pages/shell/use-routine-editor.ts
 msgid "Add a run time for this one-shot."
@@ -702,12 +702,12 @@ msgstr "Druga linia adresu"
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Admin"
-msgstr ""
+msgstr "Administrator"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Admin · automatic"
-msgstr ""
+msgstr "Administrator · automatyczny"
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Admin only"
@@ -1006,15 +1006,15 @@ msgstr "Archiwizuj"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Archive this workspace or permanently delete its data."
-msgstr ""
+msgstr "Zarchiwizuj tę przestrzeń roboczą lub trwale usuń jej dane."
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Archive workspace"
-msgstr ""
+msgstr "Archiwizuj przestrzeń roboczą"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Archive workspace?"
-msgstr ""
+msgstr "Zarchiwizować przestrzeń roboczą?"
 
 #: src/pages/shell/message-view.tsx
 msgid "archived"
@@ -1027,19 +1027,19 @@ msgstr "Zarchiwizowane"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Archived workspaces"
-msgstr ""
+msgstr "Zarchiwizowane przestrzenie robocze"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Archived workspaces keep their data and can be restored."
-msgstr ""
+msgstr "Zarchiwizowane przestrzenie robocze zachowują swoje dane i można je przywrócić."
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Archiving is paused because this computer's provider cannot preserve its complete disk when stopped."
-msgstr ""
+msgstr "Archiwizacja jest wstrzymana, ponieważ dostawca tego komputera nie może zachować jego pełnego dysku po zatrzymaniu."
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Archiving…"
-msgstr ""
+msgstr "Archiwizowanie…"
 
 #: src/pages/McpServersOverlay.tsx
 msgid "Arguments"
@@ -1644,11 +1644,11 @@ msgstr "Wybierz przestrzenie robocze, które mogą korzystać z tego sekretu."
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Choose who can access {0}. Organization admins and managers always have access."
-msgstr ""
+msgstr "Wybierz, kto ma dostęp do {0}. Administratorzy i menedżerowie organizacji zawsze mają dostęp."
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Choose who can access this workspace. Organization admins and managers always have access."
-msgstr ""
+msgstr "Wybierz, kto ma dostęp do tej przestrzeni roboczej. Administratorzy i menedżerowie organizacji zawsze mają dostęp."
 
 #: src/components/WorkspaceAccessGuard.tsx
 msgid "Choose workspace"
@@ -1656,7 +1656,7 @@ msgstr "Wybierz przestrzeń"
 
 #: src/pages/shell/dialogs.tsx
 msgid "Choose workspace access"
-msgstr ""
+msgstr "Wybierz dostęp do przestrzeni roboczej"
 
 #: src/components/vault/VaultItemEditor.tsx
 msgid "City"
@@ -2047,7 +2047,7 @@ msgstr "Połączono, ale nie udało się odświeżyć."
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Connecting server"
-msgstr ""
+msgstr "Łączenie serwera"
 
 #: src/components/integrations/plugin-marketplace.tsx
 #: src/components/NativeComputerScreen.tsx
@@ -2200,7 +2200,7 @@ msgstr "Nie udało się zatwierdzić tego serwera"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Could not archive workspace."
-msgstr ""
+msgstr "Nie udało się zarchiwizować przestrzeni roboczej."
 
 #: src/pages/shell/message-cards.tsx
 msgid "Could not authorize this app"
@@ -2330,7 +2330,7 @@ msgstr "Nie udało się utworzyć przestrzeni"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Could not create workspace."
-msgstr ""
+msgstr "Nie udało się utworzyć przestrzeni roboczej."
 
 #: src/pages/Onboarding.tsx
 msgid "Could not create your bot"
@@ -2374,7 +2374,7 @@ msgstr "Nie udało się usunąć tego artefaktu."
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Could not delete workspace."
-msgstr ""
+msgstr "Nie udało się usunąć przestrzeni roboczej."
 
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "Could not disconnect memory provider"
@@ -2490,7 +2490,7 @@ msgstr "Nie udało się wczytać ustawień modeli"
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Could not load organization people."
-msgstr ""
+msgstr "Nie udało się wczytać osób w organizacji."
 
 #: src/pages/SettingsOverlay.tsx
 msgid "Could not load organization settings."
@@ -2549,7 +2549,7 @@ msgstr "Nie udało się załadować ustawień modelu workspace’u."
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Could not load workspaces."
-msgstr ""
+msgstr "Nie udało się wczytać przestrzeni roboczych."
 
 #: src/lib/sign-out.ts
 msgid "Could not log out. Try again."
@@ -2668,7 +2668,7 @@ msgstr "Nie udało się zresetować hasła"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Could not restore workspace."
-msgstr ""
+msgstr "Nie udało się przywrócić przestrzeni roboczej."
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not revoke connection"
@@ -2842,11 +2842,11 @@ msgstr "Nie udało się zaktualizować domyślnego zakresu pamięci"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Could not update workspace access."
-msgstr ""
+msgstr "Nie udało się zaktualizować dostępu do przestrzeni roboczej."
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Could not update workspace."
-msgstr ""
+msgstr "Nie udało się zaktualizować przestrzeni roboczej."
 
 #: src/pages/OrganizationVaultSettings.tsx
 msgid "Could not verify this organization. Sign in again and try again."
@@ -3159,7 +3159,7 @@ msgstr "Usuń organizację"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Delete permanently"
-msgstr ""
+msgstr "Usuń trwale"
 
 #: src/pages/shell/sidebar-roster.tsx
 msgid "Delete section"
@@ -3180,11 +3180,11 @@ msgstr "Usunąć dane uwierzytelniające tej przestrzeni?"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Delete workspace"
-msgstr ""
+msgstr "Usuń przestrzeń roboczą"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Delete workspace?"
-msgstr ""
+msgstr "Usunąć przestrzeń roboczą?"
 
 #: src/pages/shell/message-view.tsx
 msgid "deleted"
@@ -3212,7 +3212,7 @@ msgstr "Kod usunięcia"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Deletion is paused because this workspace uses external memory that cannot yet be erased safely."
-msgstr ""
+msgstr "Usuwanie jest wstrzymane, ponieważ ta przestrzeń robocza korzysta z zewnętrznej pamięci, której nie można jeszcze bezpiecznie wymazać."
 
 #: src/components/AskCard.tsx
 #: src/components/AuditLog.tsx
@@ -3428,7 +3428,7 @@ msgstr "Duplikuj"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "e.g. Product team"
-msgstr ""
+msgstr "np. Zespół produktowy"
 
 #: src/pages/McpServersOverlay.tsx
 msgid "Each name can be used once."
@@ -3908,7 +3908,7 @@ msgstr "Podaruj znajomemu {weeks} tyg. za darmo"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Give your workspace a name and an optional description."
-msgstr ""
+msgstr "Nadaj przestrzeni roboczej nazwę i opcjonalny opis."
 
 #: src/pages/NotFound.tsx
 msgid "Go home"
@@ -4443,7 +4443,7 @@ msgstr "Wczytywanie katalogu modeli…"
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Loading organization people…"
-msgstr ""
+msgstr "Wczytywanie osób z organizacji…"
 
 #: src/pages/SettingsOverlay.tsx
 msgid "Loading organization settings…"
@@ -4473,7 +4473,7 @@ msgstr "Wczytywanie dostawców głosu…"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Loading workspace access…"
-msgstr ""
+msgstr "Wczytywanie dostępu do przestrzeni roboczej…"
 
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/shell/bot-panel.tsx
@@ -4482,7 +4482,7 @@ msgstr "Ładowanie modelu workspace’u…"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Loading workspaces…"
-msgstr ""
+msgstr "Wczytywanie przestrzeni roboczych…"
 
 #: src/components/AuditLog.tsx
 #: src/components/integrations/plugin-marketplace.tsx
@@ -4559,7 +4559,7 @@ msgstr "Zarządzaj {0}"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Manage access"
-msgstr ""
+msgstr "Zarządzaj dostępem"
 
 #: src/components/BillingRecovery.tsx
 #: src/components/ModelCredits.tsx
@@ -4582,23 +4582,23 @@ msgstr "Zarządzaj innymi botami"
 #. placeholder {0}: workspace.name
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Manage settings for {0}."
-msgstr ""
+msgstr "Zarządzaj ustawieniami dla {0}."
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Manage workspace"
-msgstr ""
+msgstr "Zarządzaj przestrzenią roboczą"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Manage workspace access"
-msgstr ""
+msgstr "Zarządzaj dostępem do przestrzeni roboczej"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Manage workspaces and member permissions across your organization."
-msgstr ""
+msgstr "Zarządzaj przestrzeniami roboczymi i uprawnieniami członków w całej organizacji."
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Manage workspaces in the Ork desktop or mobile app, or open Ork Accounts in your browser."
-msgstr ""
+msgstr "Zarządzaj przestrzeniami roboczymi w aplikacji desktopowej lub mobilnej Ork albo otwórz Ork Accounts w przeglądarce."
 
 #: src/pages/SettingsOverlay.tsx
 msgid "Manage your organization, servers and people in Ork Accounts."
@@ -5155,7 +5155,7 @@ msgstr "Nie"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "No active workspaces. Archived workspaces can be restored below."
-msgstr ""
+msgstr "Brak aktywnych przestrzeni roboczych. Zarchiwizowane przestrzenie można przywrócić poniżej."
 
 #: src/components/AuditLog.tsx
 msgid "No activity yet"
@@ -5188,7 +5188,7 @@ msgstr "Brak pasujących botów"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "No description yet."
-msgstr ""
+msgstr "Brak opisu."
 
 #: src/components/AskCard.tsx
 #: src/components/OutgoingDraftCard.tsx
@@ -5249,12 +5249,12 @@ msgstr "Żadna strona nie pasuje do \"{query}\"."
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "No people have access yet."
-msgstr ""
+msgstr "Nikt nie ma jeszcze dostępu."
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "No people to add"
-msgstr ""
+msgstr "Brak osób do dodania"
 
 #: src/components/integrations/IntegrationSetup.tsx
 msgid "No remote MCP servers found"
@@ -5317,11 +5317,11 @@ msgstr "Brak skonfigurowanego klucza webhooka"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "No workspace access"
-msgstr ""
+msgstr "Brak dostępu do przestrzeni roboczej"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "No workspaces yet."
-msgstr ""
+msgstr "Brak przestrzeni roboczych."
 
 #: src/components/vault/VaultItemEditor.tsx
 msgid "None"
@@ -5560,7 +5560,7 @@ msgstr "Organizacja"
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Organization admin"
-msgstr ""
+msgstr "Administrator organizacji"
 
 #: src/pages/SettingsOverlay.tsx
 msgid "Organization administrators manage integrations in Ork Accounts."
@@ -5581,12 +5581,12 @@ msgstr "Integracje organizacji"
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Organization manager"
-msgstr ""
+msgstr "Menedżer organizacji"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Organization member"
-msgstr ""
+msgstr "Członek organizacji"
 
 #: src/pages/settings-nav.ts
 #: src/pages/SettingsOverlay.tsx
@@ -5781,11 +5781,11 @@ msgstr "Oczekuje"
 #. placeholder {0}: archiveTarget.name
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "People will lose access to {0}. Its data will be kept and you can restore it later."
-msgstr ""
+msgstr "Użytkownicy utracą dostęp do {0}. Jej dane zostaną zachowane i będzie można ją później przywrócić."
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "People with access"
-msgstr ""
+msgstr "Osoby z dostępem"
 
 #: src/pages/UsageSettingsPanel.tsx
 msgid "Period"
@@ -5798,7 +5798,7 @@ msgstr "Uprawnienia"
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Person to add"
-msgstr ""
+msgstr "Osoba do dodania"
 
 #: src/pages/shell/agent-import.tsx
 msgid "Persona"
@@ -5914,7 +5914,7 @@ msgstr "Przygotowywanie aktualizacji…"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Preparing workspace"
-msgstr ""
+msgstr "Przygotowywanie przestrzeni roboczej"
 
 #: src/components/teach/TeachCaptureOverlay.tsx
 msgid "Press Shift+Escape to leave computer controls."
@@ -6232,7 +6232,7 @@ msgstr "Usuń {site}"
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Remove access"
-msgstr ""
+msgstr "Usuń dostęp"
 
 #: src/pages/RoutineEditor.tsx
 msgid "Remove change trigger"
@@ -6456,7 +6456,7 @@ msgstr "Przywracanie obszaru roboczego"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Restoring…"
-msgstr ""
+msgstr "Przywracanie…"
 
 #: src/components/AccountAccess.tsx
 #: src/components/AuditLog.tsx
@@ -6858,7 +6858,7 @@ msgstr "Wybierz bota"
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Select a person"
-msgstr ""
+msgstr "Wybierz osobę"
 
 #: src/pages/memory-providers/ConnectionModeFields.tsx
 msgid "Self-hosted"
@@ -7557,7 +7557,7 @@ msgstr "Upłynął czas połączenia."
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "The last attempt failed. The server will retry; check its logs for details."
-msgstr ""
+msgstr "Ostatnia próba nie powiodła się. Serwer spróbuje ponownie; szczegóły znajdziesz w logach."
 
 #. js-lingui-explicit-id
 #: src/lib/run-error.ts
@@ -7747,7 +7747,7 @@ msgstr "Ta strona jest niedostępna"
 #. placeholder {0}: workspace.name
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "This permanently deletes {0}, its bots, files, and other data from the server. This cannot be undone."
-msgstr ""
+msgstr "To trwale usuwa {0}, jej boty, pliki i inne dane z serwera. Tej operacji nie można cofnąć."
 
 #: src/components/AccountAccess.tsx
 msgid "This permanently deletes your account and data."
@@ -7963,7 +7963,7 @@ msgstr "Typ"
 #. placeholder {0}: workspace.name
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Type {0} to confirm"
-msgstr ""
+msgstr "Wpisz {0}, aby potwierdzić"
 
 #: src/pages/OrganizationSettingsPanel.tsx
 msgid "Type {name} to confirm"
@@ -8311,11 +8311,11 @@ msgstr "Czekamy na autoryzację."
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Waiting for the server to remove the workspace and its data."
-msgstr ""
+msgstr "Oczekiwanie na usunięcie przestrzeni roboczej i jej danych przez serwer."
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Waiting for the server to stop and save the workspace."
-msgstr ""
+msgstr "Oczekiwanie na zatrzymanie i zapisanie przestrzeni roboczej przez serwer."
 
 #: src/components/ServerUpdates.tsx
 msgid "Waiting for update status…"
@@ -8431,7 +8431,7 @@ msgstr "Co obserwować"
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "What will your team use this workspace for?"
-msgstr ""
+msgstr "Do czego Twój zespół będzie używać tej przestrzeni roboczej?"
 
 #: src/pages/RoutineEditor.tsx
 msgid "When a webhook fires"
@@ -8500,11 +8500,11 @@ msgstr "Dostęp przestrzeni roboczych"
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Workspace access for {0}"
-msgstr ""
+msgstr "Dostęp do przestrzeni roboczej {0}"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Workspace administrator"
-msgstr ""
+msgstr "Administrator przestrzeni roboczej"
 
 #: src/pages/WorkspaceModelPolicy.tsx
 msgid "Workspace model"
@@ -8516,11 +8516,11 @@ msgstr "Miesięczny budżet przestrzeni roboczej (USD)"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Workspace name"
-msgstr ""
+msgstr "Nazwa przestrzeni roboczej"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Workspace settings"
-msgstr ""
+msgstr "Ustawienia przestrzeni roboczej"
 
 #: src/components/WorkspaceAccessGuard.tsx
 msgid "Workspace unavailable"
@@ -8534,7 +8534,7 @@ msgstr "Workspace’y"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Workspaces are unavailable for this account."
-msgstr ""
+msgstr "Przestrzenie robocze są niedostępne dla tego konta."
 
 #: src/lib/roster-status.ts
 msgid "Writing a reply…"
