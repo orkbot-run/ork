@@ -5,6 +5,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { Space } from "@orkbot/contracts";
 import { Button } from "@orkbot/ui-web";
 import { Plus } from "lucide-react";
+import type { MouseEvent } from "react";
 import { IconTooltip } from "../../components/IconTooltip";
 
 export const WORKSPACE_RAIL_WIDTH = 60;
@@ -15,6 +16,7 @@ export function WorkspaceRail({
   pendingId,
   onPrepare,
   onOpen,
+  onContextMenu,
   onCreate,
 }: {
   spaces: readonly Pick<Space, "id" | "name" | "isDefault">[];
@@ -22,6 +24,7 @@ export function WorkspaceRail({
   pendingId: string | null;
   onPrepare: (spaceId: string) => void;
   onOpen: (spaceId: string) => void;
+  onContextMenu?: (spaceId: string, event: MouseEvent<HTMLButtonElement>) => void;
   onCreate?: () => void;
 }) {
   const { t } = useLingui();
@@ -63,11 +66,14 @@ export function WorkspaceRail({
                 onPointerEnter={(event) => {
                   if (event.pointerType === "mouse") prepare();
                 }}
-                onPointerDown={prepare}
+                onPointerDown={(event) => {
+                  if (event.button === 0) prepare();
+                }}
                 onFocus={prepare}
                 onClick={() => {
                   if (!active) onOpen(space.id);
                 }}
+                onContextMenu={(event) => onContextMenu?.(space.id, event)}
               >
                 <span aria-hidden="true">{initials}</span>
               </Button>
