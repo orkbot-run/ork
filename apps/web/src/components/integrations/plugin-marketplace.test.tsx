@@ -272,6 +272,7 @@ describe("plugin detail", () => {
             logo: null,
             connected: false,
             connecting: false,
+            canManage: true,
             onConnect,
             onManage: vi.fn(),
           }}
@@ -284,6 +285,36 @@ describe("plugin detail", () => {
     expect(onConnect).toHaveBeenCalled();
     expect(api.install).not.toHaveBeenCalled();
     expect(container.textContent).not.toContain("https://notes.example.test/mcp");
+  });
+
+  it("does not offer managed integration setup to a regular organization member", async () => {
+    await act(async () =>
+      root.render(
+        <PluginDetail
+          selection={{ source, installedSource: source, name: "Notes" }}
+          installs={[]}
+          servers={[]}
+          assigned={new Set()}
+          managed={{
+            name: "Notes",
+            logo: null,
+            connected: false,
+            connecting: false,
+            canManage: false,
+            onConnect: vi.fn(),
+            onManage: vi.fn(),
+          }}
+          onBack={onBack}
+          onChanged={onChanged}
+        />,
+      ),
+    );
+    expect(container.textContent).toContain(
+      "Only organization administrators can connect integrations.",
+    );
+    expect(
+      [...container.querySelectorAll("button")].some((node) => node.textContent === "Connect"),
+    ).toBe(false);
   });
 
   it("opens an installed plugin skill's saved instructions", async () => {

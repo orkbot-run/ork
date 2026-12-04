@@ -693,6 +693,10 @@ msgstr ""
 msgid "Address line 2"
 msgstr ""
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Admin only"
+msgstr ""
+
 #: src/pages/onboarding/managed-model-setup.tsx
 #: src/pages/ServerAISettings.tsx
 msgid "Administrator access could not be verified. Sign in again or check the server configuration."
@@ -1964,6 +1968,10 @@ msgstr "已連線"
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Connected {0}."
 msgstr "已連線 {0}。"
+
+#: src/components/integrations/plugin-marketplace.tsx
+msgid "Connected by your organization"
+msgstr ""
 
 #: src/pages/ServerAISettings.tsx
 msgid "Connected, but could not activate the model in this workspace."
@@ -4390,6 +4398,7 @@ msgstr "主模型"
 msgid "Make available to organization"
 msgstr ""
 
+#: src/components/integrations/plugin-marketplace.tsx
 #: src/pages/BillingSettingsPanel.tsx
 #: src/pages/SettingsOverlay.tsx
 msgid "Manage"
@@ -5235,6 +5244,10 @@ msgstr "單次購買，額度不會到期。"
 
 #: src/components/SecretAskCard.tsx
 msgid "Only enter a code {codeHost} sent you."
+msgstr ""
+
+#: src/components/integrations/plugin-marketplace.tsx
+msgid "Only organization administrators can connect integrations."
 msgstr ""
 
 #: src/components/markdown-link-prompt.tsx

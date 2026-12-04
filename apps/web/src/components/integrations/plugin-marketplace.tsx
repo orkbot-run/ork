@@ -147,6 +147,7 @@ export type ManagedAppLink = {
   logo: string | null;
   connected: boolean;
   connecting: boolean;
+  canManage: boolean;
   onConnect: () => void;
   onManage: () => void;
 };
@@ -343,10 +344,16 @@ export function PluginDetail({
   function headerAction() {
     if (managed)
       return managed.connected ? (
-        <Button variant="secondary" disabled={busy} onClick={managed.onManage}>
-          <Trans>Added</Trans>
-        </Button>
-      ) : (
+        managed.canManage ? (
+          <Button variant="secondary" disabled={busy} onClick={managed.onManage}>
+            <Trans>Manage</Trans>
+          </Button>
+        ) : (
+          <span className="pt-2 text-sm text-muted-foreground" role="status">
+            <Trans>Connected by your organization</Trans>
+          </span>
+        )
+      ) : managed.canManage ? (
         <Button
           size="lg"
           className="px-5"
@@ -355,6 +362,10 @@ export function PluginDetail({
         >
           {managed.connecting ? <Trans>Connecting…</Trans> : <Trans>Connect</Trans>}
         </Button>
+      ) : (
+        <span className="max-w-52 pt-1 text-right text-sm text-muted-foreground" role="status">
+          <Trans>Only organization administrators can connect integrations.</Trans>
+        </span>
       );
     if (headerOn)
       return confirmRemove ? (
@@ -532,7 +543,7 @@ export function PluginDetail({
                       )}
                     </Button>
                   )}
-                  {activeBotId ? (
+                  {activeBotId && !managed ? (
                     assigned.has(server.id) ? (
                       <span className="text-[13px] text-muted-foreground">
                         <Trans>In this bot</Trans>
