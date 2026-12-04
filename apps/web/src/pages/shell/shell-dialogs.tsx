@@ -27,6 +27,7 @@ import { useSpaceQueries } from "../../lib/query";
 import type { Panel } from "../../lib/right-panel-state";
 import type { createSpaceRpc } from "../../lib/rpc";
 import { selectSpace } from "../../lib/rpc";
+import { ManagedWorkspaceSettingsModal } from "../OrganizationWorkspacesSettings";
 import type { CommandPaletteAction } from "./command-palette";
 import { CommandPalette } from "./command-palette";
 import type { CreateBotDialogInput } from "./create-bot-dialog";
@@ -65,6 +66,7 @@ export function useShellDialogs() {
   const [renameSectionTarget, setRenameSectionTarget] = useState<SectionTarget | null>(null);
   const [deleteSectionTarget, setDeleteSectionTarget] = useState<SectionTarget | null>(null);
   const [newSpaceOpen, setNewSpaceOpen] = useState(false);
+  const [managedSettingsSpace, setManagedSettingsSpace] = useState<Space | null>(null);
   const [createBotOpen, setCreateBotOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   return {
@@ -88,6 +90,8 @@ export function useShellDialogs() {
     setDeleteSectionTarget,
     newSpaceOpen,
     setNewSpaceOpen,
+    managedSettingsSpace,
+    setManagedSettingsSpace,
     createBotOpen,
     setCreateBotOpen,
     commandPaletteOpen,
@@ -104,6 +108,7 @@ export function ShellDialogs({
   openSpaceChat,
   rpc,
   spaces,
+  currentSpaceId,
   bots,
   activeId,
   activeGroupId,
@@ -126,6 +131,7 @@ export function ShellDialogs({
   openSpaceChat: (spaceId: string, path: string) => void;
   rpc: ReturnType<typeof createSpaceRpc>;
   spaces: Space[];
+  currentSpaceId?: string;
   bots: Bot[];
   activeId: string | undefined;
   activeGroupId: string | undefined;
@@ -167,6 +173,8 @@ export function ShellDialogs({
     setDeleteSectionTarget,
     newSpaceOpen,
     setNewSpaceOpen,
+    managedSettingsSpace,
+    setManagedSettingsSpace,
     createBotOpen,
     setCreateBotOpen,
     commandPaletteOpen,
@@ -214,6 +222,10 @@ export function ShellDialogs({
               <DropdownMenuItem
                 onClick={() => {
                   setSpaceMenu(null);
+                  if (managedWorkspace && desktopBridge()?.accounts?.organizationWorkspaces) {
+                    setManagedSettingsSpace(spaceMenuTarget);
+                    return;
+                  }
                   openSpaceSettings(spaceMenuTarget.id);
                 }}
               >
@@ -441,6 +453,38 @@ export function ShellDialogs({
       ) : null}
 
       {deleteRoutineDialogProps ? <DeleteItemDialog {...deleteRoutineDialogProps} /> : null}
+
+      {managedSettingsSpace ? (
+        <ManagedWorkspaceSettingsModal
+          space={managedSettingsSpace}
+          currentSpaceId={currentSpaceId}
+          onClose={() => setManagedSettingsSpace(null)}
+          onChanged={() => {
+            void refreshBots().catch(() => undefined);
+          }}
+          onRemoved={() => {
+            const removedId = managedSettingsSpace.id;
+            setManagedSettingsSpace(null);
+            void (async () => {
+              if (removedId === currentSpaceId) {
+                const nextSpace = spaces.find((space) => space.id !== removedId);
+                if (nextSpace) {
+                  openSpaceChat(nextSpace.id, "/app");
+                  return;
+                }
+                await desktopBridge()?.server?.change?.();
+                return;
+              }
+              await refreshBots().catch(() => undefined);
+            })();
+          }}
+          onOpenSpacePreferences={() => {
+            const id = managedSettingsSpace.id;
+            setManagedSettingsSpace(null);
+            openSpaceSettings(id);
+          }}
+        />
+      ) : null}
     </>
   );
 }

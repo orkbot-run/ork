@@ -399,6 +399,8 @@ export const SpaceSchema = z.object({
   id: Id,
   name: z.string(),
   isDefault: z.boolean(),
+  /** Central Accounts workspace ID when this space is bound to a managed workspace. */
+  centralWorkspaceId: z.string().nullable().optional(),
   /** True when the space has any bot or group, including archived. */
   hasContent: z.boolean(),
   /** True only when the current member owns the space and may rename it. */

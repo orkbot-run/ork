@@ -1719,6 +1719,7 @@ msgstr "Czyszczenie…"
 #: src/pages/MessagingDeliveryReview.tsx
 #: src/pages/MessagingSettingsPanel.tsx
 #: src/pages/ModelSettingsOverlay.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/PeerMessagesOverlay.tsx
 #: src/pages/RoutineEditor.tsx
 #: src/pages/shell/avatar-studio-popover.tsx
@@ -4779,6 +4780,7 @@ msgstr "Zarządzaj serwerami MCP"
 msgid "Manage other bots"
 msgstr "Zarządzaj innymi botami"
 
+#. placeholder {0}: space.name
 #. placeholder {0}: workspace.name
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Manage settings for {0}."
@@ -5779,6 +5781,10 @@ msgstr "Administrator organizacji"
 msgid "Organization administrators manage integrations in Ork Accounts."
 msgstr "Administratorzy organizacji zarządzają integracjami w Ork Accounts."
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Organization admins and managers always have access."
+msgstr "Administratorzy i menedżerowie organizacji zawsze mają dostęp."
+
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx
 msgid "Organization API key"
 msgstr "Klucz API organizacji"
@@ -6008,7 +6014,11 @@ msgstr "Płatność nie powiodła się. Zaktualizuj metodę płatności, aby wzn
 msgid "Pending"
 msgstr "Oczekuje"
 
-#. placeholder {0}: archiveTarget.name
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "People"
+msgstr "Osoby"
+
+#. placeholder {0}: workspace.name
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "People will lose access to {0}. Its data will be kept and you can restore it later."
 msgstr "Użytkownicy utracą dostęp do {0}. Jej dane zostaną zachowane i będzie można ją później przywrócić."
@@ -7509,6 +7519,10 @@ msgstr "Przestrzeń"
 msgid "Space default"
 msgstr "Domyślne dla przestrzeni"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Space preferences"
+msgstr "Preferencje przestrzeni"
+
 #: src/pages/SettingsOverlay.tsx
 msgid "Spaces"
 msgstr "Przestrzenie"
@@ -8820,6 +8834,10 @@ msgstr "Dostęp do przestrzeni roboczej {0}"
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Workspace administrator"
 msgstr "Administrator przestrzeni roboczej"
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Workspace admins can edit workspace settings and access."
+msgstr "Administratorzy przestrzeni roboczej mogą edytować ustawienia i dostęp do tej przestrzeni roboczej."
 
 #: src/pages/WorkspaceModelPolicy.tsx
 msgid "Workspace model"

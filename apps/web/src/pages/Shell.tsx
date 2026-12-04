@@ -1145,6 +1145,15 @@ function SpaceShell() {
                 const space = allSidebarSpaces.find((row) => row.id === spaceId);
                 if (space) openSpaceChat(spaceId, workspaceChatPath(userId ?? null, space));
               }}
+              onContextMenu={(spaceId, event) => {
+                if (!spaces.some((space) => space.id === spaceId)) return;
+                event.preventDefault();
+                dialogs.spaceMenuAnchor.current = event.currentTarget;
+                dialogs.setSpaceMenu({
+                  id: spaceId,
+                  position: { x: event.clientX, y: event.clientY },
+                });
+              }}
               onCreate={
                 createWorkspaceAllowed
                   ? () => {
@@ -1523,6 +1532,7 @@ function SpaceShell() {
           openSpaceChat={openSpaceChat}
           rpc={rpc}
           spaces={spaces}
+          currentSpaceId={currentSpaceId}
           bots={bots}
           activeId={active?.id}
           activeGroupId={activeGroup?.id}

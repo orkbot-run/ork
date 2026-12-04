@@ -322,13 +322,19 @@ async function legacyWorkspaceEntries(
         ],
       },
     },
-    select: { spaceId: true, space: { select: { name: true, isDefault: true } } },
+    select: {
+      spaceId: true,
+      space: {
+        select: { name: true, isDefault: true, centralBinding: { select: { id: true } } },
+      },
+    },
     orderBy: { createdAt: "asc" },
   });
   return memberships.map(({ spaceId, space }) => ({
     id: spaceId,
     name: space.name,
     isDefault: space.isDefault,
+    centralWorkspaceId: space.centralBinding?.id ?? null,
     hasContent: false,
     canRename: false,
     canDelete: false,
@@ -364,7 +370,14 @@ async function memberSpaceNavigation(
     select: {
       spaceId: true,
       role: true,
-      space: { select: { name: true, isDefault: true, deletingAt: true } },
+      space: {
+        select: {
+          name: true,
+          isDefault: true,
+          deletingAt: true,
+          centralBinding: { select: { id: true } },
+        },
+      },
     },
     orderBy: { createdAt: "asc" },
   });
@@ -437,6 +450,7 @@ async function memberSpaceNavigation(
           id: membership.spaceId,
           name: membership.space.name,
           isDefault: membership.space.isDefault,
+          centralWorkspaceId: membership.space.centralBinding?.id ?? null,
           hasContent: spacesWithContent.has(membership.spaceId),
           botCount: botCounts.get(membership.spaceId) ?? 0,
           canRename: membership.role === "owner" && membership.space.deletingAt === null,

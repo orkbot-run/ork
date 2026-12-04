@@ -8,6 +8,7 @@ import type {
   ManagedWorkspaceMember,
   ManagedWorkspaceRole,
   ManagedWorkspaceSummary,
+  Space,
 } from "@orkbot/contracts";
 import {
   AlertDialog,
@@ -30,11 +31,12 @@ import {
   NativeSelectOption,
   Textarea,
 } from "@orkbot/ui-web";
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { desktopBridge } from "../lib/desktop";
 import { errorText } from "../lib/user-error";
 
-function WorkspaceAccessPeopleList({
+export function WorkspaceAccessPeopleList({
   automatic,
   members,
   busy,
@@ -461,38 +463,18 @@ export function OrganizationWorkspacesSettings({ accountsUrl }: { accountsUrl: s
       ) : null}
 
       {archiveTarget ? (
-        <AlertDialog open onOpenChange={(open) => !open && setArchiveTarget(null)}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>
-                <Trans>Archive workspace?</Trans>
-              </AlertDialogTitle>
-              <AlertDialogDescription>
-                <Trans>
-                  People will lose access to {archiveTarget.name}. Its data will be kept and you can
-                  restore it later.
-                </Trans>
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{t`Cancel`}</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() => {
-                  const id = archiveTarget.id;
-                  setArchiveTarget(null);
-                  void accounts
-                    ?.archiveWorkspace?.(id)
-                    .then(() => loadWorkspaces(true))
-                    .catch((reason) =>
-                      setError(errorText(reason, t`Could not archive workspace.`)),
-                    );
-                }}
-              >
-                {t`Archive`}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <ArchiveWorkspaceAlert
+          workspace={archiveTarget}
+          onCancel={() => setArchiveTarget(null)}
+          onConfirm={() => {
+            const id = archiveTarget.id;
+            setArchiveTarget(null);
+            void accounts
+              ?.archiveWorkspace?.(id)
+              .then(() => loadWorkspaces(true))
+              .catch((reason) => setError(errorText(reason, t`Could not archive workspace.`)));
+          }}
+        />
       ) : null}
 
       {deleteTarget ? (
@@ -749,13 +731,44 @@ function CreateManagedWorkspaceDialog({
   );
 }
 
-function WorkspaceAccessDialog({
+function ArchiveWorkspaceAlert({
   workspace,
-  onClose,
+  onCancel,
+  onConfirm,
+}: {
+  workspace: Pick<ManagedWorkspaceSummary, "name">;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <AlertDialog open onOpenChange={(open) => !open && onCancel()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            <Trans>Archive workspace?</Trans>
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            <Trans>
+              People will lose access to {workspace.name}. Its data will be kept and you can restore
+              it later.
+            </Trans>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel onClick={onCancel}>{t`Cancel`}</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm}>{t`Archive`}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+function WorkspaceAccessSection({
+  workspaceId,
   onUpdated,
 }: {
-  workspace: ManagedWorkspaceSummary;
-  onClose: () => void;
+  workspaceId: string;
   onUpdated: () => void;
 }) {
   const { t } = useLingui();
@@ -769,8 +782,11 @@ function WorkspaceAccessDialog({
   useEffect(() => {
     if (!accounts?.workspaceMembers) return;
     let active = true;
+    setMembers(null);
+    setError(null);
+    setSelected("");
     void accounts
-      .workspaceMembers(workspace.id)
+      .workspaceMembers(workspaceId)
       .then((rows) => {
         if (!active) return;
         setMembers(rows);
@@ -782,7 +798,7 @@ function WorkspaceAccessDialog({
     return () => {
       active = false;
     };
-  }, [accounts, attempt, t, workspace.id]);
+  }, [accounts, attempt, t, workspaceId]);
 
   const automatic = (members ?? [])
     .filter(
@@ -816,7 +832,7 @@ function WorkspaceAccessDialog({
     setBusy(true);
     setError(null);
     try {
-      await accounts.setWorkspaceMember(workspace.id, userId, role);
+      await accounts.setWorkspaceMember(workspaceId, userId, role);
       setMembers(members.map((row) => (row.userId === userId ? { ...row, role } : row)));
       setSelected("");
       onUpdated();
@@ -828,7 +844,87 @@ function WorkspaceAccessDialog({
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+    <>
+      {error ? (
+        <div className="space-y-2">
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+          {members === null ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setAttempt((count) => count + 1)}
+            >
+              <Trans>Retry</Trans>
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {members === null && !error ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          <Trans>Loading workspace access…</Trans>
+        </p>
+      ) : null}
+      {members ? (
+        <div className="space-y-4">
+          <div className="flex items-end gap-2">
+            <div className="min-w-0 flex-1 space-y-1">
+              <span className="text-xs text-muted-foreground">
+                <Trans>Add a person</Trans>
+              </span>
+              <NativeSelect
+                aria-label={t`Person to add`}
+                value={selected}
+                disabled={busy || !available.length}
+                onChange={(event) => setSelected(event.target.value)}
+                className="w-full"
+              >
+                <NativeSelectOption value="">
+                  {available.length ? t`Select a person` : t`No people to add`}
+                </NativeSelectOption>
+                {available.map((person) => (
+                  <NativeSelectOption key={person.userId} value={person.userId}>
+                    {person.name}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy || !selected}
+              onClick={() => {
+                if (selected) void update(selected, "member");
+              }}
+            >
+              <Trans>Add</Trans>
+            </Button>
+          </div>
+          <WorkspaceAccessPeopleList
+            automatic={automatic}
+            members={assigned}
+            busy={busy}
+            onRoleChange={(userId, role) => void update(userId, role)}
+          />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function WorkspaceAccessDialog({
+  workspace,
+  onClose,
+  onUpdated,
+}: {
+  workspace: ManagedWorkspaceSummary;
+  onClose: () => void;
+  onUpdated: () => void;
+}) {
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
@@ -841,73 +937,91 @@ function WorkspaceAccessDialog({
             </Trans>
           </DialogDescription>
         </DialogHeader>
-        {error ? (
-          <div className="space-y-2">
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-            {members === null ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setAttempt((count) => count + 1)}
-              >
-                <Trans>Retry</Trans>
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
-        {members === null && !error ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            <Trans>Loading workspace access…</Trans>
-          </p>
-        ) : null}
-        {members ? (
-          <div className="space-y-4">
-            <div className="flex items-end gap-2">
-              <div className="min-w-0 flex-1 space-y-1">
-                <span className="text-xs text-muted-foreground">
-                  <Trans>Add a person</Trans>
-                </span>
-                <NativeSelect
-                  aria-label={t`Person to add`}
-                  value={selected}
-                  disabled={busy || !available.length}
-                  onChange={(event) => setSelected(event.target.value)}
-                  className="w-full"
-                >
-                  <NativeSelectOption value="">
-                    {available.length ? t`Select a person` : t`No people to add`}
-                  </NativeSelectOption>
-                  {available.map((person) => (
-                    <NativeSelectOption key={person.userId} value={person.userId}>
-                      {person.name}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy || !selected}
-                onClick={() => {
-                  if (selected) void update(selected, "member");
-                }}
-              >
-                <Trans>Add</Trans>
-              </Button>
-            </div>
-            <WorkspaceAccessPeopleList
-              automatic={automatic}
-              members={assigned}
-              busy={busy}
-              onRoleChange={(userId, role) => void update(userId, role)}
-            />
-          </div>
-        ) : null}
+        <WorkspaceAccessSection workspaceId={workspace.id} onUpdated={onUpdated} />
       </DialogContent>
     </Dialog>
+  );
+}
+
+function WorkspaceDetailsForm({
+  workspace,
+  saving,
+  setSaving,
+  onUpdated,
+  renderSubmit,
+}: {
+  workspace: ManagedWorkspaceSummary;
+  saving: boolean;
+  setSaving: (saving: boolean) => void;
+  onUpdated: () => void;
+  renderSubmit: (saving: boolean, valid: boolean) => ReactNode;
+}) {
+  const { t } = useLingui();
+  const accounts = desktopBridge()?.accounts;
+  const nameId = useId();
+  const descriptionId = useId();
+  const [name, setName] = useState(workspace.name);
+  const [description, setDescription] = useState(workspace.description ?? "");
+  const [error, setError] = useState<string | null>(null);
+
+  async function save() {
+    const trimmedName = name.trim();
+    if (!trimmedName || saving || !accounts?.updateWorkspace) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await accounts.updateWorkspace(workspace.id, {
+        ...(trimmedName !== workspace.name ? { name: trimmedName } : {}),
+        description: description.trim() || null,
+      });
+      setSaving(false);
+      onUpdated();
+    } catch (reason) {
+      setError(errorText(reason, t`Could not update workspace.`));
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+    >
+      <label htmlFor={nameId} className="block space-y-1.5 text-sm text-foreground">
+        <span>
+          <Trans>Workspace name</Trans>
+        </span>
+        <Input
+          id={nameId}
+          maxLength={60}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          disabled={saving}
+          required
+        />
+      </label>
+      <label htmlFor={descriptionId} className="block space-y-1.5 text-sm text-foreground">
+        <span>
+          <Trans>Description</Trans>
+        </span>
+        <Textarea
+          id={descriptionId}
+          maxLength={500}
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+          disabled={saving}
+        />
+      </label>
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+      {renderSubmit(saving, Boolean(name.trim()))}
+    </form>
   );
 }
 
@@ -926,31 +1040,8 @@ function WorkspaceEditDialog({
   onRequestArchive: () => void;
   onRequestDelete: () => void;
 }) {
-  const { t } = useLingui();
   const accounts = desktopBridge()?.accounts;
-  const nameId = useId();
-  const descriptionId = useId();
-  const [name, setName] = useState(workspace.name);
-  const [description, setDescription] = useState(workspace.description ?? "");
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function save() {
-    const trimmedName = name.trim();
-    if (!trimmedName || saving || !accounts?.updateWorkspace) return;
-    setSaving(true);
-    setError(null);
-    try {
-      await accounts.updateWorkspace(workspace.id, {
-        ...(trimmedName !== workspace.name ? { name: trimmedName } : {}),
-        description: description.trim() || null,
-      });
-      onUpdated();
-    } catch (reason) {
-      setError(errorText(reason, t`Could not update workspace.`));
-      setSaving(false);
-    }
-  }
 
   return (
     <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
@@ -963,52 +1054,23 @@ function WorkspaceEditDialog({
             <Trans>Manage settings for {workspace.name}.</Trans>
           </DialogDescription>
         </DialogHeader>
-        <form
-          className="space-y-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
-        >
-          <label htmlFor={nameId} className="block space-y-1.5 text-sm text-foreground">
-            <span>
-              <Trans>Workspace name</Trans>
-            </span>
-            <Input
-              id={nameId}
-              maxLength={60}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              disabled={saving}
-              required
-            />
-          </label>
-          <label htmlFor={descriptionId} className="block space-y-1.5 text-sm text-foreground">
-            <span>
-              <Trans>Description</Trans>
-            </span>
-            <Textarea
-              id={descriptionId}
-              maxLength={500}
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              disabled={saving}
-            />
-          </label>
-          {error ? (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          ) : null}
-          <DialogFooter>
-            <Button type="button" variant="outline" disabled={saving} onClick={onClose}>
-              <Trans>Cancel</Trans>
-            </Button>
-            <Button type="submit" disabled={saving || !name.trim()}>
-              {saving ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
-            </Button>
-          </DialogFooter>
-        </form>
+        <WorkspaceDetailsForm
+          key={`${workspace.id}:${workspace.name}:${workspace.description ?? ""}`}
+          workspace={workspace}
+          saving={saving}
+          setSaving={setSaving}
+          onUpdated={onUpdated}
+          renderSubmit={(isSaving, valid) => (
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={isSaving} onClick={onClose}>
+                <Trans>Cancel</Trans>
+              </Button>
+              <Button type="submit" disabled={isSaving || !valid}>
+                {isSaving ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
+              </Button>
+            </DialogFooter>
+          )}
+        />
         {isOrgAdmin ? (
           <div className="space-y-3 border-t border-border pt-4">
             <div>
@@ -1050,7 +1112,362 @@ function WorkspaceEditDialog({
   );
 }
 
-function DeleteManagedWorkspaceDialog({
+/** Matches a sidebar space to its centrally managed Accounts workspace, if bound. */
+export function resolveManagedWorkspaceForSpace(
+  directory: ManagedOrganizationWorkspaces,
+  space: Pick<Space, "id" | "name" | "centralWorkspaceId">,
+  currentSpaceId?: string,
+): ManagedWorkspaceSummary | null {
+  if (space.centralWorkspaceId !== undefined) {
+    if (space.centralWorkspaceId === null) return null;
+    return (
+      directory.workspaces.find((workspace) => workspace.id === space.centralWorkspaceId) ?? null
+    );
+  }
+  if (currentSpaceId && space.id === currentSpaceId && directory.currentWorkspaceId) {
+    const activeMatch = directory.workspaces.find(
+      (workspace) => workspace.id === directory.currentWorkspaceId,
+    );
+    if (activeMatch) return activeMatch;
+  }
+  const scoped = directory.currentServerId
+    ? directory.workspaces.filter(
+        (workspace) => !workspace.archivedAt && workspace.serverId === directory.currentServerId,
+      )
+    : directory.workspaces.filter((workspace) => !workspace.archivedAt);
+  const nameMatches = scoped.filter((workspace) => workspace.name === space.name);
+  return nameMatches.length === 1 ? nameMatches[0]! : null;
+}
+
+/** Unified workspace settings modal opened from a workspace menu or rail context menu. */
+export function ManagedWorkspaceSettingsModal({
+  space,
+  currentSpaceId,
+  onClose,
+  onChanged,
+  onRemoved,
+  onOpenSpacePreferences,
+}: {
+  space: Pick<Space, "id" | "name" | "centralWorkspaceId">;
+  currentSpaceId?: string;
+  onClose: () => void;
+  onChanged: () => void;
+  onRemoved: () => void;
+  onOpenSpacePreferences: () => void;
+}) {
+  const { t } = useLingui();
+  const accounts = desktopBridge()?.accounts;
+  const onOpenSpacePreferencesRef = useRef(onOpenSpacePreferences);
+  onOpenSpacePreferencesRef.current = onOpenSpacePreferences;
+
+  const isExplicitlyUnbound = space.centralWorkspaceId === null;
+  const [directory, setDirectory] = useState<ManagedOrganizationWorkspaces | null>(null);
+  const [loading, setLoading] = useState(
+    !isExplicitlyUnbound && Boolean(accounts?.organizationWorkspaces),
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const [lifecycleError, setLifecycleError] = useState<string | null>(null);
+  const [archiveConfirmOpen, setArchiveConfirmOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+
+  const loadDirectory = useCallback(
+    async (silent = false) => {
+      if (isExplicitlyUnbound || !accounts?.organizationWorkspaces) {
+        setLoading(false);
+        return;
+      }
+      if (!silent) setLoading(true);
+      try {
+        const next = await accounts.organizationWorkspaces();
+        setDirectory(next);
+        setError(null);
+      } catch (reason) {
+        setError(errorText(reason, t`Could not load workspaces.`));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [accounts, isExplicitlyUnbound, t],
+  );
+
+  useEffect(() => {
+    void loadDirectory();
+  }, [loadDirectory]);
+
+  const workspace = directory
+    ? resolveManagedWorkspaceForSpace(directory, space, currentSpaceId)
+    : null;
+
+  const fallbackTriggeredRef = useRef(false);
+  useEffect(() => {
+    if (fallbackTriggeredRef.current) return;
+    if (
+      isExplicitlyUnbound ||
+      !accounts?.organizationWorkspaces ||
+      (!loading && !error && !workspace)
+    ) {
+      fallbackTriggeredRef.current = true;
+      onOpenSpacePreferencesRef.current();
+    }
+  }, [accounts, error, isExplicitlyUnbound, loading, workspace]);
+
+  if (isExplicitlyUnbound || !accounts?.organizationWorkspaces) {
+    return null;
+  }
+
+  if (loading && !directory) {
+    return (
+      <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              <Trans>Workspace settings</Trans>
+            </DialogTitle>
+            <DialogDescription>
+              <Trans>Loading workspaces…</Trans>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onOpenSpacePreferences}>
+              <Trans>Space preferences</Trans>
+            </Button>
+            <Button type="button" variant="outline" onClick={onClose}>
+              <Trans>Close</Trans>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
+  if (error && !directory) {
+    return (
+      <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              <Trans>Workspace settings</Trans>
+            </DialogTitle>
+            <DialogDescription>
+              <Trans>Manage settings for {space.name}.</Trans>
+            </DialogDescription>
+          </DialogHeader>
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => void loadDirectory()}>
+              <Trans>Retry</Trans>
+            </Button>
+            <Button type="button" variant="outline" onClick={onOpenSpacePreferences}>
+              <Trans>Space preferences</Trans>
+            </Button>
+            <Button type="button" variant="outline" onClick={onClose}>
+              <Trans>Close</Trans>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
+  if (!directory || !workspace) {
+    return null;
+  }
+
+  if (deleteOpen) {
+    return (
+      <DeleteManagedWorkspaceDialog
+        workspace={workspace}
+        onClose={() => setDeleteOpen(false)}
+        onDeleted={() => {
+          setDeleteOpen(false);
+          onRemoved();
+        }}
+      />
+    );
+  }
+
+  async function archiveCurrent(target: ManagedWorkspaceSummary) {
+    if (!accounts?.archiveWorkspace || archiving) return;
+    setArchiving(true);
+    setLifecycleError(null);
+    setArchiveConfirmOpen(false);
+    try {
+      await accounts.archiveWorkspace(target.id);
+      setArchiving(false);
+      onRemoved();
+    } catch (reason) {
+      setLifecycleError(errorText(reason, t`Could not archive workspace.`));
+      setArchiving(false);
+    }
+  }
+
+  if (archiveConfirmOpen) {
+    return (
+      <ArchiveWorkspaceAlert
+        workspace={workspace}
+        onCancel={() => setArchiveConfirmOpen(false)}
+        onConfirm={() => void archiveCurrent(workspace)}
+      />
+    );
+  }
+
+  async function restoreCurrent(target: ManagedWorkspaceSummary) {
+    if (!accounts?.restoreWorkspace || restoring) return;
+    setRestoring(true);
+    setLifecycleError(null);
+    try {
+      await accounts.restoreWorkspace(target.id);
+      await loadDirectory(true);
+      onChanged();
+    } catch (reason) {
+      setLifecycleError(errorText(reason, t`Could not restore workspace.`));
+    } finally {
+      setRestoring(false);
+    }
+  }
+
+  const isOrgAdmin = directory.organizationRole === "admin";
+  const isOrgManager = directory.organizationRole === "manager";
+  const canEdit =
+    Boolean(accounts?.updateWorkspace) &&
+    (isOrgAdmin || isOrgManager || workspace.role === "admin");
+  const canManageAccess =
+    Boolean(accounts?.workspaceMembers && accounts?.setWorkspaceMember) &&
+    (isOrgAdmin || isOrgManager || workspace.role === "admin");
+  const canArchive = isOrgAdmin && Boolean(accounts?.archiveWorkspace) && !workspace.archivedAt;
+  const canRestore =
+    isOrgAdmin && Boolean(accounts?.restoreWorkspace) && Boolean(workspace.archivedAt);
+  const canDelete = isOrgAdmin && Boolean(accounts?.deleteWorkspace);
+  const busy = saving || restoring || archiving;
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>
+            <Trans>Workspace settings</Trans>
+          </DialogTitle>
+          <DialogDescription>
+            <Trans>Manage settings for {workspace.name}.</Trans>
+          </DialogDescription>
+        </DialogHeader>
+
+        {canEdit ? (
+          <WorkspaceDetailsForm
+            key={`${workspace.id}:${workspace.name}:${workspace.description ?? ""}`}
+            workspace={workspace}
+            saving={saving}
+            setSaving={setSaving}
+            onUpdated={() => {
+              void loadDirectory(true);
+              onChanged();
+            }}
+            renderSubmit={(isSaving, valid) => (
+              <div className="flex justify-end">
+                <Button type="submit" disabled={isSaving || busy || !valid}>
+                  {isSaving ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
+                </Button>
+              </div>
+            )}
+          />
+        ) : (
+          <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
+            <p className="font-medium text-foreground">{workspace.name}</p>
+            {workspace.description ? (
+              <p className="text-muted-foreground">{workspace.description}</p>
+            ) : null}
+            <p className="text-xs text-muted-foreground">
+              <Trans>Workspace admins can edit workspace settings and access.</Trans>
+            </p>
+          </div>
+        )}
+
+        {canManageAccess ? (
+          <div className="space-y-3 border-t border-border pt-4">
+            <div>
+              <p className="text-sm font-medium text-foreground">
+                <Trans>People</Trans>
+              </p>
+              <p className="text-xs text-muted-foreground">
+                <Trans>Organization admins and managers always have access.</Trans>
+              </p>
+            </div>
+            <WorkspaceAccessSection workspaceId={workspace.id} onUpdated={onChanged} />
+          </div>
+        ) : null}
+
+        {canArchive || canRestore || canDelete ? (
+          <div className="space-y-3 border-t border-border pt-4">
+            <div>
+              <p className="text-sm font-medium text-foreground">
+                <Trans>Manage workspace</Trans>
+              </p>
+              <p className="text-xs text-muted-foreground">
+                <Trans>Archive this workspace or permanently delete its data.</Trans>
+              </p>
+            </div>
+            {lifecycleError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {lifecycleError}
+              </p>
+            ) : null}
+            <div className="flex flex-wrap gap-2">
+              {canArchive ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setArchiveConfirmOpen(true)}
+                >
+                  <Trans>Archive workspace</Trans>
+                </Button>
+              ) : null}
+              {canRestore ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => void restoreCurrent(workspace)}
+                >
+                  {restoring ? t`Restoring…` : t`Restore`}
+                </Button>
+              ) : null}
+              {canDelete ? (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setDeleteOpen(true)}
+                >
+                  <Trans>Delete workspace</Trans>
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
+        <DialogFooter>
+          <Button type="button" variant="outline" disabled={busy} onClick={onOpenSpacePreferences}>
+            <Trans>Space preferences</Trans>
+          </Button>
+          <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
+            <Trans>Close</Trans>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function DeleteManagedWorkspaceDialog({
   workspace,
   onClose,
   onDeleted,

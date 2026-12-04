@@ -1719,6 +1719,7 @@ msgstr "साफ़ किया जा रहा है…"
 #: src/pages/MessagingDeliveryReview.tsx
 #: src/pages/MessagingSettingsPanel.tsx
 #: src/pages/ModelSettingsOverlay.tsx
+#: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/PeerMessagesOverlay.tsx
 #: src/pages/RoutineEditor.tsx
 #: src/pages/shell/avatar-studio-popover.tsx
@@ -4779,6 +4780,7 @@ msgstr "MCP सर्वर प्रबंधित करें"
 msgid "Manage other bots"
 msgstr "अन्य बॉट प्रबंधित करें"
 
+#. placeholder {0}: space.name
 #. placeholder {0}: workspace.name
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Manage settings for {0}."
@@ -5779,6 +5781,10 @@ msgstr ""
 msgid "Organization administrators manage integrations in Ork Accounts."
 msgstr "संगठन के एडमिन Ork Accounts में इंटीग्रेशन प्रबंधित करते हैं।"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Organization admins and managers always have access."
+msgstr ""
+
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx
 msgid "Organization API key"
 msgstr "संगठन API कुंजी"
@@ -6008,7 +6014,11 @@ msgstr ""
 msgid "Pending"
 msgstr ""
 
-#. placeholder {0}: archiveTarget.name
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "People"
+msgstr ""
+
+#. placeholder {0}: workspace.name
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "People will lose access to {0}. Its data will be kept and you can restore it later."
 msgstr ""
@@ -7509,6 +7519,10 @@ msgstr "कार्यस्थान"
 msgid "Space default"
 msgstr "स्पेस डिफ़ॉल्ट"
 
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Space preferences"
+msgstr ""
+
 #: src/pages/SettingsOverlay.tsx
 msgid "Spaces"
 msgstr "कार्यस्थान"
@@ -8819,6 +8833,10 @@ msgstr ""
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Workspace administrator"
+msgstr ""
+
+#: src/pages/OrganizationWorkspacesSettings.tsx
+msgid "Workspace admins can edit workspace settings and access."
 msgstr ""
 
 #: src/pages/WorkspaceModelPolicy.tsx
