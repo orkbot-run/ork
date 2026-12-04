@@ -400,3 +400,44 @@ it("closes the computer view on Escape, but not on the Escape that ends an IME c
   await press();
   expect(state.computerOpen).toBe(false);
 });
+
+it("keeps computerOpen when Escape is pressed inside live TeachCaptureOverlay and allows takeover when start capability is false", async () => {
+  const takeover = vi.fn(async () => ({ ok: true }));
+  const refreshThread = vi.fn(async () => ({}) as never);
+  let controls!: ReturnType<typeof useComputerControls>;
+  function Controls() {
+    state = useComputerState({
+      rpc: { computer: { takeover, screenUrl } } as never,
+      panel: null,
+      activeId: "bot-1",
+      activeBotId: { current: "bot-1" },
+    });
+    controls = useComputerControls({
+      rpc: { computer: { takeover, screenUrl } } as never,
+      state,
+      panel: null,
+      active: { id: "bot-1", name: "Bot" } as never,
+      bots: [{ id: "bot-1", name: "Bot" } as never],
+      botsRef: { current: [{ id: "bot-1", name: "Bot" } as never] },
+      activeBotId: { current: "bot-1" },
+      activeGroupId: { current: undefined },
+      runStatus: undefined,
+      computerCapabilities: { start: false, control: true, screen: true } as never,
+      refreshThread,
+      refreshGroupThread: vi.fn(),
+    });
+    return <div data-testid="teach-capture-overlay" tabIndex={-1} />;
+  }
+  await act(async () => root.render(<Controls />));
+  await act(async () => {
+    await controls.openComputer("bot-1", true);
+  });
+  expect(takeover).toHaveBeenCalledWith({ botId: "bot-1" });
+  expect(refreshThread).toHaveBeenCalledWith("bot-1");
+  const overlay = container.querySelector<HTMLElement>('[data-testid="teach-capture-overlay"]')!;
+  overlay.focus();
+  await act(async () => {
+    overlay.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
+  expect(state.computerOpen).toBe(true);
+});

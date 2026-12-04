@@ -17,12 +17,16 @@ describe("teachCaptureKey", () => {
     expect(teachCaptureKey("Backspace")).toBe("Backspace");
     expect(teachCaptureKey("Tab")).toBe("Tab");
     expect(teachCaptureKey("ArrowLeft")).toBe("ArrowLeft");
+    expect(teachCaptureKey("PageUp")).toBe("PageUp");
+    expect(teachCaptureKey("PageDown")).toBe("PageDown");
+    expect(teachCaptureKey("Insert")).toBe("Insert");
+    expect(teachCaptureKey("F5")).toBe("F5");
   });
 
   it("ignores modifiers and unmapped keys", () => {
     expect(teachCaptureKey("a", { metaKey: true })).toBeNull();
     expect(teachCaptureKey("Shift")).toBeNull();
-    expect(teachCaptureKey("F5")).toBeNull();
+    expect(teachCaptureKey("PrintScreen")).toBeNull();
   });
 });
 
@@ -43,8 +47,16 @@ describe("computerInputForDomKey", () => {
     expect(computerInputForDomKey("Escape")).toEqual({ kind: "key", key: "Escape" });
   });
 
-  it("passes through names it does not know", () => {
+  it("passes through names it does not know and maps chords with punctuation", () => {
+    expect(computerInputForDomKey("PageUp")).toEqual({ kind: "key", key: "Page_Up" });
+    expect(computerInputForDomKey("PageDown")).toEqual({ kind: "key", key: "Page_Down" });
+    expect(computerInputForDomKey("Insert")).toEqual({ kind: "key", key: "Insert" });
     expect(computerInputForDomKey("F5")).toEqual({ kind: "key", key: "F5" });
+    expect(computerInputForDomKey("ctrl+-")).toEqual({ kind: "key", key: "ctrl+minus" });
+    expect(computerInputForDomKey("ctrl+/")).toEqual({ kind: "key", key: "ctrl+slash" });
+    expect(computerInputForDomKey("ctrl+ ")).toEqual({ kind: "key", key: "ctrl+space" });
+    expect(computerInputForDomKey("ctrl++")).toEqual({ kind: "key", key: "ctrl+plus" });
+    expect(computerInputForDomKey("ctrl+ArrowLeft")).toEqual({ kind: "key", key: "ctrl+Left" });
   });
 });
 

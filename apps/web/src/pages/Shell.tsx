@@ -360,6 +360,8 @@ function SpaceShell() {
   useEffect(() => setFindOpen(false), [botId, groupId]);
   useShellShortcuts({
     run: (shortcut) => {
+      // The full-screen computer covers the shell and takes the keyboard.
+      if (computerOpen) return false;
       switch (shortcut.type) {
         case "command-menu":
           dialogs.setCommandPaletteOpen((open) => !open);
@@ -375,8 +377,6 @@ function SpaceShell() {
           void navigate(shortcut.type === "back" ? -1 : 1);
           return true;
       }
-      // The full-screen computer covers the sidebar and takes the keyboard.
-      if (computerOpen) return false;
       if (shortcut.type === "toggle-sidebar") {
         if (isMobileSidebar) setMobileSidebarOpen((open) => !open);
         else setBotsSidebarCollapsedPref(!botsSidebarCollapsed);

@@ -491,6 +491,8 @@ export function useThreadSync({
         if (isRunTerminalEvent(event) || event.type === "run.waiting_input") {
           // waiting_input: reconcile ask cards if a stale post-send refresh raced SSE.
           void snapshotRefresh.invalidate().catch(() => undefined);
+        } else if (isComputerStatusEvent(event) && event.botId === computerBotIdRef.current) {
+          void refreshComputerScreen(event.botId).catch(() => undefined);
         }
         if (isRunTerminalEvent(event)) {
           refreshRoutineHistory(event.runId);

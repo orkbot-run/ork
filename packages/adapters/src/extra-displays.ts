@@ -62,11 +62,11 @@ export function extraDisplayActionCommand(
     return `DISPLAY=${layout.display} xdotool ${at}click --repeat ${repeat} ${button}`;
   }
   if (action.kind === "key") {
-    const keys = [...(action.modifiers ?? []), action.key].join("+");
-    return `DISPLAY=${layout.display} xdotool key ${shellQuote(keys)}`;
+    const keys = [...(action.modifiers ?? []), action.key].map(mapXdotoolKey).join("+");
+    return `DISPLAY=${layout.display} xdotool key --clearmodifiers ${shellQuote(keys)}`;
   }
   if (action.kind === "clipboard") {
-    return `DISPLAY=${layout.display} xdotool type ${shellQuote(action.text)}`;
+    return `DISPLAY=${layout.display} xdotool type --clearmodifiers -- ${shellQuote(action.text)}`;
   }
   if (action.kind === "pointer") {
     const button = action.button === "right" ? "3" : "1";
@@ -89,10 +89,11 @@ export function extraDisplayActionCommand(
 
 export function extraDisplayInputCommand(layout: ExtraDisplayLayout, input: ComputerInput): string {
   if (input.kind === "key") {
-    return `DISPLAY=${layout.display} xdotool key ${shellQuote(input.key)}`;
+    const keys = [...(input.modifiers ?? []), input.key].map(mapXdotoolKey).join("+");
+    return `DISPLAY=${layout.display} xdotool key --clearmodifiers ${shellQuote(keys)}`;
   }
   if (input.kind === "clipboard") {
-    return `DISPLAY=${layout.display} xdotool type ${shellQuote(input.text)}`;
+    return `DISPLAY=${layout.display} xdotool type --clearmodifiers -- ${shellQuote(input.text)}`;
   }
   const button = input.button === "right" ? "3" : "1";
   if (input.type === "move") {
@@ -105,4 +106,69 @@ export function extraDisplayInputCommand(layout: ExtraDisplayLayout, input: Comp
     return `DISPLAY=${layout.display} xdotool mousemove ${input.x} ${input.y} mouseup ${button}`;
   }
   return `DISPLAY=${layout.display} xdotool mousemove ${input.x} ${input.y} click ${button}`;
+}
+
+const XDOTOOL_KEY_BY_NAME: Record<string, string> = {
+  enter: "Return",
+  return: "Return",
+  esc: "Escape",
+  escape: "Escape",
+  backspace: "BackSpace",
+  tab: "Tab",
+  delete: "Delete",
+  home: "Home",
+  end: "End",
+  pageup: "Page_Up",
+  page_up: "Page_Up",
+  pagedown: "Page_Down",
+  page_down: "Page_Down",
+  insert: "Insert",
+  arrowleft: "Left",
+  left: "Left",
+  arrowright: "Right",
+  right: "Right",
+  arrowup: "Up",
+  up: "Up",
+  arrowdown: "Down",
+  down: "Down",
+  ctrl: "ctrl",
+  control: "ctrl",
+  alt: "alt",
+  shift: "shift",
+  meta: "super",
+  cmd: "super",
+  super: "super",
+  space: "space",
+  " ": "space",
+  "-": "minus",
+  "=": "equal",
+  "+": "plus",
+  "/": "slash",
+  "\\": "backslash",
+  ".": "period",
+  ",": "comma",
+  ";": "semicolon",
+  "'": "apostrophe",
+  "[": "bracketleft",
+  "]": "bracketright",
+  "`": "grave",
+};
+
+function mapXdotoolKey(key: string): string {
+  if (!key.includes("+") || key === "+") {
+    return XDOTOOL_KEY_BY_NAME[key.toLowerCase()] ?? key;
+  }
+  const parts: string[] = [];
+  let current = "";
+  for (let i = 0; i < key.length; i++) {
+    const ch = key[i]!;
+    if (ch === "+" && current.length > 0 && i < key.length - 1) {
+      parts.push(current);
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  if (current.length > 0) parts.push(current);
+  return parts.map((part) => XDOTOOL_KEY_BY_NAME[part.toLowerCase()] ?? part).join("+");
 }

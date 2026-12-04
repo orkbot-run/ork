@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   extraDisplayActionCommand,
+  extraDisplayInputCommand,
   observeExtraDisplayCommand,
   parseExtraDisplayObservation,
 } from "./extra-displays.js";
@@ -93,6 +94,15 @@ describe("extra display scroll", () => {
   it("turns the wheel where the pointer is without a point", () => {
     expect(extraDisplayActionCommand(layout, { kind: "scroll", direction: "up", amount: 2 })).toBe(
       "DISPLAY=:3 xdotool click --repeat 2 4",
+    );
+  });
+
+  it("escapes hyphen text and maps modified key chords with --clearmodifiers", () => {
+    expect(extraDisplayInputCommand(layout, { kind: "clipboard", text: "-foo" })).toBe(
+      "DISPLAY=:3 xdotool type --clearmodifiers -- '-foo'",
+    );
+    expect(extraDisplayInputCommand(layout, { kind: "key", key: "-", modifiers: ["ctrl"] })).toBe(
+      "DISPLAY=:3 xdotool key --clearmodifiers 'ctrl+minus'",
     );
   });
 });

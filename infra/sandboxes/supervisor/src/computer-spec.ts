@@ -817,16 +817,67 @@ export function xdotoolCommand(input: SandboxInput): string[] {
   return ["xdotool", "type", "--clearmodifiers", "--", input.text];
 }
 
-function mapKey(key: string) {
-  const lower = key.toLowerCase();
-  if (lower === "enter" || lower === "return") return "Return";
-  if (lower === "esc" || lower === "escape") return "Escape";
-  if (lower === "space") return "space";
-  if (lower === "tab") return "Tab";
-  if (lower === "backspace") return "BackSpace";
-  if (lower === "ctrl" || lower === "control") return "ctrl";
-  if (lower === "alt") return "alt";
-  if (lower === "shift") return "shift";
-  if (lower === "meta" || lower === "cmd" || lower === "super") return "super";
-  return key;
+const X11_KEYSYM_MAP: Record<string, string> = {
+  enter: "Return",
+  return: "Return",
+  esc: "Escape",
+  escape: "Escape",
+  space: "space",
+  " ": "space",
+  tab: "Tab",
+  backspace: "BackSpace",
+  delete: "Delete",
+  home: "Home",
+  end: "End",
+  pageup: "Page_Up",
+  page_up: "Page_Up",
+  pagedown: "Page_Down",
+  page_down: "Page_Down",
+  insert: "Insert",
+  arrowleft: "Left",
+  left: "Left",
+  arrowright: "Right",
+  right: "Right",
+  arrowup: "Up",
+  up: "Up",
+  arrowdown: "Down",
+  down: "Down",
+  ctrl: "ctrl",
+  control: "ctrl",
+  alt: "alt",
+  shift: "shift",
+  meta: "super",
+  cmd: "super",
+  super: "super",
+  "-": "minus",
+  "=": "equal",
+  "+": "plus",
+  "/": "slash",
+  "\\": "backslash",
+  ".": "period",
+  ",": "comma",
+  ";": "semicolon",
+  "'": "apostrophe",
+  "[": "bracketleft",
+  "]": "bracketright",
+  "`": "grave",
+};
+
+function mapKey(key: string): string {
+  if (!key.includes("+") || key === "+") {
+    return X11_KEYSYM_MAP[key.toLowerCase()] ?? key;
+  }
+  const parts: string[] = [];
+  let current = "";
+  for (let i = 0; i < key.length; i++) {
+    const ch = key[i]!;
+    if (ch === "+" && current.length > 0 && i < key.length - 1) {
+      parts.push(current);
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  if (current.length > 0) parts.push(current);
+  return parts.map((part) => X11_KEYSYM_MAP[part.toLowerCase()] ?? part).join("+");
 }
