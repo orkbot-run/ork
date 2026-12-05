@@ -1963,8 +1963,13 @@ msgstr "電腦無法使用"
 msgid "Concurrent requests"
 msgstr "同時請求數"
 
+#: src/components/integrations/plugin-marketplace.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Configure"
+msgstr ""
+
+#: src/components/integrations/plugin-marketplace.tsx
+msgid "Configure credentials"
 msgstr ""
 
 #: src/pages/MailSettingsPanel.tsx
@@ -8117,6 +8122,10 @@ msgstr "此檔案不是有效的 UTF-8 文字。"
 #: src/lib/agent-import-errors.ts
 msgid "This import was already used. Choose the files again."
 msgstr "此匯入已使用過。請重新選擇檔案。"
+
+#: src/pages/McpServersOverlay.tsx
+msgid "This integration needs an OAuth client ID or access token before you can sign in. Enter your credentials below, save, then connect."
+msgstr ""
 
 #: src/pages/HostComputerPrompt.tsx
 msgid "this Mac"

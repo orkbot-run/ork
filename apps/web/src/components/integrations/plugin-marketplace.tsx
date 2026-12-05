@@ -7,7 +7,7 @@ import type {
   PluginPart,
   PluginPreview,
 } from "@orkbot/contracts";
-import { PluginPreviewSchema } from "@orkbot/contracts";
+import { MCP_OAUTH_CLIENT_REQUIRED, PluginPreviewSchema } from "@orkbot/contracts";
 import { installedPluginParts } from "@orkbot/core";
 import { Button, Spinner } from "@orkbot/ui-web";
 import { ArrowUpRight, Check, ChevronLeft, FileText, Plug } from "lucide-react";
@@ -15,7 +15,7 @@ import { useEffect, useRef, useState } from "react";
 import { connectMcpOauth } from "../../lib/mcp-connect";
 import { rpc } from "../../lib/rpc";
 import type { ErrorDetails } from "../../lib/user-error";
-import { errorDetails } from "../../lib/user-error";
+import { errorCode, errorDetails } from "../../lib/user-error";
 import { ErrorNotice } from "../ErrorNotice";
 import { AvailabilityControl, reachesOtherSpaces, useOwnSpaces } from "./space-availability";
 
@@ -162,6 +162,7 @@ export function PluginDetail({
   serversLoading = false,
   serversError,
   onRetryServers,
+  onConfigureServer,
   skillsOnly = false,
   onBack,
   onChanged,
@@ -175,6 +176,7 @@ export function PluginDetail({
   serversLoading?: boolean;
   serversError?: string | null;
   onRetryServers?: () => void;
+  onConfigureServer?: (serverId: string) => void;
   /** Opened from Skills: only the plugin's skills are added here; its connector belongs to Integrations. */
   skillsOnly?: boolean;
   onBack: () => void;
@@ -185,6 +187,7 @@ export function PluginDetail({
   const [previewLoading, setPreviewLoading] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<ErrorDetails | null>(null);
+  const [failedServerId, setFailedServerId] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [recipe, setRecipe] = useState<{ name: string; content: string | null } | null>(null);
   const [allSkills, setAllSkills] = useState(false);
@@ -239,6 +242,7 @@ export function PluginDetail({
   async function run(key: string, action: () => Promise<unknown>, failure: string) {
     setPending(key);
     setError(null);
+    setFailedServerId(null);
     try {
       await action();
     } catch (err) {
@@ -277,12 +281,23 @@ export function PluginDetail({
     run(
       server.id,
       async () => {
-        const result = await connectMcpOauth(server.id);
-        if (!live.current) return;
-        if (result === "authorization_not_requested")
-          setNoAuth((current) => new Set([...current, server.id]));
-        if (result === "cancelled") setError(errorDetails(t`Sign-in cancelled. Try again.`));
-        await onChanged();
+        try {
+          const result = await connectMcpOauth(server.id);
+          if (!live.current) return;
+          if (result === "authorization_not_requested")
+            setNoAuth((current) => new Set([...current, server.id]));
+          if (result === "cancelled") setError(errorDetails(t`Sign-in cancelled. Try again.`));
+          await onChanged();
+        } catch (err) {
+          if (!live.current) return;
+          if (errorCode(err) === MCP_OAUTH_CLIENT_REQUIRED && onConfigureServer) {
+            void onChanged().catch(() => undefined);
+            onConfigureServer(server.id);
+            return;
+          }
+          setFailedServerId(server.id);
+          throw err;
+        }
       },
       t`Could not sign in`,
     );
@@ -478,6 +493,16 @@ export function PluginDetail({
               <Trans>Retry</Trans>
             </Button>
           ) : null}
+          {failedServerId && onConfigureServer ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onConfigureServer(failedServerId)}
+            >
+              <Trans>Configure credentials</Trans>
+            </Button>
+          ) : null}
         </ErrorNotice>
       ) : null}
 
@@ -527,7 +552,19 @@ export function PluginDetail({
                   </span>
                   {mcpServerReady(server) ? (
                     <Check role="img" aria-label={t`Connected`} className="size-4 text-success" />
-                  ) : noAuth.has(server.id) ? null : (
+                  ) : noAuth.has(server.id) ? null : server.health.code ===
+                      MCP_OAUTH_CLIENT_REQUIRED &&
+                    !server.oauthClientId &&
+                    onConfigureServer ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={busy}
+                      onClick={() => onConfigureServer(server.id)}
+                    >
+                      <Trans>Configure</Trans>
+                    </Button>
+                  ) : (
                     <Button
                       size="sm"
                       variant="secondary"

@@ -1962,9 +1962,14 @@ msgstr "Computers unavailable"
 msgid "Concurrent requests"
 msgstr "Concurrent requests"
 
+#: src/components/integrations/plugin-marketplace.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Configure"
 msgstr "Configure"
+
+#: src/components/integrations/plugin-marketplace.tsx
+msgid "Configure credentials"
+msgstr "Configure credentials"
 
 #: src/pages/MailSettingsPanel.tsx
 msgid "Configure IMAP inbox access and outgoing delivery. If port 465 or 587 SMTP is blocked in your environment, choose port 2525, HTTPS Relay, or IMAP Drafts."
@@ -8116,6 +8121,10 @@ msgstr "This file is not valid UTF-8 text."
 #: src/lib/agent-import-errors.ts
 msgid "This import was already used. Choose the files again."
 msgstr "This import was already used. Choose the files again."
+
+#: src/pages/McpServersOverlay.tsx
+msgid "This integration needs an OAuth client ID or access token before you can sign in. Enter your credentials below, save, then connect."
+msgstr "This integration needs an OAuth client ID or access token before you can sign in. Enter your credentials below, save, then connect."
 
 #: src/pages/HostComputerPrompt.tsx
 msgid "this Mac"

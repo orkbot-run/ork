@@ -186,7 +186,10 @@ export function McpServersOverlay({
     const server = servers.find((item) => item.id === editServerId);
     if (!server) return;
     openedEditServer.current = true;
-    startEditing(server);
+    const openCredentials =
+      needsOAuthClient(server) ||
+      (server.transport !== "stdio" && server.oauthStatus !== "connected" && !server.hasSecret);
+    startEditing(server, openCredentials);
   }, [editServerId, servers]);
 
   useEffect(() => {
@@ -507,6 +510,17 @@ export function McpServersOverlay({
             {editing ? editing.name : <Trans>Add server</Trans>}
           </h3>
         </div>
+        {editing && needsOAuthClient(editing) ? (
+          <p
+            data-testid="mcp-credentials-hint"
+            className="rounded-lg border border-border/70 bg-background/40 px-3 py-2 text-[13px] text-muted-foreground"
+          >
+            <Trans>
+              This integration needs an OAuth client ID or access token before you can sign in.
+              Enter your credentials below, save, then connect.
+            </Trans>
+          </p>
+        ) : null}
         <FieldGroup className="gap-4">
           <Field>
             <FieldLabel htmlFor="mcp-name">

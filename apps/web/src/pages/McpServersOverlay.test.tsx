@@ -722,3 +722,30 @@ it("links callback mismatches in MCP settings to the shared recovery guide", asy
     await act(async () => root.unmount());
   }
 });
+
+it("auto-expands credentials and shows setup hint when opened via editServerId", async () => {
+  const missingClient = {
+    ...server("srv_oauth"),
+    transport: "streamable_http",
+    endpoint: "https://mcp.example.test/mcp",
+    oauthClientId: null,
+    hasSecret: false,
+    hasArgs: false,
+    envKeys: [],
+    fileKeys: [],
+    headerKeys: [],
+    health: { status: "error", code: MCP_OAUTH_CLIENT_REQUIRED },
+  } as unknown as McpServer;
+  mocks.list.mockReset().mockResolvedValue([missingClient]);
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(overlay("srv_oauth")));
+    await vi.waitFor(() =>
+      expect(host.querySelector('[data-testid="mcp-credentials-hint"]')).not.toBeNull(),
+    );
+    expect(host.querySelector('[data-slot="disclosure"]')?.hasAttribute("data-open")).toBe(true);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
