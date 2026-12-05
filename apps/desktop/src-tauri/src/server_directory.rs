@@ -917,7 +917,9 @@ fn valid_gmail_authorization_url(endpoint: &Url, raw: &str) -> Result<(), String
     let matches_endpoint = endpoint_scheme && url.origin() == endpoint.origin();
     let matches_accounts_host = url.scheme() == "https"
         && url.port().is_none()
-        && url.host_str().is_some_and(|host| ACCOUNTS_WEB_HOSTS.contains(&host));
+        && url
+            .host_str()
+            .is_some_and(|host| ACCOUNTS_WEB_HOSTS.contains(&host));
     if !(matches_endpoint || matches_accounts_host)
         || !url.username().is_empty()
         || url.password().is_some()
@@ -1426,7 +1428,9 @@ impl Directory {
             ),
         };
         let endpoint = self.endpoint.join(&path).map_err(|_| ERROR)?;
-        let response = self.send_managed(Method::POST, endpoint, token, None).await?;
+        let response = self
+            .send_managed(Method::POST, endpoint, token, None)
+            .await?;
         let result: ManagedGmailConnectResult = json(response).await?;
         if !uuid(&result.connection_id) {
             return Err(ERROR.into());
@@ -1452,7 +1456,8 @@ impl Directory {
                 target.organization_id, connection_id
             ))
             .map_err(|_| ERROR)?;
-        self.send_managed(Method::DELETE, endpoint, token, None).await?;
+        self.send_managed(Method::DELETE, endpoint, token, None)
+            .await?;
         Ok(())
     }
 
