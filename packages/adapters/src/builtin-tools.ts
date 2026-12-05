@@ -345,13 +345,13 @@ export const builtinAgentTools: ConnectorTool[] = [
   {
     name: "computer_observe",
     description:
-      "Capture the current screen of this bot's computer. Returns frame metadata and an image. Observe before coordinate-based actions and whenever another actor may have changed the desktop.",
+      "Capture the current screen of this bot's computer for your own inspection only (not shown to the user). Returns frame metadata and an image. Observe before coordinate-based actions and whenever another actor may have changed the desktop.",
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "computer_screenshot",
     description:
-      "Capture the current screen of this bot's computer and attach the screenshot image to the chat. Call this ONLY when the user explicitly asks for a screenshot or to see the screen. Never take, attach, or offer screenshots proactively.",
+      "Capture the current screen of this bot's computer and attach the screenshot image directly to the chat so the user can see it. Call this ONLY when the user explicitly asks for a screenshot or to see the screen. Never take, attach, or offer screenshots proactively, and never write Markdown image links (![...](...)) to fake or embed local screenshots.",
     inputSchema: {
       type: "object",
       properties: {

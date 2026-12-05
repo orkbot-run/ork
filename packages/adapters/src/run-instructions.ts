@@ -310,7 +310,7 @@ function toolUsageLine(parts: {
   const clauses = [
     pageWorkClause(parts.pageBrowserAllowed, disabled),
     parts.computerScreenshotAllowed && builtinOffered(disabled, "computer_screenshot")
-      ? "Use computer_screenshot only when the user explicitly asks for a screenshot of the computer; never take, attach, or offer screenshots on your own."
+      ? "Use computer_screenshot only when the user explicitly asks for a screenshot of the computer (computer_observe is private to you; never fake screenshots with Markdown image syntax); never take, attach, or offer screenshots on your own."
       : undefined,
     webLookupClause(disabled),
     ...secretGuidance(disabled),

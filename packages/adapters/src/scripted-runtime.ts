@@ -688,6 +688,23 @@ code-b
       },
     ];
   }
+  if (lower.includes("take a computer screenshot")) {
+    const name = /(?:called|named)\s+([A-Za-z0-9._-]+)/i.exec(prompt)?.[1];
+    return [
+      {
+        toolCalls: [
+          {
+            name: "computer_screenshot",
+            args: {
+              ...(name ? { name } : {}),
+              description: "Current computer screen",
+            },
+          },
+        ],
+      },
+      { assistant: "Here is the current computer screenshot.", complete: true },
+    ];
+  }
   if (lower.includes("attach") && (lower.includes("thread") || lower.includes("into the thread"))) {
     const said = /says?\s+(.+)$/i.exec(prompt)?.[1]?.replace(/[.]+$/, "") ?? prompt;
     const content = `${said.trim()}\n`;
