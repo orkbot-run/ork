@@ -117,6 +117,8 @@ export interface AppEnv {
   composioApiKey: string | undefined;
   /** Optional integrations.sh-compatible catalog base URL. */
   integrationsCatalogUrl: string | undefined;
+  /** Opt-in to unverified public third-party GitHub plugin registries (off by default). */
+  publicPluginMarketplaceEnabled?: boolean;
   pipedreamClientId: string | undefined;
   pipedreamClientSecret: string | undefined;
   pipedreamProjectId: string | undefined;
@@ -376,6 +378,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     boatApiUrl: boatApiUrlFromEnv(source),
     composioApiKey: source.COMPOSIO_API_KEY,
     integrationsCatalogUrl: optional(source.INTEGRATIONS_CATALOG_URL),
+    publicPluginMarketplaceEnabled: source.PUBLIC_PLUGIN_MARKETPLACE_ENABLED === "true",
     pipedreamClientId: optional(source.PIPEDREAM_CLIENT_ID),
     pipedreamClientSecret: optional(source.PIPEDREAM_CLIENT_SECRET),
     pipedreamProjectId: optional(source.PIPEDREAM_PROJECT_ID),

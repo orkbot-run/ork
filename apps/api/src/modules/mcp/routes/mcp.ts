@@ -61,6 +61,7 @@ import {
 } from "#modules/integrations/plugin-submissions";
 import type { RouterContext } from "#modules/platform/routes/context";
 import { computerContext, meDto } from "#modules/platform/routes/shared";
+import { throttleKey, windowCounter } from "#modules/platform/window-counter";
 import {
   assertNameFreeWhereAvailable,
   installVisibility,
@@ -100,6 +101,7 @@ export function mcpRoutes(ctx: RouterContext) {
     authed,
   } = ctx;
   const pluginMarketplace = createPluginMarketplace(deps.pluginMarketplaceRead);
+  const integrationRequests = windowCounter(60 * 60 * 1000);
   /** Removes an install and, for a plugin, the servers, secrets and skills it added. */
   const removeInstall = async (actor: Actor, id: string) => {
     const notify: Array<{ threadId: string; seq: number }> = [];
@@ -137,8 +139,12 @@ export function mcpRoutes(ctx: RouterContext) {
   return {
     marketplace: {
       catalog: authed.marketplace.catalog.handler(async ({ input }) => {
+        const publicCatalogEnabled =
+          Boolean(deps.pluginMarketplaceRead) || deps.publicPluginMarketplaceEnabled === true;
         const [catalog, approved] = await Promise.all([
-          pluginMarketplace.catalog(input.query),
+          publicCatalogEnabled
+            ? pluginMarketplace.catalog(input.query)
+            : Promise.resolve({ entries: [], unavailableRegistries: [], skippedEntries: 0 }),
           approvedPluginEntries(deps.prisma),
         ]);
         // A plugin also listed by another registry shows once, as the version we reviewed.
@@ -400,6 +406,53 @@ export function mcpRoutes(ctx: RouterContext) {
         if (!install) await removeInstall(context.actor, input.id);
         return { install };
       }),
+      requestIntegration: authed.capabilities.requestIntegration.handler(
+        async ({ context, input }) => {
+          if (integrationRequests(throttleKey(context.actor.userId)) > 5) {
+            throw new ORPCError("TOO_MANY_REQUESTS", {
+              message: "Too many integration requests. Please try again later.",
+            });
+          }
+          getLogger().info("capabilities.integration_requested", {
+            spaceId: context.actor.spaceId,
+            userId: context.actor.userId,
+            name: input.name,
+            hasDetails: Boolean(input.details?.trim()),
+          });
+          const admins = deps.env?.adminEmails ?? [];
+          if (deps.email && admins.length > 0) {
+            const requester = await deps.prisma?.user
+              ?.findUnique({
+                where: { id: context.actor.userId },
+                select: { email: true, name: true },
+              })
+              .catch(() => null);
+            const requesterLabel =
+              requester?.name && requester?.email
+                ? `${requester.name} <${requester.email}>`
+                : (requester?.email ?? context.actor.email ?? context.actor.userId);
+            const text = [
+              `Integration requested: ${input.name}`,
+              `Requested by: ${requesterLabel}`,
+              `Workspace: ${context.actor.spaceId}`,
+              input.details?.trim() ? `\nDetails:\n${input.details.trim()}` : "",
+            ]
+              .filter(Boolean)
+              .join("\n");
+            const email = deps.email;
+            for (const admin of admins) {
+              void email
+                .send({
+                  to: admin,
+                  subject: `Integration request: ${input.name}`,
+                  text,
+                })
+                .catch((error) => deps.onEmailError?.(error));
+            }
+          }
+          return { ok: true } as const;
+        },
+      ),
     },
     mcp: {
       servers: {

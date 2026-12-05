@@ -64,6 +64,7 @@ export function AppOverlays({
           activeBotId={activeBotId}
           onClose={() => setOverlay(null)}
           onOpenMcp={() => setOverlay({ kind: "mcp" })}
+          onOpenMail={() => setOverlay({ kind: "settings", section: "mail", spaceId: null })}
         />
       ) : null}
       {overlay?.kind === "skills" ? <SkillsDialog onClose={() => setOverlay(null)} /> : null}

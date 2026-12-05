@@ -9,11 +9,13 @@ import type {
   ConnectionCatalogItem,
   IntegrationCatalogResult,
   IntegrationCatalogSurface,
+  McpServer,
   PluginMarketplaceEntry,
   SourcePreset,
 } from "@orkbot/contracts";
 import {
   CONNECTION_LABEL_MAX_LENGTH,
+  organizationIntegrationsUrl,
   PluginPreviewSchema,
   SUBMIT_PLUGIN_URL,
 } from "@orkbot/contracts";
@@ -62,11 +64,14 @@ import {
   NativeSelectOption,
   SectionHeading,
   Spinner,
+  Textarea,
 } from "@orkbot/ui-web";
 import { queryOptions, skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
+import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Mail, Plus, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { AgentAccess } from "../components/integrations/agent-access";
+import { AgentAccessControl } from "../components/integrations/agent-access";
 import { IntegrationSetup } from "../components/integrations/IntegrationSetup";
 import type {
   ManagedAppLink,
@@ -88,6 +93,7 @@ import {
 } from "../components/integrations/space-availability";
 import { McpServerHealthLine } from "../components/McpServerHealthLine";
 import { connectedAppMarks } from "../lib/connected-apps";
+import { desktopBridge } from "../lib/desktop";
 import { optionalCatalogFeedProbe } from "../lib/optional-catalog-feed";
 import { useSpaceQueries } from "../lib/query";
 import type { RpcClient } from "../lib/rpc";
@@ -95,22 +101,46 @@ import { captureRpcContext } from "../lib/rpc";
 import { errorText } from "../lib/user-error";
 
 function ConnectorIcon({ name, logo }: { name: string; logo?: string | null }) {
-  return logo ? (
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [logo]);
+  return logo && !failed ? (
     <img
       src={logo}
       alt=""
       loading="lazy"
       decoding="async"
+      onError={() => setFailed(true)}
       className="h-9 w-9 shrink-0 rounded-xl bg-accent object-contain"
     />
   ) : (
     <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent text-sm font-semibold text-foreground">
-      {name[0]}
+      {name[0]?.toUpperCase()}
     </div>
   );
 }
 
-type OverlayView = "browse" | "manage" | "github" | "source" | "browseMcp" | "domain";
+function BrandMark({ name, logo }: { name: string; logo?: string | null }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [logo]);
+  return logo && !failed ? (
+    <img
+      src={logo}
+      alt=""
+      onError={() => setFailed(true)}
+      className="h-6 w-6 rounded-lg bg-favicon-plate object-contain p-0.5"
+    />
+  ) : (
+    <span className="grid h-6 w-6 place-items-center rounded-lg border border-border/60 bg-favicon-plate text-[11px] font-semibold text-foreground">
+      {name[0]?.toUpperCase()}
+    </span>
+  );
+}
+
+type OverlayView = "browse" | "manage" | "github" | "source" | "browseMcp" | "domain" | "request";
 
 const NO_CATALOG: ConnectionCatalogItem[] = [];
 const NO_CONNECTIONS: Connection[] = [];
@@ -144,11 +174,13 @@ export function PluginsOverlay({
   onConnectedAppsChange,
   onClose,
   onOpenMcp,
+  onOpenMail,
   activeBotId,
 }: {
   onConnectedAppsChange?: (apps: ReturnType<typeof connectedAppMarks>) => void;
   onClose: () => void;
   onOpenMcp?: () => void;
+  onOpenMail?: () => void;
   activeBotId?: string;
 }) {
   const { t } = useLingui();
@@ -179,6 +211,12 @@ export function PluginsOverlay({
   const [catalogFeedError, setCatalogFeedError] = useState<string | null>(null);
   const [catalogFeedPending, setCatalogFeedPending] = useState(false);
   const [catalogFeedSearched, setCatalogFeedSearched] = useState(false);
+  const [requestName, setRequestName] = useState("");
+  const [requestDetails, setRequestDetails] = useState("");
+  const [requestPending, setRequestPending] = useState(false);
+  const [requestError, setRequestError] = useState<string | null>(null);
+  const [requestSentName, setRequestSentName] = useState<string | null>(null);
+  const [orgIntegrationsUrl, setOrgIntegrationsUrl] = useState<string | null>(null);
   const [view, setView] = useState<OverlayView>("browse");
   // Where a source form returns: the domain search that prefilled it, or browse.
   const [sourceBack, setSourceBack] = useState<OverlayView>("browse");
@@ -197,6 +235,40 @@ export function PluginsOverlay({
   const queryClient = useQueryClient();
   const mcpOptions = queries.mcp.servers.list.queryOptions();
   const mcpQuery = useQuery(mcpOptions);
+  const botsOptions = queries.bots.list.queryOptions();
+  const botsQuery = useQuery(botsOptions);
+  const allAssignmentsOptions = queries.mcp.assignments.all.queryOptions();
+  const allAssignmentsQuery = useQuery(allAssignmentsOptions);
+  const mailAccountsQuery = useQuery(queries.mail.accounts.list.queryOptions());
+  const modelPolicyQuery = useQuery(queries.models.workspacePolicy.queryOptions());
+  const bots = useMemo(
+    () => (Array.isArray(botsQuery.data) ? botsQuery.data.filter((bot) => !bot.archivedAt) : []),
+    [botsQuery.data],
+  );
+  const allAssignments = Array.isArray(allAssignmentsQuery.data) ? allAssignmentsQuery.data : [];
+  const allAssignmentsReady = allAssignmentsQuery.isSuccess && !allAssignmentsQuery.isFetching;
+  const mailAccounts = Array.isArray(mailAccountsQuery.data) ? mailAccountsQuery.data : [];
+  const isManagedWorkspace = Boolean(
+    modelPolicyQuery.data && !Array.isArray(modelPolicyQuery.data) && modelPolicyQuery.data.managed,
+  );
+  useEffect(() => {
+    if (!isManagedWorkspace) {
+      setOrgIntegrationsUrl(null);
+      return;
+    }
+    let current = true;
+    void Promise.resolve()
+      .then(() => desktopBridge()?.accounts?.workspaceTarget?.())
+      .then((target) => {
+        if (current) setOrgIntegrationsUrl(organizationIntegrationsUrl(target?.organizationId));
+      })
+      .catch(() => {
+        if (current) setOrgIntegrationsUrl(organizationIntegrationsUrl());
+      });
+    return () => {
+      current = false;
+    };
+  }, [isManagedWorkspace]);
   const mcpServers = mcpQuery.data ?? [];
   const mcpError = mcpQuery.error ? errorText(mcpQuery.error, t`Could not load MCP servers`) : null;
   const integrationKey = [...queries.connections.catalog.queryKey({ input: {} }), "integrations"];
@@ -348,6 +420,10 @@ export function PluginsOverlay({
     void fetchFresh(queryClient, {
       ...mcpOptions,
       queryFn: () => origin.client.mcp.servers.list(),
+    }).catch(() => undefined);
+    void fetchFresh(queryClient, {
+      ...allAssignmentsOptions,
+      queryFn: () => origin.client.mcp.assignments.all(),
     }).catch(() => undefined);
     if (activeBotId) {
       const botId = activeBotId;
@@ -948,19 +1024,7 @@ export function PluginsOverlay({
             >
               <ChevronLeft />
             </Button>
-            {item.logo ? (
-              <img
-                src={item.logo}
-                alt=""
-                loading="lazy"
-                decoding="async"
-                className="h-9 w-9 shrink-0 rounded-xl bg-accent object-contain"
-              />
-            ) : (
-              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent text-sm font-semibold text-foreground">
-                {item.name[0]}
-              </div>
-            )}
+            <ConnectorIcon name={item.name} logo={item.logo} />
             <div className="truncate text-[17px] font-medium text-foreground">{item.name}</div>
           </div>
           <Button
@@ -1172,6 +1236,81 @@ export function PluginsOverlay({
     setView(next);
   }
 
+  function openRequestView() {
+    setRequestError(null);
+    setRequestSentName(null);
+    openAddView("request");
+  }
+
+  async function submitRequest(event: React.FormEvent) {
+    event.preventDefault();
+    const name = requestName.trim();
+    if (!name || requestPending) return;
+    setRequestPending(true);
+    setRequestError(null);
+    const origin = captureIntent();
+    try {
+      await origin.client.capabilities.requestIntegration({
+        name,
+        details: requestDetails.trim() || undefined,
+      });
+      if (!origin.isCurrent()) return;
+      setRequestName("");
+      setRequestDetails("");
+      setRequestSentName(name);
+    } catch (err) {
+      if (origin.isCurrent()) {
+        setRequestError(errorText(err, t`Could not send integration request`));
+      }
+    } finally {
+      if (origin.isCurrent()) setRequestPending(false);
+    }
+  }
+
+  function accessOf(server: McpServer): AgentAccess {
+    return {
+      allBots: server.allBots ?? false,
+      botIds: bots
+        .filter((bot) =>
+          allAssignments.some((entry) => entry.botId === bot.id && entry.serverId === server.id),
+        )
+        .map((bot) => bot.id),
+    };
+  }
+
+  async function setServerAgents(server: McpServer, access: AgentAccess) {
+    if (!allAssignmentsReady) return;
+    setSourceError(null);
+    const origin = captureIntent();
+    try {
+      const updated = await origin.client.mcp.servers.agents({ id: server.id, ...access });
+      if (!origin.isCurrent()) return;
+      await Promise.all([
+        writeSaved(queryClient, mcpOptions.queryKey, (current) =>
+          (current ?? []).map((item) => (item.id === server.id ? updated.server : item)),
+        ),
+        writeSaved(queryClient, allAssignmentsOptions.queryKey, (current) => [
+          ...(Array.isArray(current) ? current : []).filter(
+            (entry) => entry.serverId !== server.id,
+          ),
+          ...updated.assignments,
+        ]),
+        ...(activeBotId
+          ? [
+              writeSaved(
+                queryClient,
+                queries.mcp.assignments.list.queryOptions({ input: { botId: activeBotId } })
+                  .queryKey,
+                () => updated.assignments.filter((entry) => entry.botId === activeBotId),
+              ),
+            ]
+          : []),
+      ]);
+    } catch (err) {
+      if (origin.isCurrent()) setSourceError(errorText(err, t`Could not update bot access`));
+    }
+  }
+
   function leaveSource() {
     sourceFormGeneration.current += 1;
     setPending((current) => (current === "install-source" ? null : current));
@@ -1220,6 +1359,10 @@ export function PluginsOverlay({
               <Trans>Manage MCP servers</Trans>
             </DropdownMenuItem>
           ) : null}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={openRequestView}>
+            <Trans>Request an integration</Trans>
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     );
@@ -1564,12 +1707,114 @@ export function PluginsOverlay({
     );
   }
 
+  function renderRequestForm() {
+    return (
+      <div className="max-w-lg space-y-5">
+        {renderViewTitle(<Trans>Request an integration</Trans>, () => setView("browse"))}
+        <p className="text-[13.5px] leading-6 text-muted-foreground">
+          <Trans>
+            Need a specific app or tool connected? Tell our team what you want to integrate and how
+            your bots will use it.
+          </Trans>
+        </p>
+        {requestSentName ? (
+          <div
+            data-testid="integration-request-sent"
+            className="space-y-4 rounded-xl border border-border/70 bg-background/40 p-4"
+          >
+            <div className="space-y-1">
+              <p className="text-[15px] font-medium text-foreground">
+                <Trans>Request received</Trans>
+              </p>
+              <p className="text-[13.5px] text-muted-foreground">
+                <Trans>We received your request for {requestSentName}.</Trans>
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setRequestSentName(null)}
+              >
+                <Trans>Request another</Trans>
+              </Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setView("browse")}>
+                <Trans>Back to integrations</Trans>
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={(event) => void submitRequest(event)} className="space-y-4">
+            <Field>
+              <FieldLabel htmlFor="request-integration-name">
+                <Trans>App or service name</Trans>
+              </FieldLabel>
+              <Input
+                id="request-integration-name"
+                value={requestName}
+                onChange={(event) => setRequestName(event.target.value)}
+                placeholder="Stripe, HubSpot, Notion…"
+                required
+                maxLength={120}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="request-integration-details">
+                <Trans>How would you use it? (optional)</Trans>
+              </FieldLabel>
+              <Textarea
+                id="request-integration-details"
+                rows={3}
+                value={requestDetails}
+                onChange={(event) => setRequestDetails(event.target.value)}
+                placeholder={t`Example: Read incoming invoices and notify the finance channel`}
+                maxLength={2000}
+              />
+            </Field>
+            {requestError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {requestError}
+              </p>
+            ) : null}
+            <div className="flex items-center gap-2">
+              <Button type="submit" disabled={requestPending || !requestName.trim()}>
+                {requestPending ? <Trans>Sending…</Trans> : <Trans>Send request</Trans>}
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => setView("browse")}>
+                <Trans>Cancel</Trans>
+              </Button>
+            </div>
+          </form>
+        )}
+      </div>
+    );
+  }
+
   function renderManage() {
     const appPlugins = connectorInstalls;
     const hasApps = connectedCount > 0 || Boolean(mcpError);
     return (
       <div data-testid="integrations-manage" className="space-y-8">
         {renderViewTitle(<Trans>Connected</Trans>, () => setView("browse"))}
+
+        {isManagedWorkspace && orgIntegrationsUrl ? (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-background/40 px-4 py-3">
+            <p className="text-[13.5px] text-muted-foreground">
+              <Trans>Manage organization Google accounts and bot access in Ork Accounts.</Trans>
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="shrink-0"
+              onClick={() => window.open(orgIntegrationsUrl, "_blank", "noopener,noreferrer")}
+            >
+              <Trans>Ork Accounts</Trans>
+              <ArrowUpRight size={14} />
+            </Button>
+          </div>
+        ) : null}
 
         {hasApps ? (
           <section data-testid="connected-apps">
@@ -1629,7 +1874,15 @@ export function PluginsOverlay({
                       </span>
                       <McpServerHealthLine health={server.health} />
                     </div>
-                    <AvailabilityLabel availability={server.availability} />
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <AgentAccessControl
+                        bots={bots}
+                        access={accessOf(server)}
+                        disabled={!allAssignmentsReady}
+                        onChange={(access) => void setServerAgents(server, access)}
+                      />
+                      <AvailabilityLabel availability={server.availability} />
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1710,17 +1963,7 @@ export function PluginsOverlay({
                 <span aria-hidden className="flex -space-x-1.5">
                   {connectedMarks.map((mark) => (
                     <span key={mark.key} className="rounded-[9px] ring-2 ring-card">
-                      {mark.logo ? (
-                        <img
-                          src={mark.logo}
-                          alt=""
-                          className="h-6 w-6 rounded-lg bg-favicon-plate object-contain p-0.5"
-                        />
-                      ) : (
-                        <span className="grid h-6 w-6 place-items-center rounded-lg border border-border/60 bg-favicon-plate text-[11px] font-semibold text-foreground">
-                          {mark.name[0]?.toUpperCase()}
-                        </span>
-                      )}
+                      <BrandMark name={mark.name} logo={mark.logo} />
                     </span>
                   ))}
                 </span>
@@ -1863,6 +2106,8 @@ export function PluginsOverlay({
             renderDomainSearch()
           ) : view === "browseMcp" ? (
             renderBrowseMcp()
+          ) : view === "request" ? (
+            renderRequestForm()
           ) : (
             <>
               {catalogLoaded &&
@@ -1874,15 +2119,161 @@ export function PluginsOverlay({
                   <Trans>No results</Trans>
                 </p>
               ) : null}
+              {catalogLoaded && !loadError && !category && !searching ? (
+                <>
+                  {(isManagedWorkspace && orgIntegrationsUrl) ||
+                  onOpenMail ||
+                  mailAccounts.length > 0 ? (
+                    <section data-testid="core-integrations" className="mb-6 space-y-2.5">
+                      <SectionHeading as="h2" className="px-2.5">
+                        <Trans>Available now</Trans>
+                      </SectionHeading>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {isManagedWorkspace && orgIntegrationsUrl ? (
+                          <div className="flex min-w-0 items-center gap-3 rounded-xl border border-border/70 bg-background/40 px-3.5 py-3">
+                            <ConnectorIcon name="Google" />
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-[15px] font-medium text-foreground">
+                                Google
+                              </div>
+                              <p className="line-clamp-2 text-[13px] text-muted-foreground">
+                                <Trans>
+                                  Connect Gmail and choose which bots have access in Ork Accounts.
+                                </Trans>
+                              </p>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              className="shrink-0"
+                              onClick={() =>
+                                window.open(orgIntegrationsUrl, "_blank", "noopener,noreferrer")
+                              }
+                            >
+                              <Trans>Manage in Ork Accounts</Trans>
+                              <ArrowUpRight size={14} />
+                            </Button>
+                          </div>
+                        ) : null}
+                        {onOpenMail || mailAccounts.length > 0 ? (
+                          <div className="flex min-w-0 items-center gap-3 rounded-xl border border-border/70 bg-background/40 px-3.5 py-3">
+                            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent text-foreground">
+                              <Mail size={18} />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-[15px] font-medium text-foreground">
+                                <Trans>Email (IMAP / SMTP)</Trans>
+                              </div>
+                              <p className="line-clamp-2 text-[13px] text-muted-foreground">
+                                {mailAccounts.length > 0 ? (
+                                  <Plural
+                                    value={mailAccounts.length}
+                                    one="# account configured"
+                                    other="# accounts configured"
+                                  />
+                                ) : (
+                                  <Trans>
+                                    Connect any mailbox using IMAP and SMTP credentials.
+                                  </Trans>
+                                )}
+                              </p>
+                            </div>
+                            {onOpenMail ? (
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                className="shrink-0"
+                                onClick={onOpenMail}
+                              >
+                                {mailAccounts.length > 0 ? (
+                                  <Trans>Manage</Trans>
+                                ) : (
+                                  <Trans>Configure</Trans>
+                                )}
+                              </Button>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </div>
+                    </section>
+                  ) : null}
+
+                  <section data-testid="integrations-hub-actions" className="mb-6 space-y-2.5">
+                    <SectionHeading as="h2" className="px-2.5">
+                      <Trans>Build or request</Trans>
+                    </SectionHeading>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="flex flex-col justify-between gap-3 rounded-xl border border-border/70 bg-background/40 p-4">
+                        <div className="space-y-1">
+                          <div className="text-[15px] font-medium text-foreground">
+                            <Trans>Add your own</Trans>
+                          </div>
+                          <p className="text-[13px] text-muted-foreground">
+                            <Trans>
+                              Connect an MCP server, OpenAPI spec, or GraphQL endpoint with your own
+                              key.
+                            </Trans>
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => beginSource("mcp")}
+                          >
+                            <Trans>MCP server</Trans>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => beginSource("api")}
+                          >
+                            OpenAPI
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => beginSource("graphql")}
+                          >
+                            GraphQL
+                          </Button>
+                        </div>
+                      </div>
+                      <div className="flex flex-col justify-between gap-3 rounded-xl border border-border/70 bg-background/40 p-4">
+                        <div className="space-y-1">
+                          <div className="text-[15px] font-medium text-foreground">
+                            <Trans>Request an integration</Trans>
+                          </div>
+                          <p className="text-[13px] text-muted-foreground">
+                            <Trans>
+                              Need another app verified and added by our team? Tell us what you
+                              need.
+                            </Trans>
+                          </p>
+                        </div>
+                        <div>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={openRequestView}
+                          >
+                            <Trans>Request integration</Trans>
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+                </>
+              ) : null}
               {catalogLoaded && showFeatured && !category ? (
                 <div className="mb-6" data-testid="featured-connectors">
-                  {catalog.length === 0 ? (
-                    plugins.length || integrations.data?.catalogState !== "unconfigured" ? null : (
-                      <p className="text-[13.5px] leading-6 text-muted-foreground/80">
-                        <Trans>Configure a plugin catalog on the server to connect apps.</Trans>
-                      </p>
-                    )
-                  ) : (
+                  {catalog.length === 0 ? null : (
                     <div className="grid grid-cols-2 gap-2">
                       {featuredTiles.map((tile) => {
                         const item = tile.item;

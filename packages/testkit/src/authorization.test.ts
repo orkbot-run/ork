@@ -560,6 +560,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["capabilities/catalogSearch"],
       ["capabilities/pluginParts"],
       ["capabilities/pluginPreview"],
+      ["capabilities/requestIntegration", { name: "Stripe" }],
       ["connections/catalog", {}],
       ["connections/catalogSnapshot", {}],
       ["connections/list"],

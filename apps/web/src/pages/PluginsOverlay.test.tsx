@@ -4,7 +4,7 @@
 
 import type { SourcePreset } from "@orkbot/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
@@ -73,6 +73,24 @@ vi.mock("@orkbot/ui-web", async () => {
         {children}
       </button>
     ),
+    DropdownMenuCheckboxItem: ({
+      children,
+      checked,
+      onCheckedChange,
+    }: {
+      children: ReactNode;
+      checked?: boolean;
+      onCheckedChange?: (checked: boolean) => void;
+    }) => (
+      <button
+        type="button"
+        role="menuitemcheckbox"
+        aria-checked={checked}
+        onClick={() => onCheckedChange?.(!checked)}
+      >
+        {children}
+      </button>
+    ),
   };
 });
 
@@ -126,11 +144,11 @@ afterEach(() => {
   client.clear();
   container.remove();
 });
-async function render() {
+async function render(props?: Partial<ComponentProps<typeof PluginsOverlay>>) {
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
-        <PluginsOverlay onClose={vi.fn()} />
+        <PluginsOverlay onClose={vi.fn()} {...props} />
       </QueryClientProvider>,
     );
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -423,4 +441,173 @@ it("keeps fetched preset metadata owned by the session after saving and opening 
   await click("Fixture source");
   expect(container.querySelector("#source-credential")).not.toBeNull();
   expect((container.querySelector("#source-name") as HTMLInputElement).value).toBe(preset.label);
+});
+
+it("shows core Email card and Build or request actions on the main view", async () => {
+  const onOpenMail = vi.fn();
+  await render({ onOpenMail });
+  const core = container.querySelector('[data-testid="core-integrations"]');
+  expect(core?.textContent).toContain("Email (IMAP / SMTP)");
+  const mailButton = [...(core?.querySelectorAll("button") ?? [])].find(
+    (node) => node.textContent === "Configure",
+  );
+  expect(mailButton).toBeDefined();
+  await act(async () => mailButton!.click());
+  expect(onOpenMail).toHaveBeenCalledTimes(1);
+
+  const hub = container.querySelector('[data-testid="integrations-hub-actions"]');
+  expect(hub?.textContent).toContain("Add your own");
+  expect(hub?.textContent).toContain("Request an integration");
+  const mcpButton = [...(hub?.querySelectorAll("button") ?? [])].find(
+    (node) => node.textContent === "MCP server",
+  );
+  expect(mcpButton).toBeDefined();
+  await act(async () => mcpButton!.click());
+  expect(container.querySelector("#source-url")).not.toBeNull();
+});
+
+it("submits an integration request through capabilities/requestIntegration", async () => {
+  const original = state.call.getMockImplementation()!;
+  state.call.mockImplementation((path: string, input: unknown) =>
+    path === "capabilities/requestIntegration"
+      ? Promise.resolve({ ok: true })
+      : original(path, input),
+  );
+  await render();
+  await click("Request integration");
+  const nameInput = container.querySelector("#request-integration-name");
+  const detailsInput = container.querySelector("#request-integration-details");
+  if (!(nameInput instanceof HTMLInputElement) || !(detailsInput instanceof HTMLTextAreaElement)) {
+    throw new Error("Missing integration request fields");
+  }
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+      nameInput,
+      "Stripe",
+    );
+    nameInput.dispatchEvent(new Event("input", { bubbles: true }));
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
+      detailsInput,
+      "Sync invoices",
+    );
+    detailsInput.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () =>
+    container
+      .querySelector("form")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })),
+  );
+  expect(state.call).toHaveBeenCalledWith("capabilities/requestIntegration", {
+    name: "Stripe",
+    details: "Sync invoices",
+  });
+  expect(
+    container.querySelector('[data-testid="integration-request-sent"]')?.textContent,
+  ).toContain("Stripe");
+});
+
+it("falls back to an initial badge when a connector logo image fails to load", async () => {
+  const brokenItem = {
+    ...item,
+    logo: "https://invalid.example.test/broken-logo.svg",
+  };
+  const original = state.call.getMockImplementation()!;
+  state.call.mockImplementation((path: string, input: unknown) =>
+    path === "connections/catalogSnapshot"
+      ? Promise.resolve({
+          items: [brokenItem],
+          providers: [{ id: brokenItem.connectorId, status: "ready" }],
+        })
+      : original(path, input),
+  );
+  await render();
+  const brokenImgs = container.querySelectorAll(
+    'img[src="https://invalid.example.test/broken-logo.svg"]',
+  );
+  expect(brokenImgs.length).toBeGreaterThan(0);
+  await act(async () => {
+    for (const img of brokenImgs) img.dispatchEvent(new Event("error"));
+  });
+  expect(
+    container.querySelector('img[src="https://invalid.example.test/broken-logo.svg"]'),
+  ).toBeNull();
+  const fallback = [...container.querySelectorAll("#integration-list div")].find(
+    (node) => node.textContent === "F",
+  );
+  expect(fallback).toBeDefined();
+});
+
+it("updates standalone MCP server bot access from the Connected view", async () => {
+  const botAlpha = {
+    id: "bot-1",
+    name: "Alpha",
+    archivedAt: null,
+    color: "blue",
+    avatarSet: "default",
+    avatarSeed: "alpha",
+  };
+  const botBeta = {
+    id: "bot-2",
+    name: "Beta",
+    archivedAt: null,
+    color: "green",
+    avatarSet: "default",
+    avatarSeed: "beta",
+  };
+  const server = {
+    id: "srv-1",
+    name: "Linear MCP",
+    slug: "linear-mcp",
+    transport: "streamable_http",
+    endpoint: "https://mcp.linear.app/mcp",
+    installId: null,
+    allBots: true,
+    availability: "space",
+    enabled: true,
+    oauthStatus: "none",
+    hasSecret: false,
+    hasArgs: false,
+    headerKeys: [],
+    envKeys: [],
+    fileKeys: [],
+    verbatimResults: false,
+    health: { status: "ok", tools: [], checkedAt: "2026-01-01" },
+    createdAt: "2026-01-01",
+  };
+  const original = state.call.getMockImplementation()!;
+  state.call.mockImplementation((path: string, input: unknown) => {
+    if (path === "bots/list") return Promise.resolve([botAlpha, botBeta]);
+    if (path === "mcp/servers/list") return Promise.resolve([server]);
+    if (path === "mcp/assignments/all") {
+      return Promise.resolve([
+        { botId: "bot-1", serverId: "srv-1" },
+        { botId: "bot-2", serverId: "srv-1" },
+      ]);
+    }
+    if (path === "mcp/servers/agents") {
+      return Promise.resolve({
+        server: { ...server, allBots: false },
+        assignments: [{ botId: "bot-1", serverId: "srv-1" }],
+      });
+    }
+    return original(path, input);
+  });
+  await render();
+  const connectedBtn = [...container.querySelectorAll("button")].find((node) =>
+    node.textContent?.includes("connected"),
+  );
+  expect(connectedBtn).toBeDefined();
+  await act(async () => connectedBtn!.click());
+  const registered = container.querySelector('[data-testid="registered-mcp-server"]');
+  expect(registered?.textContent).toContain("Linear MCP");
+  const betaToggle = [...(registered?.querySelectorAll('[role="menuitemcheckbox"]') ?? [])].find(
+    (node) => node.textContent === "Beta",
+  );
+  expect(betaToggle).toBeDefined();
+  await act(async () => (betaToggle as HTMLButtonElement).click());
+  expect(state.call).toHaveBeenCalledWith("mcp/servers/agents", {
+    id: "srv-1",
+    allBots: false,
+    botIds: ["bot-1"],
+  });
 });

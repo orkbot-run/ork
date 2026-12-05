@@ -25,7 +25,15 @@ const approved = {
   hasConnector: false,
   skillCount: 1,
 };
-function setup(approvedRows: (typeof approved)[] = [], pluginRepoFetcher?: PluginRepoFetcher) {
+function setup(
+  approvedRows: (typeof approved)[] = [],
+  pluginRepoFetcher?: PluginRepoFetcher,
+  options?: {
+    pluginMarketplaceRead?: null;
+    publicPluginMarketplaceEnabled?: boolean;
+    emailSend?: (message: { to: string; subject: string; text: string }) => Promise<void>;
+  },
+) {
   const read = vi.fn(async (url: string) => {
     if (url.includes("/git/trees/"))
       return JSON.stringify({ tree: [{ path: "notes/skills/plan/SKILL.md", type: "blob" }] });
@@ -40,8 +48,10 @@ function setup(approvedRows: (typeof approved)[] = [], pluginRepoFetcher?: Plugi
       pluginSubmission: { findMany: async () => approvedRows },
       user: { findUnique: async () => ({ email: actor.email, emailVerified: true }) },
     } as never,
-    pluginMarketplaceRead: read,
+    pluginMarketplaceRead: options?.pluginMarketplaceRead === null ? undefined : read,
+    publicPluginMarketplaceEnabled: options?.publicPluginMarketplaceEnabled,
     pluginRepoFetcher,
+    email: options?.emailSend ? { send: options.emailSend } : undefined,
     env: {
       webOrigin: "http://localhost:5173",
       defaultProvider: "fake",
@@ -101,5 +111,38 @@ describe("marketplace RPC", () => {
     await expect(
       client(actor).marketplace.submissions({ status: "pending" }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+  it("skips public third-party registries by default unless opted in", async () => {
+    const { client } = setup([approved], undefined, { pluginMarketplaceRead: null });
+    const result = await client(actor).marketplace.catalog({ query: "" });
+    expect(result.unavailableRegistries).toEqual([]);
+    expect(result.entries.map((row) => [row.registry, row.displayName])).toEqual([
+      ["Ork", "Notes"],
+    ]);
+  });
+  it("records integration requests, emails admins, and throttles bursts per user", async () => {
+    const emailSend = vi.fn(async (_message: { to: string; subject: string; text: string }) => {});
+    const { client } = setup([], undefined, { emailSend });
+    await expect(
+      client(actor).capabilities.requestIntegration({
+        name: "Stripe",
+        details: "Sync monthly invoices",
+      }),
+    ).resolves.toEqual({ ok: true });
+    expect(emailSend).toHaveBeenCalledTimes(1);
+    const mail = emailSend.mock.calls[0]?.[0];
+    expect(mail?.to).toBe("admin@example.test");
+    expect(mail?.subject).toBe("Integration request: Stripe");
+    expect(mail?.text).toContain("Requested by: fixture@example.test");
+    expect(mail?.text).not.toContain("undefined");
+    expect(mail?.text).toContain("Sync monthly invoices");
+    for (let i = 0; i < 4; i++) {
+      await expect(
+        client(actor).capabilities.requestIntegration({ name: `App ${i}` }),
+      ).resolves.toEqual({ ok: true });
+    }
+    await expect(
+      client(actor).capabilities.requestIntegration({ name: "Overflow" }),
+    ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
   });
 });
