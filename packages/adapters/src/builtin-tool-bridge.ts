@@ -28,6 +28,7 @@ export const CORE_BUILTIN_TOOL_NAMES: ReadonlySet<string> = new Set([
   "web_search",
   "web_fetch",
   "computer_observe",
+  "computer_screenshot",
   "computer_act",
   "browser_navigate",
   "browser_snapshot",
@@ -67,11 +68,7 @@ const AREAS: Array<[area: string, matches: (name: string) => boolean]> = [
   ["memory", (name) => name.includes("memory")],
   [
     "media",
-    (name) =>
-      name.startsWith("generate_") ||
-      name === "render_plot" ||
-      name === "save_page" ||
-      name === "computer_screenshot",
+    (name) => name.startsWith("generate_") || name === "render_plot" || name === "save_page",
   ],
   ["cloud agents", (name) => name.startsWith("cloud_agent_")],
   ["purchases", (name) => name.includes("purchase") || name === "paid_request"],

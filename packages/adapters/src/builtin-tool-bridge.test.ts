@@ -135,8 +135,8 @@ describe("built-in tool bridge", () => {
     ).toBe("Creating space: Finance");
   });
 
-  it("defers computer_screenshot under media until requested via find_tool", () => {
-    const { listed, deferred } = partitionTools(
+  it("lists computer_screenshot as a core built-in tool when enabled and hides it when unavailable", () => {
+    const enabled = partitionTools(
       selectBuiltinToolsForRun({
         graphicalToolsAllowed: true,
         computerScreenshotAllowed: true,
@@ -146,14 +146,20 @@ describe("built-in tool bridge", () => {
         messagingChannelRun: false,
       }),
     );
-    expect(listed.some((tool) => tool.name === "computer_screenshot")).toBe(false);
-    expect(deferred.some((tool) => tool.name === "computer_screenshot")).toBe(true);
-    expect(findTools(deferred, { query: "screenshot" }).tools.map((t) => t.name)).toContain(
-      "computer_screenshot",
+    expect(enabled.listed.some((tool) => tool.name === "computer_screenshot")).toBe(true);
+    expect(enabled.deferred.some((tool) => tool.name === "computer_screenshot")).toBe(false);
+
+    const disabled = partitionTools(
+      selectBuiltinToolsForRun({
+        graphicalToolsAllowed: true,
+        computerScreenshotAllowed: false,
+        groupId: null,
+        trigger: "user",
+        semanticMemoryEnabled: false,
+        messagingChannelRun: false,
+      }),
     );
-    expect(findTools(deferred, { names: ["computer_screenshot"] }).tools).toHaveLength(1);
-    expect(listed.find((tool) => tool.name === FIND_TOOL)!.description).toContain(
-      "computer_screenshot",
-    );
+    expect(disabled.listed.some((tool) => tool.name === "computer_screenshot")).toBe(false);
+    expect(disabled.deferred.some((tool) => tool.name === "computer_screenshot")).toBe(false);
   });
 });
