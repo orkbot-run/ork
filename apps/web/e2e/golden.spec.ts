@@ -253,6 +253,7 @@ test("takeover, routine, plugins, and export are reachable", async ({ page }, te
     "Browse MCP servers",
     "Search by domain",
     "Manage MCP servers",
+    "Request an integration",
   ]);
   await captureScreenshot(page, testInfo, "01-graphql-advanced-order");
   await page.getByRole("menuitem", { name: "Search by domain", exact: true }).click();
