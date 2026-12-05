@@ -9,6 +9,7 @@ import type {
   ConnectionCatalogItem,
   IntegrationCatalogResult,
   IntegrationCatalogSurface,
+  ManagedIntegrationsOverview,
   McpServer,
   PluginMarketplaceEntry,
   SourcePreset,
@@ -68,11 +69,12 @@ import {
   Textarea,
 } from "@orkbot/ui-web";
 import { queryOptions, skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Mail, Plus, X } from "lucide-react";
+import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AgentAccess } from "../components/integrations/agent-access";
 import { AgentAccessControl } from "../components/integrations/agent-access";
+import { EMAIL_BRAND_COLORS, GOOGLE_BRAND_COLORS } from "../components/integrations/brand-colors";
 import { IntegrationSetup } from "../components/integrations/IntegrationSetup";
 import type {
   ManagedAppLink,
@@ -122,6 +124,53 @@ function ConnectorIcon({ name, logo }: { name: string; logo?: string | null }) {
   );
 }
 
+function GoogleBrandIcon() {
+  return (
+    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-border/60 bg-favicon-plate">
+      <svg viewBox="0 0 48 48" className="h-5 w-5" aria-hidden="true">
+        <path
+          fill={GOOGLE_BRAND_COLORS.red}
+          d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+        />
+        <path
+          fill={GOOGLE_BRAND_COLORS.blue}
+          d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+        />
+        <path
+          fill={GOOGLE_BRAND_COLORS.yellow}
+          d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+        />
+        <path
+          fill={GOOGLE_BRAND_COLORS.green}
+          d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+        />
+      </svg>
+    </div>
+  );
+}
+
+function EmailBrandIcon() {
+  return (
+    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-sky-500/15">
+      <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+        <rect x="2" y="4" width="20" height="16" rx="3" fill={EMAIL_BRAND_COLORS.envelope} />
+        <path
+          d="M2 7.5 12 14l10-6.5V7a3 3 0 0 0-3-3H5a3 3 0 0 0-3 3v.5Z"
+          fill={EMAIL_BRAND_COLORS.flap}
+        />
+        <path
+          d="m4.5 6.8 7.5 4.9 7.5-4.9"
+          fill="none"
+          stroke={EMAIL_BRAND_COLORS.crease}
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </div>
+  );
+}
+
 function BrandMark({ name, logo }: { name: string; logo?: string | null }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -135,7 +184,7 @@ function BrandMark({ name, logo }: { name: string; logo?: string | null }) {
       className="h-6 w-6 rounded-lg bg-favicon-plate object-contain p-0.5"
     />
   ) : (
-    <span className="grid h-6 w-6 place-items-center rounded-lg border border-border/60 bg-favicon-plate text-[11px] font-semibold text-foreground">
+    <span className="grid h-6 w-6 place-items-center rounded-lg border border-border/60 bg-accent text-[11px] font-semibold text-foreground">
       {name[0]?.toUpperCase()}
     </span>
   );
@@ -218,6 +267,12 @@ export function PluginsOverlay({
   const [requestError, setRequestError] = useState<string | null>(null);
   const [requestSentName, setRequestSentName] = useState<string | null>(null);
   const [orgIntegrationsUrl, setOrgIntegrationsUrl] = useState<string | null>(null);
+  const [gmailOverview, setGmailOverview] = useState<
+    ManagedIntegrationsOverview | null | undefined
+  >(undefined);
+  const [gmailBusy, setGmailBusy] = useState<string | null>(null);
+  const [gmailConnectingNote, setGmailConnectingNote] = useState(false);
+  const [gmailError, setGmailError] = useState<string | null>(null);
   const [view, setView] = useState<OverlayView>("browse");
   // Where a source form returns: the domain search that prefilled it, or browse.
   const [sourceBack, setSourceBack] = useState<OverlayView>("browse");
@@ -255,19 +310,55 @@ export function PluginsOverlay({
   useEffect(() => {
     if (!isManagedWorkspace) {
       setOrgIntegrationsUrl(null);
+      setGmailOverview(undefined);
+      setGmailConnectingNote(false);
+      setGmailError(null);
       return;
     }
     let current = true;
+    const accounts = desktopBridge()?.accounts;
     void Promise.resolve()
-      .then(() => desktopBridge()?.accounts?.workspaceTarget?.())
+      .then(() => accounts?.workspaceTarget?.())
       .then((target) => {
         if (current) setOrgIntegrationsUrl(organizationIntegrationsUrl(target?.organizationId));
       })
       .catch(() => {
         if (current) setOrgIntegrationsUrl(organizationIntegrationsUrl());
       });
+    const fetchOverview = accounts?.organizationIntegrationsOverview;
+    if (!fetchOverview || !accounts?.beginGmailConnect) {
+      setGmailOverview(undefined);
+      return () => {
+        current = false;
+      };
+    }
+    const refresh = (clearNote: boolean) => {
+      void Promise.resolve()
+        .then(() => fetchOverview())
+        .then((data) => {
+          if (!current) return;
+          setGmailOverview(data ?? null);
+          setGmailError(null);
+          if (clearNote) setGmailConnectingNote(false);
+        })
+        .catch((error) => {
+          if (!current) return;
+          setGmailOverview(null);
+          setGmailError(errorText(error, t`Could not load Google integration`));
+          if (clearNote) setGmailConnectingNote(false);
+        });
+    };
+    refresh(false);
+    const onFocus = () => refresh(true);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") refresh(true);
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       current = false;
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [isManagedWorkspace]);
   const mcpServers = mcpQuery.data ?? [];
@@ -1312,6 +1403,92 @@ export function PluginsOverlay({
     }
   }
 
+  async function refreshGmailOverview() {
+    const fetchOverview = desktopBridge()?.accounts?.organizationIntegrationsOverview;
+    if (!fetchOverview) return;
+    const origin = captureRpcContext();
+    const updated = await fetchOverview();
+    if (mounted.current && origin.isCurrent()) setGmailOverview(updated ?? null);
+  }
+
+  async function handleConnectGmail() {
+    const begin = desktopBridge()?.accounts?.beginGmailConnect;
+    if (!begin) return;
+    setGmailError(null);
+    setGmailBusy("connect");
+    const origin = captureRpcContext();
+    try {
+      await begin();
+      if (mounted.current && origin.isCurrent()) setGmailConnectingNote(true);
+    } catch (error) {
+      if (mounted.current && origin.isCurrent()) {
+        setGmailError(errorText(error, t`Could not start Gmail sign-in`));
+      }
+    } finally {
+      if (mounted.current && origin.isCurrent()) setGmailBusy(null);
+    }
+  }
+
+  async function handleDisconnectGmail(connectionId: string) {
+    const disconnect = desktopBridge()?.accounts?.disconnectGmail;
+    if (!disconnect) return;
+    setGmailError(null);
+    setGmailBusy(connectionId);
+    const origin = captureRpcContext();
+    try {
+      await disconnect(connectionId);
+      await refreshGmailOverview();
+    } catch (error) {
+      if (mounted.current && origin.isCurrent()) {
+        setGmailError(errorText(error, t`Could not disconnect Gmail`));
+      }
+    } finally {
+      if (mounted.current && origin.isCurrent()) setGmailBusy(null);
+    }
+  }
+
+  async function updateGmailBotAccess(
+    connectionId: string,
+    workspaceId: string,
+    prevAllBots: boolean,
+    currentIds: string[],
+    next: AgentAccess,
+  ) {
+    const setAccess = desktopBridge()?.accounts?.setIntegrationBotAccess;
+    if (!setAccess) return;
+    const workspaceBotIds = bots.map((bot) => bot.id);
+    const desiredIds = next.allBots
+      ? workspaceBotIds
+      : prevAllBots && next.botIds.length === workspaceBotIds.length
+        ? []
+        : next.botIds;
+    const desiredSet = new Set(desiredIds);
+    const currentSet = new Set(currentIds);
+    const updates = workspaceBotIds
+      .filter((id) => desiredSet.has(id) !== currentSet.has(id))
+      .map((id) => ({ id, allowed: desiredSet.has(id) }));
+    if (updates.length === 0) return;
+    setGmailError(null);
+    setGmailBusy(connectionId);
+    const origin = captureRpcContext();
+    try {
+      await Promise.all(
+        updates.map(({ id, allowed }) => setAccess(connectionId, workspaceId, id, allowed)),
+      );
+    } catch (error) {
+      if (mounted.current && origin.isCurrent()) {
+        setGmailError(errorText(error, t`Could not update Google access`));
+      }
+    } finally {
+      try {
+        await refreshGmailOverview();
+      } catch {
+        // Keep any failure already reported above.
+      }
+      if (mounted.current && origin.isCurrent()) setGmailBusy(null);
+    }
+  }
+
   function leaveSource() {
     sourceFormGeneration.current += 1;
     setPending((current) => (current === "install-source" ? null : current));
@@ -2135,7 +2312,8 @@ export function PluginsOverlay({
               ) : null}
               {catalogLoaded && !loadError && !category && !searching ? (
                 <>
-                  {(isManagedWorkspace && orgIntegrationsUrl) ||
+                  {(isManagedWorkspace &&
+                    (gmailOverview !== undefined || Boolean(orgIntegrationsUrl))) ||
                   onOpenMail ||
                   mailAccounts.length > 0 ? (
                     <section data-testid="core-integrations" className="mb-6 space-y-2.5">
@@ -2143,38 +2321,181 @@ export function PluginsOverlay({
                         <Trans>Available now</Trans>
                       </SectionHeading>
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        {isManagedWorkspace && orgIntegrationsUrl ? (
-                          <div className="flex min-w-0 items-center gap-3 rounded-xl border border-border/70 bg-background/40 px-3.5 py-3">
-                            <ConnectorIcon name="Google" />
-                            <div className="min-w-0 flex-1">
-                              <div className="truncate text-[15px] font-medium text-foreground">
-                                Google
-                              </div>
-                              <p className="line-clamp-2 text-[13px] text-muted-foreground">
-                                <Trans>
-                                  Connect Gmail and choose which bots have access in Ork Accounts.
-                                </Trans>
-                              </p>
-                            </div>
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size="sm"
-                              className="shrink-0"
-                              onClick={() =>
-                                window.open(orgIntegrationsUrl, "_blank", "noopener,noreferrer")
-                              }
-                            >
-                              <Trans>Manage in Ork Accounts</Trans>
-                              <ArrowUpRight size={14} />
-                            </Button>
-                          </div>
-                        ) : null}
+                        {isManagedWorkspace &&
+                        (gmailOverview !== undefined || Boolean(orgIntegrationsUrl))
+                          ? (() => {
+                              const accountsBridge = desktopBridge()?.accounts;
+                              const canConnectDirectly = Boolean(
+                                accountsBridge?.organizationIntegrationsOverview &&
+                                  accountsBridge?.beginGmailConnect &&
+                                  gmailOverview,
+                              );
+                              const gmailConnections = (gmailOverview?.connections ?? []).filter(
+                                (connection) =>
+                                  connection.provider === "gmail" && connection.connected,
+                              );
+                              const currentWorkspaceSummary = gmailOverview?.workspaces.find(
+                                (ws) => ws.workspaceId === gmailOverview.currentWorkspaceId,
+                              );
+                              return (
+                                <div
+                                  data-testid="google-integration-card"
+                                  className="flex min-w-0 flex-col justify-center rounded-xl border border-border/70 bg-background/40 px-3.5 py-3"
+                                >
+                                  <div className="flex min-w-0 items-center gap-3">
+                                    <GoogleBrandIcon />
+                                    <div className="min-w-0 flex-1">
+                                      <div className="truncate text-[15px] font-medium text-foreground">
+                                        Google
+                                      </div>
+                                      <p className="line-clamp-2 text-[13px] text-muted-foreground">
+                                        {canConnectDirectly && gmailConnections.length > 0 ? (
+                                          <Plural
+                                            value={gmailConnections.length}
+                                            one="# Gmail account connected"
+                                            other="# Gmail accounts connected"
+                                          />
+                                        ) : canConnectDirectly ? (
+                                          <Trans>Connect Gmail so your bots can read mail.</Trans>
+                                        ) : (
+                                          <Trans>Connect Gmail and manage bot access.</Trans>
+                                        )}
+                                      </p>
+                                    </div>
+                                    {canConnectDirectly ? (
+                                      <div className="flex shrink-0 items-center gap-1.5">
+                                        <Button
+                                          type="button"
+                                          variant="secondary"
+                                          size="sm"
+                                          disabled={gmailBusy !== null}
+                                          onClick={() => void handleConnectGmail()}
+                                        >
+                                          {gmailConnections.length > 0 ? (
+                                            <Trans>Add account</Trans>
+                                          ) : (
+                                            <Trans>Connect Gmail</Trans>
+                                          )}
+                                        </Button>
+                                        {orgIntegrationsUrl ? (
+                                          <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            aria-label={t`Manage in Ork Accounts`}
+                                            onClick={() =>
+                                              window.open(
+                                                orgIntegrationsUrl,
+                                                "_blank",
+                                                "noopener,noreferrer",
+                                              )
+                                            }
+                                          >
+                                            <Trans>Accounts</Trans>
+                                            <ArrowUpRight size={14} />
+                                          </Button>
+                                        ) : null}
+                                      </div>
+                                    ) : orgIntegrationsUrl ? (
+                                      <Button
+                                        type="button"
+                                        variant="secondary"
+                                        size="sm"
+                                        className="shrink-0"
+                                        onClick={() =>
+                                          window.open(
+                                            orgIntegrationsUrl,
+                                            "_blank",
+                                            "noopener,noreferrer",
+                                          )
+                                        }
+                                      >
+                                        <Trans>Manage</Trans>
+                                        <ArrowUpRight size={14} />
+                                      </Button>
+                                    ) : null}
+                                  </div>
+                                  {gmailConnectingNote ? (
+                                    <p className="mt-2 text-[12px] text-muted-foreground">
+                                      <Trans>Finish signing in to Google in your browser.</Trans>
+                                    </p>
+                                  ) : null}
+                                  {gmailError ? (
+                                    <p role="alert" className="mt-2 text-[12px] text-destructive">
+                                      {gmailError}
+                                    </p>
+                                  ) : null}
+                                  {canConnectDirectly &&
+                                  gmailOverview &&
+                                  gmailConnections.length > 0 ? (
+                                    <div className="mt-3 space-y-2 border-t border-border/60 pt-2.5">
+                                      {gmailConnections.map((connection, index) => {
+                                        const grantedIds =
+                                          currentWorkspaceSummary?.integrations
+                                            .find((entry) => entry.connectionId === connection.id)
+                                            ?.bots.map((bot) => bot.id) ?? [];
+                                        const access: AgentAccess = {
+                                          allBots:
+                                            bots.length > 0 &&
+                                            bots.every((bot) => grantedIds.includes(bot.id)),
+                                          botIds: grantedIds,
+                                        };
+                                        return (
+                                          <div
+                                            key={connection.id}
+                                            data-testid={`gmail-connection-${connection.id}`}
+                                            className="flex flex-wrap items-center justify-between gap-2 text-[13px]"
+                                          >
+                                            <span className="truncate font-medium text-foreground">
+                                              {gmailConnections.length === 1
+                                                ? "Gmail"
+                                                : t`Gmail #${index + 1}`}
+                                            </span>
+                                            <div className="flex items-center gap-1.5">
+                                              <AgentAccessControl
+                                                bots={bots}
+                                                access={access}
+                                                disabled={
+                                                  gmailBusy !== null ||
+                                                  !accountsBridge?.setIntegrationBotAccess
+                                                }
+                                                onChange={(next) =>
+                                                  void updateGmailBotAccess(
+                                                    connection.id,
+                                                    gmailOverview.currentWorkspaceId,
+                                                    access.allBots,
+                                                    grantedIds,
+                                                    next,
+                                                  )
+                                                }
+                                              />
+                                              <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                disabled={
+                                                  gmailBusy !== null ||
+                                                  !accountsBridge?.disconnectGmail
+                                                }
+                                                onClick={() =>
+                                                  void handleDisconnectGmail(connection.id)
+                                                }
+                                              >
+                                                <Trans>Disconnect</Trans>
+                                              </Button>
+                                            </div>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  ) : null}
+                                </div>
+                              );
+                            })()
+                          : null}
                         {onOpenMail || mailAccounts.length > 0 ? (
                           <div className="flex min-w-0 items-center gap-3 rounded-xl border border-border/70 bg-background/40 px-3.5 py-3">
-                            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent text-foreground">
-                              <Mail size={18} />
-                            </div>
+                            <EmailBrandIcon />
                             <div className="min-w-0 flex-1">
                               <div className="truncate text-[15px] font-medium text-foreground">
                                 <Trans>Email (IMAP / SMTP)</Trans>

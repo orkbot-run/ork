@@ -435,6 +435,11 @@ describe("Tauri native bridge", () => {
     await bridge.accounts?.archiveWorkspace?.("ws-1");
     await bridge.accounts?.restoreWorkspace?.("ws-1");
     await bridge.accounts?.deleteWorkspace?.("ws-1", "Renamed");
+    await bridge.accounts?.organizationIntegrationsOverview?.();
+    await bridge.accounts?.beginGmailConnect?.();
+    await bridge.accounts?.beginGmailConnect?.("conn-1");
+    await bridge.accounts?.disconnectGmail?.("conn-1");
+    await bridge.accounts?.setIntegrationBotAccess?.("conn-1", "ws-1", "bot-1", true);
     await bridge.accounts?.logout();
     await bridge.accounts?.retryRevocations?.();
     await bridge.pairing?.sync();
@@ -494,6 +499,17 @@ describe("Tauri native bridge", () => {
       { type: "accounts.archiveWorkspace", workspace_id: "ws-1" },
       { type: "accounts.restoreWorkspace", workspace_id: "ws-1" },
       { type: "accounts.deleteWorkspace", workspace_id: "ws-1", confirmation: "Renamed" },
+      { type: "accounts.organizationIntegrationsOverview" },
+      { type: "accounts.beginGmailConnect" },
+      { type: "accounts.beginGmailConnect", connection_id: "conn-1" },
+      { type: "accounts.disconnectGmail", connection_id: "conn-1" },
+      {
+        type: "accounts.setIntegrationBotAccess",
+        connection_id: "conn-1",
+        workspace_id: "ws-1",
+        bot_id: "bot-1",
+        allowed: true,
+      },
       { type: "accounts.logout" },
       { type: "accounts.retryRevocations" },
       { type: "pairing.sync" },

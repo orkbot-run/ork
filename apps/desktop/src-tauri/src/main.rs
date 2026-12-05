@@ -848,6 +848,73 @@ async fn native_command(
             ensure_current_workspace(&app, &state, &document, &authorization, &target)?;
             Ok(unit)
         }
+        Command::AccountsOrganizationIntegrationsOverview => {
+            let Some((authorization, target)) =
+                managed_workspace_context(&app, &state, &document).await?
+            else {
+                return Ok(unit);
+            };
+            let overview = server_directory::Directory::new()?
+                .organization_integrations_overview(authorization.directory_bearer()?, &target)
+                .await?;
+            ensure_current_workspace(&app, &state, &document, &authorization, &target)?;
+            serde_json::to_value(overview).map_err(|_| "Could not continue".into())
+        }
+        Command::AccountsBeginGmailConnect { connection_id } => {
+            let Some((authorization, target)) =
+                managed_workspace_context(&app, &state, &document).await?
+            else {
+                return Err("Could not continue".into());
+            };
+            let result = server_directory::Directory::new()?
+                .begin_gmail_connect(
+                    authorization.directory_bearer()?,
+                    &target,
+                    connection_id.as_deref(),
+                )
+                .await?;
+            ensure_current_workspace(&app, &state, &document, &authorization, &target)?;
+            app.opener()
+                .open_url(&result.authorization_url, None::<&str>)
+                .map_err(|_| "Could not open browser sign-in.".to_owned())?;
+            serde_json::to_value(result).map_err(|_| "Could not continue".into())
+        }
+        Command::AccountsDisconnectGmail { connection_id } => {
+            let Some((authorization, target)) =
+                managed_workspace_context(&app, &state, &document).await?
+            else {
+                return Err("Could not continue".into());
+            };
+            server_directory::Directory::new()?
+                .disconnect_gmail(authorization.directory_bearer()?, &target, &connection_id)
+                .await?;
+            ensure_current_workspace(&app, &state, &document, &authorization, &target)?;
+            Ok(unit)
+        }
+        Command::AccountsSetIntegrationBotAccess {
+            connection_id,
+            workspace_id,
+            bot_id,
+            allowed,
+        } => {
+            let Some((authorization, target)) =
+                managed_workspace_context(&app, &state, &document).await?
+            else {
+                return Err("Could not continue".into());
+            };
+            server_directory::Directory::new()?
+                .set_integration_bot_access(
+                    authorization.directory_bearer()?,
+                    &target,
+                    &connection_id,
+                    &workspace_id,
+                    &bot_id,
+                    allowed,
+                )
+                .await?;
+            ensure_current_workspace(&app, &state, &document, &authorization, &target)?;
+            Ok(unit)
+        }
         Command::AccountsWorkspaceAccess => {
             if installation_login::personal_credential(&app, &state, &document)
                 .await?

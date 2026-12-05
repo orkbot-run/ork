@@ -54,6 +54,11 @@ msgstr "{0, plural, one {Przyznano # bezpłatny miesiąc} few {Przyznano # bezp�
 msgid "{0, plural, one {# free month} other {# free months}}"
 msgstr "{0, plural, one {# bezpłatny miesiąc} few {# bezpłatne miesiące} many {# bezpłatnych miesięcy} other {# bezpłatnego miesiąca}}"
 
+#. placeholder {0}: gmailConnections.length
+#: src/pages/PluginsOverlay.tsx
+msgid "{0, plural, one {# Gmail account connected} other {# Gmail accounts connected}}"
+msgstr "{0, plural, one {Połączono # konto Gmail} few {Połączono # konta Gmail} many {Połączono # kont Gmail} other {Połączono # konta Gmail}}"
+
 #. placeholder {0}: skills.length - shownSkills.length
 #: src/components/integrations/plugin-marketplace.tsx
 msgid "{0, plural, one {# more} other {# more}}"
@@ -497,6 +502,10 @@ msgstr "Etykieta konta"
 msgid "Account menu for {name}"
 msgstr "Menu konta {name}"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Accounts"
+msgstr "Konta"
+
 #: src/components/AuditLog.tsx
 msgid "Action"
 msgstr "Działanie"
@@ -599,6 +608,7 @@ msgid "Add a voice provider key and pick a voice in Voice settings."
 msgstr "Dodaj klucz dostawcy głosu i wybierz głos w ustawieniach głosu."
 
 #: src/pages/MailSettingsPanel.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Add account"
 msgstr "Dodaj konto"
 
@@ -2054,8 +2064,16 @@ msgid "Connect apps"
 msgstr "Połącz aplikacje"
 
 #: src/pages/PluginsOverlay.tsx
-msgid "Connect Gmail and choose which bots have access in Ork Accounts."
-msgstr "Połącz Gmaila i wybierz, które boty mają dostęp w Ork Accounts."
+msgid "Connect Gmail"
+msgstr "Połącz Gmaila"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect Gmail and manage bot access."
+msgstr "Połącz Gmaila i zarządzaj dostępem botów."
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect Gmail so your bots can read mail."
+msgstr "Połącz Gmaila, aby boty mogły czytać pocztę."
 
 #: src/pages/shell/message-cards.tsx
 msgid "Connect MCP server “{name}”"
@@ -2476,6 +2494,10 @@ msgstr "Nie udało się usunąć tego artefaktu."
 msgid "Could not delete workspace."
 msgstr "Nie udało się usunąć przestrzeni roboczej."
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not disconnect Gmail"
+msgstr "Nie udało się rozłączyć Gmaila"
+
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "Could not disconnect memory provider"
 msgstr "Nie udało się odłączyć dostawcy pamięci"
@@ -2568,6 +2590,10 @@ msgstr "Nie udało się wczytać ustawień komputera"
 #: src/pages/OrganizationVaultSettings.tsx
 msgid "Could not load credentials."
 msgstr "Nie udało się wczytać danych uwierzytelniających."
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not load Google integration"
+msgstr "Nie udało się wczytać integracji Google"
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not load integrations"
@@ -2901,6 +2927,10 @@ msgstr "Nie udało się zalogować"
 msgid "Could not speak that."
 msgstr "Nie udało się odtworzyć odpowiedzi głosowej."
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not start Gmail sign-in"
+msgstr "Nie udało się rozpocząć logowania do Gmaila"
+
 #: src/pages/McpServersOverlay.tsx
 msgid "Could not start OAuth"
 msgstr "Nie udało się rozpocząć OAuth"
@@ -2952,6 +2982,10 @@ msgstr "Nie udało się zaktualizować dostępu botów"
 #: src/components/ComputerMaintenanceActions.tsx
 msgid "Could not update computer"
 msgstr "Nie udało się zaktualizować komputera"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not update Google access"
+msgstr "Nie udało się zaktualizować dostępu do Google"
 
 #: src/pages/MailSettingsPanel.tsx
 msgid "Could not update mail account."
@@ -3446,6 +3480,7 @@ msgstr "Odrzuć nagranie"
 #: src/pages/MessagingSettingsPanel.tsx
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/PaymentWalletSettingsPanel.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Disconnect"
 msgstr "Rozłącz"
@@ -3986,6 +4021,10 @@ msgstr "Wyszukiwanie…"
 msgid "Finish setting up"
 msgstr "Dokończ konfigurację"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Finish signing in to Google in your browser."
+msgstr "Dokończ logowanie do Google w przeglądarce."
+
 #: src/lib/model-connection-preflight.ts
 msgid "Finish subscription sign-in, then test again."
 msgstr "Dokończ logowanie przez subskrypcję, a potem ponów test."
@@ -4094,6 +4133,11 @@ msgstr "Nadaj przestrzeni roboczej nazwę i opcjonalny opis."
 #: src/pages/MailSettingsPanel.tsx
 msgid "Gmail"
 msgstr "Gmail"
+
+#. placeholder {0}: index + 1
+#: src/pages/PluginsOverlay.tsx
+msgid "Gmail #{0}"
+msgstr "Gmail #{0}"
 
 #: src/pages/NotFound.tsx
 msgid "Go home"

@@ -101,6 +101,22 @@ pub enum Command {
         workspace_id: String,
         confirmation: String,
     },
+    #[serde(rename = "accounts.organizationIntegrationsOverview")]
+    AccountsOrganizationIntegrationsOverview,
+    #[serde(rename = "accounts.beginGmailConnect")]
+    AccountsBeginGmailConnect {
+        #[serde(default)]
+        connection_id: Option<String>,
+    },
+    #[serde(rename = "accounts.disconnectGmail")]
+    AccountsDisconnectGmail { connection_id: String },
+    #[serde(rename = "accounts.setIntegrationBotAccess")]
+    AccountsSetIntegrationBotAccess {
+        connection_id: String,
+        workspace_id: String,
+        bot_id: String,
+        allowed: bool,
+    },
     #[serde(rename = "accounts.logout")]
     AccountsLogout,
     #[serde(rename = "accounts.retryRevocations")]

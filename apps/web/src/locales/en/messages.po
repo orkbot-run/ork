@@ -54,6 +54,11 @@ msgstr "{0, plural, one {# free month earned} other {# free months earned}}"
 msgid "{0, plural, one {# free month} other {# free months}}"
 msgstr "{0, plural, one {# free month} other {# free months}}"
 
+#. placeholder {0}: gmailConnections.length
+#: src/pages/PluginsOverlay.tsx
+msgid "{0, plural, one {# Gmail account connected} other {# Gmail accounts connected}}"
+msgstr "{0, plural, one {# Gmail account connected} other {# Gmail accounts connected}}"
+
 #. placeholder {0}: skills.length - shownSkills.length
 #: src/components/integrations/plugin-marketplace.tsx
 msgid "{0, plural, one {# more} other {# more}}"
@@ -497,6 +502,10 @@ msgstr "Account label"
 msgid "Account menu for {name}"
 msgstr "Account menu for {name}"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Accounts"
+msgstr "Accounts"
+
 #: src/components/AuditLog.tsx
 msgid "Action"
 msgstr "Action"
@@ -599,6 +608,7 @@ msgid "Add a voice provider key and pick a voice in Voice settings."
 msgstr "Add a voice provider key and pick a voice in Voice settings."
 
 #: src/pages/MailSettingsPanel.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Add account"
 msgstr "Add account"
 
@@ -2054,8 +2064,16 @@ msgid "Connect apps"
 msgstr "Connect apps"
 
 #: src/pages/PluginsOverlay.tsx
-msgid "Connect Gmail and choose which bots have access in Ork Accounts."
-msgstr "Connect Gmail and choose which bots have access in Ork Accounts."
+msgid "Connect Gmail"
+msgstr "Connect Gmail"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect Gmail and manage bot access."
+msgstr "Connect Gmail and manage bot access."
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect Gmail so your bots can read mail."
+msgstr "Connect Gmail so your bots can read mail."
 
 #: src/pages/shell/message-cards.tsx
 msgid "Connect MCP server “{name}”"
@@ -2476,6 +2494,10 @@ msgstr "Could not delete this artifact."
 msgid "Could not delete workspace."
 msgstr "Could not delete workspace."
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not disconnect Gmail"
+msgstr "Could not disconnect Gmail"
+
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "Could not disconnect memory provider"
 msgstr "Could not disconnect memory provider"
@@ -2568,6 +2590,10 @@ msgstr "Could not load computer settings"
 #: src/pages/OrganizationVaultSettings.tsx
 msgid "Could not load credentials."
 msgstr "Could not load credentials."
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not load Google integration"
+msgstr "Could not load Google integration"
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not load integrations"
@@ -2901,6 +2927,10 @@ msgstr "Could not sign in"
 msgid "Could not speak that."
 msgstr "Could not speak that."
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not start Gmail sign-in"
+msgstr "Could not start Gmail sign-in"
+
 #: src/pages/McpServersOverlay.tsx
 msgid "Could not start OAuth"
 msgstr "Could not start OAuth"
@@ -2952,6 +2982,10 @@ msgstr "Could not update bot access"
 #: src/components/ComputerMaintenanceActions.tsx
 msgid "Could not update computer"
 msgstr "Could not update computer"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not update Google access"
+msgstr "Could not update Google access"
 
 #: src/pages/MailSettingsPanel.tsx
 msgid "Could not update mail account."
@@ -3446,6 +3480,7 @@ msgstr "Discard recording"
 #: src/pages/MessagingSettingsPanel.tsx
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/PaymentWalletSettingsPanel.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Disconnect"
 msgstr "Disconnect"
@@ -3986,6 +4021,10 @@ msgstr "Finding…"
 msgid "Finish setting up"
 msgstr "Finish setting up"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Finish signing in to Google in your browser."
+msgstr "Finish signing in to Google in your browser."
+
 #: src/lib/model-connection-preflight.ts
 msgid "Finish subscription sign-in, then test again."
 msgstr "Finish subscription sign-in, then test again."
@@ -4094,6 +4133,11 @@ msgstr "Give your workspace a name and an optional description."
 #: src/pages/MailSettingsPanel.tsx
 msgid "Gmail"
 msgstr "Gmail"
+
+#. placeholder {0}: index + 1
+#: src/pages/PluginsOverlay.tsx
+msgid "Gmail #{0}"
+msgstr "Gmail #{0}"
 
 #: src/pages/NotFound.tsx
 msgid "Go home"
