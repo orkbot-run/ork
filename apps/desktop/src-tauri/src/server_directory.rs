@@ -843,7 +843,7 @@ pub struct ManagedWorkspaceIntegration {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ManagedWorkspaceIntegrationsSummary {
-    pub workspace_id: string,
+    pub workspace_id: String,
     pub workspace_name: String,
     pub state: String,
     pub integrations: Vec<ManagedWorkspaceIntegration>,
