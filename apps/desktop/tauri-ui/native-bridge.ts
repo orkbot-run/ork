@@ -100,6 +100,21 @@ if (
         call("accounts.restoreWorkspace", { workspace_id: workspaceId }),
       deleteWorkspace: (workspaceId, confirmation) =>
         call("accounts.deleteWorkspace", { workspace_id: workspaceId, confirmation }),
+      organizationIntegrationsOverview: () => call("accounts.organizationIntegrationsOverview"),
+      beginGmailConnect: (connectionId) =>
+        call(
+          "accounts.beginGmailConnect",
+          connectionId ? { connection_id: connectionId } : undefined,
+        ),
+      disconnectGmail: (connectionId) =>
+        call("accounts.disconnectGmail", { connection_id: connectionId }),
+      setIntegrationBotAccess: (connectionId, workspaceId, botId, allowed) =>
+        call("accounts.setIntegrationBotAccess", {
+          connection_id: connectionId,
+          workspace_id: workspaceId,
+          bot_id: botId,
+          allowed,
+        }),
       logout: () => call("accounts.logout"),
       retryRevocations: () => call("accounts.retryRevocations"),
       ...(config.transport

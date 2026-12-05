@@ -160,6 +160,43 @@ export interface ManagedOrganizationWorkspaces {
   workspaces: ManagedWorkspaceSummary[];
 }
 
+export interface ManagedIntegrationConnection {
+  id: string;
+  provider: string;
+  connected: boolean;
+}
+
+export interface ManagedIntegrationGrantBot {
+  id: string;
+  name: string;
+}
+
+export interface ManagedWorkspaceIntegration {
+  connectionId: string;
+  provider: string;
+  connected: boolean;
+  bots: ManagedIntegrationGrantBot[];
+}
+
+export interface ManagedWorkspaceIntegrationsSummary {
+  workspaceId: string;
+  workspaceName: string;
+  state: string;
+  integrations: ManagedWorkspaceIntegration[];
+}
+
+export interface ManagedIntegrationsOverview {
+  organizationId: string;
+  currentWorkspaceId: string;
+  connections: ManagedIntegrationConnection[];
+  workspaces: ManagedWorkspaceIntegrationsSummary[];
+}
+
+export interface ManagedGmailConnectResult {
+  connectionId: string;
+  authorizationUrl: string;
+}
+
 export interface OrkDesktop {
   /** Optional native identity connection, separate from the selected server's session. */
   accounts?: {
@@ -189,6 +226,15 @@ export interface OrkDesktop {
     archiveWorkspace?: (workspaceId: string) => Promise<void>;
     restoreWorkspace?: (workspaceId: string) => Promise<void>;
     deleteWorkspace?: (workspaceId: string, confirmation: string) => Promise<void>;
+    organizationIntegrationsOverview?: () => Promise<ManagedIntegrationsOverview | null>;
+    beginGmailConnect?: (connectionId?: string) => Promise<ManagedGmailConnectResult>;
+    disconnectGmail?: (connectionId: string) => Promise<void>;
+    setIntegrationBotAccess?: (
+      connectionId: string,
+      workspaceId: string,
+      botId: string,
+      allowed: boolean,
+    ) => Promise<void>;
     logout: () => Promise<void>;
     /** Retry only captured retired credentials; live credentials remain native. */
     retryRevocations?: () => Promise<void>;
