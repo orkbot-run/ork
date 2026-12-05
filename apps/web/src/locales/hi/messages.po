@@ -1962,8 +1962,13 @@ msgstr "कंप्यूटर उपलब्ध नहीं हैं"
 msgid "Concurrent requests"
 msgstr "एक साथ अनुरोध"
 
+#: src/components/integrations/plugin-marketplace.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Configure"
+msgstr ""
+
+#: src/components/integrations/plugin-marketplace.tsx
+msgid "Configure credentials"
 msgstr ""
 
 #: src/pages/MailSettingsPanel.tsx
@@ -8116,6 +8121,10 @@ msgstr ""
 #: src/lib/agent-import-errors.ts
 msgid "This import was already used. Choose the files again."
 msgstr "यह इंपोर्ट पहले ही इस्तेमाल हो चुका है। फ़ाइलें फिर से चुनें।"
+
+#: src/pages/McpServersOverlay.tsx
+msgid "This integration needs an OAuth client ID or access token before you can sign in. Enter your credentials below, save, then connect."
+msgstr ""
 
 #: src/pages/HostComputerPrompt.tsx
 msgid "this Mac"

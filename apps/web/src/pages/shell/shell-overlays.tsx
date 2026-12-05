@@ -63,7 +63,9 @@ export function AppOverlays({
           onConnectedAppsChange={onConnectedAppsChange}
           activeBotId={activeBotId}
           onClose={() => setOverlay(null)}
-          onOpenMcp={() => setOverlay({ kind: "mcp" })}
+          onOpenMcp={(serverId) =>
+            setOverlay(serverId ? { kind: "mcp", serverId } : { kind: "mcp" })
+          }
           onOpenMail={() => setOverlay({ kind: "settings", section: "mail", spaceId: null })}
         />
       ) : null}

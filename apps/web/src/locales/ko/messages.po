@@ -1962,8 +1962,13 @@ msgstr "컴퓨터를 사용할 수 없습니다"
 msgid "Concurrent requests"
 msgstr "동시 요청 수"
 
+#: src/components/integrations/plugin-marketplace.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Configure"
+msgstr ""
+
+#: src/components/integrations/plugin-marketplace.tsx
+msgid "Configure credentials"
 msgstr ""
 
 #: src/pages/MailSettingsPanel.tsx
@@ -8116,6 +8121,10 @@ msgstr ""
 #: src/lib/agent-import-errors.ts
 msgid "This import was already used. Choose the files again."
 msgstr "이미 사용된 가져오기입니다. 파일을 다시 선택하세요."
+
+#: src/pages/McpServersOverlay.tsx
+msgid "This integration needs an OAuth client ID or access token before you can sign in. Enter your credentials below, save, then connect."
+msgstr ""
 
 #: src/pages/HostComputerPrompt.tsx
 msgid "this Mac"

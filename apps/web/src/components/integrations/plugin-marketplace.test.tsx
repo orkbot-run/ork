@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Modified by Ork contributors: canonical domain links now use ork.run.
 import type { CapabilityInstall, McpServer } from "@orkbot/contracts";
+import { MCP_OAUTH_CLIENT_REQUIRED } from "@orkbot/contracts";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -122,7 +123,12 @@ const click = (name: string) =>
     button(name).click();
   });
 async function render(
-  props: { install?: CapabilityInstall; servers?: McpServer[]; pasted?: string } = {},
+  props: {
+    install?: CapabilityInstall;
+    servers?: McpServer[];
+    pasted?: string;
+    onConfigureServer?: (serverId: string) => void;
+  } = {},
 ) {
   await act(async () =>
     root.render(
@@ -136,6 +142,7 @@ async function render(
         servers={props.servers ?? []}
         assigned={new Set()}
         activeBotId="bot-1"
+        onConfigureServer={props.onConfigureServer}
         onBack={onBack}
         onChanged={onChanged}
       />,
@@ -365,5 +372,42 @@ describe("plugin detail", () => {
     expect(container.textContent).toContain("Could not load connections");
     await click("Retry");
     expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it("opens credential configuration directly when sign-in requires an OAuth client ID", async () => {
+    const onConfigureServer = vi.fn();
+    api.connect.mockRejectedValueOnce(
+      Object.assign(new Error("Needs client ID"), { code: MCP_OAUTH_CLIENT_REQUIRED }),
+    );
+    await render({ install, servers: [server], onConfigureServer });
+    await click("Sign in");
+    expect(onConfigureServer).toHaveBeenCalledWith(server.id);
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("offers Configure credentials after another sign-in failure", async () => {
+    const onConfigureServer = vi.fn();
+    api.connect.mockRejectedValueOnce(
+      Object.assign(new Error("Sign-in configuration mismatch"), {
+        code: "MCP_OAUTH_REDIRECT_MISMATCH",
+      }),
+    );
+    await render({ install, servers: [server], onConfigureServer });
+    await click("Sign in");
+    await click("Configure credentials");
+    expect(onConfigureServer).toHaveBeenCalledWith(server.id);
+  });
+
+  it("shows Configure instead of Sign in when an OAuth client ID is already known missing", async () => {
+    const onConfigureServer = vi.fn();
+    const missingClient: McpServer = {
+      ...server,
+      oauthClientId: null,
+      health: { ...server.health, status: "error", code: MCP_OAUTH_CLIENT_REQUIRED },
+    };
+    await render({ install, servers: [missingClient], onConfigureServer });
+    expect(() => button("Sign in")).toThrow();
+    await click("Configure");
+    expect(onConfigureServer).toHaveBeenCalledWith(missingClient.id);
   });
 });

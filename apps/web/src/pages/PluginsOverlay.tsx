@@ -15,6 +15,7 @@ import type {
 } from "@orkbot/contracts";
 import {
   CONNECTION_LABEL_MAX_LENGTH,
+  MCP_OAUTH_CLIENT_REQUIRED,
   organizationIntegrationsUrl,
   PluginPreviewSchema,
   SUBMIT_PLUGIN_URL,
@@ -179,7 +180,7 @@ export function PluginsOverlay({
 }: {
   onConnectedAppsChange?: (apps: ReturnType<typeof connectedAppMarks>) => void;
   onClose: () => void;
-  onOpenMcp?: () => void;
+  onOpenMcp?: (serverId?: string) => void;
   onOpenMail?: () => void;
   activeBotId?: string;
 }) {
@@ -1355,7 +1356,7 @@ export function PluginsOverlay({
             </DropdownMenuItem>
           ) : null}
           {onOpenMcp ? (
-            <DropdownMenuItem onClick={onOpenMcp}>
+            <DropdownMenuItem onClick={() => onOpenMcp()}>
               <Trans>Manage MCP servers</Trans>
             </DropdownMenuItem>
           ) : null}
@@ -1823,7 +1824,7 @@ export function PluginsOverlay({
                 <Trans>Apps</Trans>
               </SectionHeading>
               {onOpenMcp && standaloneServers.length ? (
-                <Button variant="link" size="xs" onClick={onOpenMcp}>
+                <Button variant="link" size="xs" onClick={() => onOpenMcp()}>
                   <Trans>Manage MCP servers</Trans>
                 </Button>
               ) : null}
@@ -1875,6 +1876,18 @@ export function PluginsOverlay({
                       <McpServerHealthLine health={server.health} />
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
+                      {onOpenMcp &&
+                      server.health.code === MCP_OAUTH_CLIENT_REQUIRED &&
+                      !server.oauthClientId ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => onOpenMcp(server.id)}
+                        >
+                          <Trans>Configure</Trans>
+                        </Button>
+                      ) : null}
                       <AgentAccessControl
                         bots={bots}
                         access={accessOf(server)}
@@ -2091,6 +2104,7 @@ export function PluginsOverlay({
               serversLoading={mcpQuery.isFetching}
               serversError={mcpError}
               onRetryServers={() => void mcpQuery.refetch()}
+              onConfigureServer={onOpenMcp ? (serverId) => onOpenMcp(serverId) : undefined}
               onBack={() => setPlugin(null)}
               onChanged={refresh}
             />
