@@ -1426,9 +1426,7 @@ impl Directory {
             ),
         };
         let endpoint = self.endpoint.join(&path).map_err(|_| ERROR)?;
-        let response = self
-            .send_managed(Method::POST, endpoint, token, None)
-            .await?;
+        let response = self.send_managed(Method::POST, endpoint, token, None).await?;
         let result: ManagedGmailConnectResult = json(response).await?;
         if !uuid(&result.connection_id) {
             return Err(ERROR.into());
