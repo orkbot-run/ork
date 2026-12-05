@@ -55,6 +55,11 @@ msgstr "{0, plural, one {已獲得 # 個月免費} other {已獲得 # 個月免�
 msgid "{0, plural, one {# free month} other {# free months}}"
 msgstr ""
 
+#. placeholder {0}: gmailConnections.length
+#: src/pages/PluginsOverlay.tsx
+msgid "{0, plural, one {# Gmail account connected} other {# Gmail accounts connected}}"
+msgstr ""
+
 #. placeholder {0}: skills.length - shownSkills.length
 #: src/components/integrations/plugin-marketplace.tsx
 msgid "{0, plural, one {# more} other {# more}}"
@@ -498,6 +503,10 @@ msgstr "帳號標籤"
 msgid "Account menu for {name}"
 msgstr "{name} 的帳號選單"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Accounts"
+msgstr ""
+
 #: src/components/AuditLog.tsx
 msgid "Action"
 msgstr ""
@@ -600,6 +609,7 @@ msgid "Add a voice provider key and pick a voice in Voice settings."
 msgstr ""
 
 #: src/pages/MailSettingsPanel.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Add account"
 msgstr ""
 
@@ -2055,7 +2065,15 @@ msgid "Connect apps"
 msgstr "連接應用程式"
 
 #: src/pages/PluginsOverlay.tsx
-msgid "Connect Gmail and choose which bots have access in Ork Accounts."
+msgid "Connect Gmail"
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect Gmail and manage bot access."
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect Gmail so your bots can read mail."
 msgstr ""
 
 #: src/pages/shell/message-cards.tsx
@@ -2477,6 +2495,10 @@ msgstr "無法刪除此成品。"
 msgid "Could not delete workspace."
 msgstr ""
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not disconnect Gmail"
+msgstr ""
+
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "Could not disconnect memory provider"
 msgstr "無法中斷記憶供應商"
@@ -2569,6 +2591,10 @@ msgstr ""
 #: src/pages/OrganizationVaultSettings.tsx
 msgid "Could not load credentials."
 msgstr "無法載入憑證。"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not load Google integration"
+msgstr ""
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not load integrations"
@@ -2902,6 +2928,10 @@ msgstr ""
 msgid "Could not speak that."
 msgstr ""
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not start Gmail sign-in"
+msgstr ""
+
 #: src/pages/McpServersOverlay.tsx
 msgid "Could not start OAuth"
 msgstr "無法開始 OAuth"
@@ -2953,6 +2983,10 @@ msgstr ""
 #: src/components/ComputerMaintenanceActions.tsx
 msgid "Could not update computer"
 msgstr "無法更新電腦"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not update Google access"
+msgstr ""
 
 #: src/pages/MailSettingsPanel.tsx
 msgid "Could not update mail account."
@@ -3447,6 +3481,7 @@ msgstr "捨棄錄製內容"
 #: src/pages/MessagingSettingsPanel.tsx
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/PaymentWalletSettingsPanel.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Disconnect"
 msgstr "中斷"
@@ -3987,6 +4022,10 @@ msgstr "正在查詢…"
 msgid "Finish setting up"
 msgstr "完成設定"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Finish signing in to Google in your browser."
+msgstr ""
+
 #: src/lib/model-connection-preflight.ts
 msgid "Finish subscription sign-in, then test again."
 msgstr "請完成訂閱登入，然後重新測試。"
@@ -4094,6 +4133,11 @@ msgstr ""
 
 #: src/pages/MailSettingsPanel.tsx
 msgid "Gmail"
+msgstr ""
+
+#. placeholder {0}: index + 1
+#: src/pages/PluginsOverlay.tsx
+msgid "Gmail #{0}"
 msgstr ""
 
 #: src/pages/NotFound.tsx

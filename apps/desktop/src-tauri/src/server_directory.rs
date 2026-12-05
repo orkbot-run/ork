@@ -816,6 +816,62 @@ pub struct ManagedOrganizationWorkspaces {
     pub workspaces: Vec<ManagedWorkspaceSummary>,
 }
 
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ManagedIntegrationConnection {
+    pub id: String,
+    pub provider: String,
+    pub connected: bool,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ManagedIntegrationGrantBot {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ManagedWorkspaceIntegration {
+    pub connection_id: String,
+    pub provider: String,
+    pub connected: bool,
+    pub bots: Vec<ManagedIntegrationGrantBot>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ManagedWorkspaceIntegrationsSummary {
+    pub workspace_id: String,
+    pub workspace_name: String,
+    pub state: String,
+    pub integrations: Vec<ManagedWorkspaceIntegration>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ManagedIntegrationsOverview {
+    pub organization_id: String,
+    pub current_workspace_id: String,
+    pub connections: Vec<ManagedIntegrationConnection>,
+    pub workspaces: Vec<ManagedWorkspaceIntegrationsSummary>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct IntegrationsOverviewResponse {
+    connections: Vec<ManagedIntegrationConnection>,
+    workspaces: Vec<ManagedWorkspaceIntegrationsSummary>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ManagedGmailConnectResult {
+    pub connection_id: String,
+    pub authorization_url: String,
+}
+
 fn validate_workspace_name(name: &str) -> Result<String, String> {
     let trimmed = name.trim();
     if trimmed.is_empty()
@@ -842,6 +898,32 @@ fn normalize_workspace_description(description: Option<&str>) -> Result<Option<S
 
 fn validate_identifier(value: &str) -> Result<(), String> {
     if value.is_empty() || value.encode_utf16().count() > 200 || value.chars().any(char::is_control)
+    {
+        return Err(ERROR.into());
+    }
+    Ok(())
+}
+
+const ACCOUNTS_WEB_HOSTS: [&str; 4] = [
+    "api.ork.run",
+    "accounts.ork.run",
+    "app.ork.run",
+    "accounts.orkbot.run",
+];
+
+fn valid_gmail_authorization_url(endpoint: &Url, raw: &str) -> Result<(), String> {
+    let url = Url::parse(raw).map_err(|_| ERROR)?;
+    let endpoint_scheme = url.scheme() == "https" || (cfg!(test) && url.scheme() == "http");
+    let matches_endpoint = endpoint_scheme && url.origin() == endpoint.origin();
+    let matches_accounts_host = url.scheme() == "https"
+        && url.port().is_none()
+        && url
+            .host_str()
+            .is_some_and(|host| ACCOUNTS_WEB_HOSTS.contains(&host));
+    if !(matches_endpoint || matches_accounts_host)
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || !url.path().ends_with("/api/integrations/gmail/confirm")
     {
         return Err(ERROR.into());
     }
@@ -1285,6 +1367,129 @@ impl Directory {
             )
             .await?;
         Ok(parsed.members)
+    }
+
+    pub async fn organization_integrations_overview(
+        &self,
+        token: &str,
+        target: &WorkspaceTarget,
+    ) -> Result<Option<ManagedIntegrationsOverview>, String> {
+        target.validate()?;
+        let endpoint = self
+            .endpoint
+            .join(&format!(
+                "/api/organizations/{}/integrations/overview",
+                target.organization_id
+            ))
+            .map_err(|_| ERROR)?;
+        let response = self
+            .client
+            .request(Method::GET, endpoint)
+            .bearer_auth(token)
+            .send()
+            .await
+            .map_err(|_| ERROR)?;
+        match response.status() {
+            StatusCode::UNAUTHORIZED => Err("Sign in to Accounts again.".into()),
+            StatusCode::FORBIDDEN => Ok(None),
+            status if status.is_success() => {
+                let parsed: IntegrationsOverviewResponse = json(response).await?;
+                Ok(Some(ManagedIntegrationsOverview {
+                    organization_id: target.organization_id.clone(),
+                    current_workspace_id: target.workspace_id.clone(),
+                    connections: parsed.connections,
+                    workspaces: parsed.workspaces,
+                }))
+            }
+            _ => Err(ERROR.into()),
+        }
+    }
+
+    pub async fn begin_gmail_connect(
+        &self,
+        token: &str,
+        target: &WorkspaceTarget,
+        connection_id: Option<&str>,
+    ) -> Result<ManagedGmailConnectResult, String> {
+        target.validate()?;
+        let path = match connection_id {
+            Some(id) => {
+                if !uuid(id) {
+                    return Err(ERROR.into());
+                }
+                format!(
+                    "/api/organizations/{}/integrations/gmail/{}/authorize",
+                    target.organization_id, id
+                )
+            }
+            None => format!(
+                "/api/organizations/{}/integrations/gmail/authorize",
+                target.organization_id
+            ),
+        };
+        let endpoint = self.endpoint.join(&path).map_err(|_| ERROR)?;
+        let response = self
+            .send_managed(Method::POST, endpoint, token, None)
+            .await?;
+        let result: ManagedGmailConnectResult = json(response).await?;
+        if !uuid(&result.connection_id) {
+            return Err(ERROR.into());
+        }
+        valid_gmail_authorization_url(&self.endpoint, &result.authorization_url)?;
+        Ok(result)
+    }
+
+    pub async fn disconnect_gmail(
+        &self,
+        token: &str,
+        target: &WorkspaceTarget,
+        connection_id: &str,
+    ) -> Result<(), String> {
+        target.validate()?;
+        if !uuid(connection_id) {
+            return Err(ERROR.into());
+        }
+        let endpoint = self
+            .endpoint
+            .join(&format!(
+                "/api/organizations/{}/integrations/gmail/{}",
+                target.organization_id, connection_id
+            ))
+            .map_err(|_| ERROR)?;
+        self.send_managed(Method::DELETE, endpoint, token, None)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn set_integration_bot_access(
+        &self,
+        token: &str,
+        target: &WorkspaceTarget,
+        connection_id: &str,
+        workspace_id: &str,
+        bot_id: &str,
+        allowed: bool,
+    ) -> Result<(), String> {
+        target.validate()?;
+        if !uuid(connection_id) || !uuid(workspace_id) {
+            return Err(ERROR.into());
+        }
+        validate_identifier(bot_id)?;
+        let endpoint = self
+            .endpoint
+            .join(&format!(
+                "/api/organizations/{}/integrations/{}/workspaces/{}/bots",
+                target.organization_id, connection_id, workspace_id
+            ))
+            .map_err(|_| ERROR)?;
+        self.send_managed(
+            Method::PUT,
+            endpoint,
+            token,
+            Some(serde_json::json!({ "botId": bot_id, "allowed": allowed })),
+        )
+        .await?;
+        Ok(())
     }
 
     pub async fn set_workspace_member(

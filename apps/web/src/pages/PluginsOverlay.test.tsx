@@ -611,3 +611,178 @@ it("updates standalone MCP server bot access from the Connected view", async () 
     botIds: ["bot-1"],
   });
 });
+
+it("uses a contrast-safe accent fallback mark and full-color Email SVG", async () => {
+  await render({ onOpenMail: vi.fn() });
+  const connectedBtn = [...container.querySelectorAll("button")].find((node) =>
+    node.textContent?.includes("connected"),
+  );
+  const badge = [...(connectedBtn?.querySelectorAll("span") ?? [])].find(
+    (node) => node.children.length === 0 && node.textContent === "F",
+  );
+  expect(badge).toBeDefined();
+  expect(badge?.className).toContain("bg-accent");
+  expect(badge?.className).not.toContain("bg-favicon-plate");
+  const core = container.querySelector('[data-testid="core-integrations"]');
+  expect(core?.querySelector('rect[fill="#0284C7"]')).not.toBeNull();
+});
+
+it("connects Gmail, updates bot access, and disconnects natively on desktop", async () => {
+  const org = "11111111-1111-4111-8111-111111111111";
+  const srv = "22222222-2222-4222-8222-222222222222";
+  const ws = "33333333-3333-4333-8333-333333333333";
+  const conn = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const botAlpha = {
+    id: "bot-1",
+    name: "Alpha",
+    archivedAt: null,
+    color: "blue",
+    avatarSet: "default",
+    avatarSeed: "alpha",
+  };
+  const botBeta = {
+    id: "bot-2",
+    name: "Beta",
+    archivedAt: null,
+    color: "green",
+    avatarSet: "default",
+    avatarSeed: "beta",
+  };
+  let connected = false;
+  let grantedBotIds = ["bot-1"];
+  const overview = vi.fn(async () => ({
+    organizationId: org,
+    currentWorkspaceId: ws,
+    connections: connected ? [{ id: conn, provider: "gmail", connected: true }] : [],
+    workspaces: [
+      {
+        workspaceId: ws,
+        workspaceName: "Default",
+        state: "ready",
+        integrations: connected
+          ? [
+              {
+                connectionId: conn,
+                provider: "gmail",
+                connected: true,
+                bots: grantedBotIds.map((id) => ({ id, name: id === "bot-1" ? "Alpha" : "Beta" })),
+              },
+            ]
+          : [],
+      },
+    ],
+  }));
+  const beginGmailConnect = vi.fn(async () => {
+    connected = true;
+    return {
+      connectionId: conn,
+      authorizationUrl: "https://api.ork.run/account/api/integrations/gmail/confirm?state=test",
+    };
+  });
+  const setIntegrationBotAccess = vi.fn(
+    async (_connectionId: string, _workspaceId: string, botId: string, allowed: boolean) => {
+      grantedBotIds = allowed
+        ? [...new Set([...grantedBotIds, botId])]
+        : grantedBotIds.filter((id) => id !== botId);
+    },
+  );
+  const disconnectGmail = vi.fn(async () => {
+    connected = false;
+    grantedBotIds = [];
+  });
+  window.orkbotDesktop = {
+    platform: "linux",
+    window: {
+      close: vi.fn(async () => {}),
+      minimize: vi.fn(async () => {}),
+      toggleMaximize: vi.fn(async () => {}),
+      state: vi.fn(async () => ({ minimized: false, maximized: false, fullScreen: false })),
+    },
+    update: {
+      state: vi.fn(),
+      check: vi.fn(),
+      download: vi.fn(),
+      install: vi.fn(),
+    } as never,
+    oauth: { onCallback: () => () => {} },
+    accounts: {
+      signIn: vi.fn(),
+      session: vi.fn(),
+      logout: vi.fn(),
+      workspaceTarget: async () => ({
+        organizationId: org,
+        serverId: srv,
+        workspaceId: ws,
+        bindingVersion: 1,
+        keyFingerprint: "a".repeat(64),
+      }),
+      organizationIntegrationsOverview: overview,
+      beginGmailConnect,
+      disconnectGmail,
+      setIntegrationBotAccess,
+    } as never,
+  };
+  try {
+    const original = state.call.getMockImplementation()!;
+    state.call.mockImplementation((path: string, input: unknown) => {
+      if (path === "models/workspacePolicy") return Promise.resolve({ managed: true });
+      if (path === "bots/list") return Promise.resolve([botAlpha, botBeta]);
+      return original(path, input);
+    });
+    await render();
+    const card = container.querySelector('[data-testid="google-integration-card"]');
+    expect(card?.querySelector('path[fill="#4285F4"]')).not.toBeNull();
+    const connectBtn = [...(card?.querySelectorAll("button") ?? [])].find(
+      (node) => node.textContent === "Connect Gmail",
+    );
+    expect(connectBtn).toBeDefined();
+    await act(async () => connectBtn!.click());
+    expect(beginGmailConnect).toHaveBeenCalledTimes(1);
+    expect(card?.textContent).toContain("Finish signing in to Google in your browser.");
+
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(card?.textContent).toContain("1 Gmail account connected");
+    const row = container.querySelector(`[data-testid="gmail-connection-${conn}"]`);
+    expect(row).not.toBeNull();
+    const betaToggle = [...(row?.querySelectorAll('[role="menuitemcheckbox"]') ?? [])].find(
+      (node) => node.textContent === "Beta",
+    );
+    expect(betaToggle).toBeDefined();
+    await act(async () => (betaToggle as HTMLButtonElement).click());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(setIntegrationBotAccess).toHaveBeenCalledWith(conn, ws, "bot-2", true);
+
+    const disconnectBtn = [...(row?.querySelectorAll("button") ?? [])].find(
+      (node) => node.textContent === "Disconnect",
+    );
+    expect(disconnectBtn).toBeDefined();
+    await act(async () => disconnectBtn!.click());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(disconnectGmail).toHaveBeenCalledWith(conn);
+    expect(container.querySelector(`[data-testid="gmail-connection-${conn}"]`)).toBeNull();
+  } finally {
+    delete window.orkbotDesktop;
+  }
+});
+
+it("falls back to a compact Manage button when native Gmail connect is unavailable", async () => {
+  delete window.orkbotDesktop;
+  const original = state.call.getMockImplementation()!;
+  state.call.mockImplementation((path: string, input: unknown) =>
+    path === "models/workspacePolicy" ? Promise.resolve({ managed: true }) : original(path, input),
+  );
+  await render();
+  const card = container.querySelector('[data-testid="google-integration-card"]');
+  expect(card?.textContent).toContain("Connect Gmail and manage bot access.");
+  const manageBtn = [...(card?.querySelectorAll("button") ?? [])].find((node) =>
+    node.textContent?.includes("Manage"),
+  );
+  expect(manageBtn?.textContent).toBe("Manage");
+});
