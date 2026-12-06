@@ -80,6 +80,11 @@ msgstr "{0, plural, one {# space} other {# spaces}}"
 msgid "{0, plural, one {# tool} other {# tools}}"
 msgstr "{0, plural, one {# tool} other {# tools}}"
 
+#. placeholder {0}: filteredTools.length
+#: src/pages/PluginsOverlay.tsx
+msgid "{0, plural, one {Show all # tool} other {Show all # tools}}"
+msgstr "{0, plural, one {Show all # tool} other {Show all # tools}}"
+
 #. placeholder {0}: pinned.length
 #: src/pages/model-settings/space-bots-model.tsx
 msgid "{0, plural, one {Switch # bot to the space default?} other {Switch # bots to the space default?}}"
@@ -1189,6 +1194,10 @@ msgstr "Available now"
 msgid "Available to shell commands as {commandVariable}"
 msgstr "Available to shell commands as {commandVariable}"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Available tools"
+msgstr "Available tools"
+
 #. placeholder {0}: index + 1
 #: src/pages/shell/avatar-studio-popover.tsx
 msgid "Avatar {0}"
@@ -1632,6 +1641,7 @@ msgstr "Checking for updates…"
 #: src/components/ComputersUnavailableHint.tsx
 #: src/components/DesktopUpdates.tsx
 #: src/pages/HostComputerPrompt.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Checking…"
 msgstr "Checking…"
 
@@ -2003,6 +2013,7 @@ msgid "Confirm password"
 msgstr "Confirm password"
 
 #: src/components/integrations/plugin-marketplace.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Confirm removal"
 msgstr "Confirm removal"
 
@@ -2096,9 +2107,17 @@ msgstr "Connect OAuth"
 msgid "Connect organization models"
 msgstr "Connect organization models"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect this integration to inspect its available tools."
+msgstr "Connect this integration to inspect its available tools."
+
 #: src/lib/agent-import-errors.ts
 msgid "Connect this model's provider first."
 msgstr "Connect this model's provider first."
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect your bots to tools and context exposed by this MCP server."
+msgstr "Connect your bots to tools and context exposed by this MCP server."
 
 #: src/pages/MailSettingsPanel.tsx
 msgid "Connect your IMAP and SMTP email accounts so bots and Ork's built-in Mail MCP server can read, triage, draft, and send emails across multiple mailboxes."
@@ -2343,6 +2362,11 @@ msgstr "Could not change who can view this page. Try again."
 msgid "Could not change workspace access."
 msgstr "Could not change workspace access."
 
+#. placeholder {0}: server.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not check {0}"
+msgstr "Could not check {0}"
+
 #: src/components/ProtocolRecovery.tsx
 msgid "Could not check server compatibility."
 msgstr "Could not check server compatibility."
@@ -2392,6 +2416,7 @@ msgstr "Could not connect"
 
 #. placeholder {0}: preset.name
 #. placeholder {0}: registration.name
+#. placeholder {0}: server.name
 #: src/pages/MemorySettingsOverlay.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not connect {0}"
@@ -2497,6 +2522,11 @@ msgstr "Could not delete this artifact."
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Could not delete workspace."
 msgstr "Could not delete workspace."
+
+#. placeholder {0}: server.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not disconnect {0}"
+msgstr "Could not disconnect {0}"
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not disconnect Gmail"
@@ -2749,6 +2779,11 @@ msgstr "Could not reject plugin"
 #: src/pages/ScratchpadSection.tsx
 msgid "Could not remove"
 msgstr "Could not remove"
+
+#. placeholder {0}: server.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not remove {0}"
+msgstr "Could not remove {0}"
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not remove connector"
@@ -3507,6 +3542,7 @@ msgstr "Disconnected {disconnectName}."
 
 #: src/pages/MemorySettingsOverlay.tsx
 #: src/pages/ModelSettingsOverlay.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Disconnecting…"
 msgstr "Disconnecting…"
@@ -3992,6 +4028,10 @@ msgstr "Filter bots"
 #: src/pages/Artifacts.tsx
 msgid "Filter by date"
 msgstr "Filter by date"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Filter tools"
+msgstr "Filter tools"
 
 #: src/pages/Artifacts.tsx
 #: src/pages/shell/shell-sidebar.tsx
@@ -4770,6 +4810,10 @@ msgstr "Loading plugins…"
 #: src/pages/shell/computer-card.tsx
 msgid "Loading preview…"
 msgstr "Loading preview…"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Loading tools…"
+msgstr "Loading tools…"
 
 #: src/pages/UsageSettingsPanel.tsx
 msgid "Loading usage"
@@ -5654,6 +5698,14 @@ msgstr "No tickets yet"
 msgid "No tools found."
 msgstr "No tools found."
 
+#: src/pages/PluginsOverlay.tsx
+msgid "No tools match your search."
+msgstr "No tools match your search."
+
+#: src/pages/PluginsOverlay.tsx
+msgid "No tools reported by this server."
+msgstr "No tools reported by this server."
+
 #: src/pages/shell/meetings.tsx
 msgid "No transcript yet. It will appear after processing."
 msgstr "No transcript yet. It will appear after processing."
@@ -6410,6 +6462,10 @@ msgstr "Reactions"
 msgid "Read replies aloud"
 msgstr "Read replies aloud"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Read-only"
+msgstr "Read-only"
+
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/import-status.ts
 msgid "Ready"
@@ -6457,6 +6513,10 @@ msgstr "Reconnect"
 #: src/pages/McpServersOverlay.tsx
 msgid "Reconnect OAuth"
 msgstr "Reconnect OAuth"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Reconnect or test this server to inspect its available tools."
+msgstr "Reconnect or test this server to inspect its available tools."
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Reconnect required"
@@ -7994,6 +8054,7 @@ msgstr "Template"
 
 #: src/components/teach/SkillDraftCard.tsx
 #: src/pages/MailSettingsPanel.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Test"
 msgstr "Test"
 

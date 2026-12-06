@@ -5,8 +5,10 @@ import type { McpServer } from "@orkbot/contracts";
 import { describe, expect, it } from "vitest";
 import {
   CURATED_REMOTE_MCP_PRESETS,
+  findCuratedPresetForServer,
   findServerForCuratedPreset,
   matchesCuratedMcpQuery,
+  mcpServerSiteOrigin,
   normalizeMcpEndpoint,
 } from "./remote-mcp-presets";
 
@@ -92,5 +94,23 @@ describe("curated remote MCP presets", () => {
     expect(matchesCuratedMcpQuery(figma, "design")).toBe(true);
     expect(matchesCuratedMcpQuery(supabase, "postgres")).toBe(true);
     expect(matchesCuratedMcpQuery(figma, "postgres")).toBe(false);
+  });
+
+  it("reverse-matches curated presets from server records and extracts site origins", () => {
+    const notion = fakeServer({
+      id: "srv-notion",
+      slug: "custom-notion",
+      endpoint: "https://mcp.notion.com/mcp/",
+    });
+    const pluginOwned = fakeServer({
+      id: "srv-plugin",
+      slug: "notion",
+      endpoint: "https://mcp.notion.com/mcp",
+      installId: "inst-1",
+    });
+    expect(findCuratedPresetForServer(notion)?.id).toBe("notion");
+    expect(findCuratedPresetForServer(pluginOwned)).toBeUndefined();
+    expect(mcpServerSiteOrigin("https://mcp.notion.com/mcp")).toBe("https://mcp.notion.com");
+    expect(mcpServerSiteOrigin("not-a-url")).toBeNull();
   });
 });

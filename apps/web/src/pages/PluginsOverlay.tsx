@@ -88,15 +88,17 @@ import {
   pluginSelection,
   ROW_HOVER,
 } from "../components/integrations/plugin-marketplace";
-import { RemoteMcpBrandIcon } from "../components/integrations/RemoteMcpBrandIcon";
+import { McpServerIcon, RemoteMcpBrandIcon } from "../components/integrations/RemoteMcpBrandIcon";
 import type {
   CuratedRemoteMcpId,
   CuratedRemoteMcpPreset,
 } from "../components/integrations/remote-mcp-presets";
 import {
   CURATED_REMOTE_MCP_PRESETS,
+  findCuratedPresetForServer,
   findServerForCuratedPreset,
   matchesCuratedMcpQuery,
+  mcpServerSiteOrigin,
 } from "../components/integrations/remote-mcp-presets";
 import {
   AvailabilityControl,
@@ -182,19 +184,36 @@ function EmailBrandIcon() {
   );
 }
 
-function BrandMark({ name, logo }: { name: string; logo?: string | null }) {
+function BrandMark({
+  name,
+  logo,
+  presetId,
+  endpoint,
+}: {
+  name: string;
+  logo?: string | null;
+  presetId?: CuratedRemoteMcpId;
+  endpoint?: string | null;
+}) {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     setFailed(false);
   }, [logo]);
-  return logo && !failed ? (
-    <img
-      src={logo}
-      alt=""
-      onError={() => setFailed(true)}
-      className="h-6 w-6 rounded-lg bg-favicon-plate object-contain p-0.5"
-    />
-  ) : (
+  if (presetId) return <RemoteMcpBrandIcon id={presetId} size="sm" />;
+  if (logo && !failed) {
+    return (
+      <img
+        src={logo}
+        alt=""
+        onError={() => setFailed(true)}
+        className="h-6 w-6 rounded-lg bg-favicon-plate object-contain p-0.5"
+      />
+    );
+  }
+  if (endpoint) {
+    return <McpServerIcon server={{ name, slug: "", endpoint, installId: null }} size="sm" />;
+  }
+  return (
     <span className="grid h-6 w-6 place-items-center rounded-lg border border-border/60 bg-accent text-[11px] font-semibold text-foreground">
       {name[0]?.toUpperCase()}
     </span>
@@ -202,6 +221,12 @@ function BrandMark({ name, logo }: { name: string; logo?: string | null }) {
 }
 
 type OverlayView = "browse" | "manage" | "github" | "source" | "browseMcp" | "domain" | "request";
+
+type McpDetailTarget =
+  | { kind: "preset"; presetId: CuratedRemoteMcpId; returnTo: OverlayView }
+  | { kind: "server"; serverId: string; returnTo: OverlayView };
+
+const MCP_TOOLS_PREVIEW_LIMIT = 20;
 
 const NO_CATALOG: ConnectionCatalogItem[] = [];
 const NO_CONNECTIONS: Connection[] = [];
@@ -218,6 +243,24 @@ function toolLabel(name: string, item: ConnectionCatalogItem) {
     ? name.slice(prefix.length)
     : name;
   return humanizeToolName(bare);
+}
+
+/** "notion_search" under Notion reads as "Search"; keep raw name beside it. */
+function mcpToolLabel(name: string, slug?: string) {
+  let bare = name;
+  if (slug) {
+    const escaped = slug.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    bare = bare.replace(new RegExp(`^${escaped}[_-]+`, "i"), "");
+  }
+  return humanizeToolName(bare || name);
+}
+
+function mcpServerAuthLabel(server: McpServer) {
+  if (!server.enabled) return <Trans>Disabled</Trans>;
+  if (server.oauthStatus === "reconnect") return <Trans>OAuth expired</Trans>;
+  if (server.oauthStatus === "connected") return <Trans>OAuth connected</Trans>;
+  if (server.hasSecret) return <Trans>Credential saved</Trans>;
+  return <Trans>No auth</Trans>;
 }
 
 function markConnected(
@@ -286,6 +329,12 @@ export function PluginsOverlay({
   const [gmailError, setGmailError] = useState<string | null>(null);
   const [curatedMcpBusy, setCuratedMcpBusy] = useState<string | null>(null);
   const [curatedMcpErrors, setCuratedMcpErrors] = useState<Record<string, string>>({});
+  const [mcpDetail, setMcpDetail] = useState<McpDetailTarget | null>(null);
+  const [mcpToolQuery, setMcpToolQuery] = useState("");
+  const [showAllMcpTools, setShowAllMcpTools] = useState(false);
+  const [mcpDetailBusy, setMcpDetailBusy] = useState<string | null>(null);
+  const [mcpDetailError, setMcpDetailError] = useState<string | null>(null);
+  const [confirmRemoveMcp, setConfirmRemoveMcp] = useState(false);
   const [view, setView] = useState<OverlayView>("browse");
   // Where a source form returns: the domain search that prefilled it, or browse.
   const [sourceBack, setSourceBack] = useState<OverlayView>("browse");
@@ -406,6 +455,7 @@ export function PluginsOverlay({
     setPending((current) => (current === "install-source" ? null : current));
     setSourcePresetId(null);
     setSourceKind(null);
+    setMcpDetail(null);
     setView("browse");
     setCredential("");
     setSourceError(null);
@@ -650,6 +700,36 @@ export function PluginsOverlay({
   const pluginServers = (install: CapabilityInstall | undefined) =>
     install ? mcpServers.filter((server) => server.installId === install.id) : [];
   const standaloneServers = mcpServers.filter((server) => !server.installId);
+  const mcpDetailPreset = useMemo(() => {
+    if (!mcpDetail) return undefined;
+    if (mcpDetail.kind === "preset") {
+      return CURATED_REMOTE_MCP_PRESETS.find((preset) => preset.id === mcpDetail.presetId);
+    }
+    const server = mcpServers.find((row) => row.id === mcpDetail.serverId);
+    return server ? findCuratedPresetForServer(server) : undefined;
+  }, [mcpDetail, mcpServers]);
+  const mcpDetailServer = useMemo(() => {
+    if (!mcpDetail) return undefined;
+    if (mcpDetail.kind === "server") {
+      return mcpServers.find((row) => row.id === mcpDetail.serverId);
+    }
+    return mcpDetailPreset ? findServerForCuratedPreset(mcpDetailPreset, mcpServers) : undefined;
+  }, [mcpDetail, mcpDetailPreset, mcpServers]);
+  useEffect(() => {
+    if (mcpDetail?.kind === "server" && mcpQuery.isSuccess && !mcpDetailServer) {
+      setMcpDetail(null);
+      setView(mcpDetail.returnTo);
+    }
+  }, [mcpDetail, mcpDetailServer, mcpQuery.isSuccess]);
+  const canLoadMcpTools = Boolean(
+    mcpDetailServer?.enabled &&
+      mcpDetailServer.oauthStatus !== "reconnect" &&
+      mcpServerReady(mcpDetailServer),
+  );
+  const mcpToolsOptions = queries.mcp.servers.tools.queryOptions({
+    input: canLoadMcpTools && mcpDetailServer ? { id: mcpDetailServer.id } : skipToken,
+  });
+  const mcpToolsQuery = useQuery(mcpToolsOptions);
   const connectedItems = catalog.filter((item) => itemConnected(item));
   // Skills live in their own dialog, so only installs with a connector count as apps here.
   const connectorInstalls = pluginInstalls.filter((install) =>
@@ -657,7 +737,13 @@ export function PluginsOverlay({
   );
   const connectedCount =
     connectedItems.length + standaloneServers.length + sources.length + connectorInstalls.length;
-  const connectedMarks = [
+  const connectedMarks: Array<{
+    key: string;
+    name: string;
+    logo?: string | null;
+    presetId?: CuratedRemoteMcpId;
+    endpoint?: string | null;
+  }> = [
     ...connectedItems.map((item) => ({
       key: catalogItemKey(item),
       name: item.name,
@@ -667,12 +753,19 @@ export function PluginsOverlay({
       const entry = catalogEntries.find((row) => row.installedSource === install.source);
       return { key: install.id, name: entry?.displayName ?? install.name, logo: entry?.logo };
     }),
+    ...standaloneServers.map((server) => ({
+      key: server.id,
+      name: server.name,
+      presetId: findCuratedPresetForServer(server)?.id,
+      endpoint: server.endpoint,
+    })),
   ].slice(0, 4);
 
-  const browsing = !plugin && !detailItem && view === "browse";
+  const browsing = !plugin && !detailItem && !mcpDetail && view === "browse";
 
   function openPlugin(selection: PluginSelection) {
     setCatalogError(null);
+    setMcpDetail(null);
     setPlugin(selection);
   }
 
@@ -714,7 +807,26 @@ export function PluginsOverlay({
 
   function openDetail(item: ConnectionCatalogItem) {
     setCatalogError(null);
+    setMcpDetail(null);
     setDetailKey({ connectorId: item.connectorId, slug: item.slug });
+  }
+
+  function openMcpDetail(target: McpDetailTarget) {
+    setCatalogError(null);
+    setPlugin(null);
+    setDetailKey(null);
+    setMcpToolQuery("");
+    setShowAllMcpTools(false);
+    setMcpDetailError(null);
+    setConfirmRemoveMcp(false);
+    setMcpDetail(target);
+  }
+
+  function closeMcpDetail(target: McpDetailTarget) {
+    setMcpDetail(null);
+    setMcpDetailError(null);
+    setConfirmRemoveMcp(false);
+    setView(target.returnTo);
   }
 
   function closeDetail() {
@@ -896,6 +1008,7 @@ export function PluginsOverlay({
     setSourcePresetId(preset?.id ?? null);
     setPlugin(null);
     setDetailKey(null);
+    setMcpDetail(null);
     setSourceBack("browse");
     setView("source");
     setSourceKind(kind);
@@ -1341,6 +1454,7 @@ export function PluginsOverlay({
   function openAddView(next: OverlayView) {
     setPlugin(null);
     setDetailKey(null);
+    setMcpDetail(null);
     setSourceError(null);
     setView(next);
   }
@@ -1495,6 +1609,398 @@ export function PluginsOverlay({
     }
   }
 
+  async function connectServerInDetail(server: McpServer) {
+    const origin = captureIntent();
+    if (!origin.isCurrent()) return;
+    setMcpDetailBusy("connect");
+    setMcpDetailError(null);
+    try {
+      await connectMcpOauth(server.id);
+    } catch (err) {
+      if (origin.isCurrent()) {
+        setMcpDetailError(
+          errorCode(err) === MCP_OAUTH_CLIENT_REQUIRED
+            ? t`This server requires an OAuth client ID or API key. Click Configure to finish setup.`
+            : errorText(err, t`Could not connect ${server.name}`),
+        );
+      }
+    } finally {
+      await queryClient.invalidateQueries({ queryKey: mcpOptions.queryKey }).catch(() => undefined);
+      if (origin.isCurrent()) {
+        await refresh(origin).catch(() => undefined);
+        setMcpDetailBusy((current) => (current === "connect" ? null : current));
+      }
+    }
+  }
+
+  async function testMcpServerInDetail(server: McpServer) {
+    const origin = captureIntent();
+    if (!origin.isCurrent()) return;
+    setMcpDetailBusy("test");
+    setMcpDetailError(null);
+    try {
+      const updated = await origin.client.mcp.servers.test({ id: server.id });
+      if (!origin.isCurrent()) return;
+      await writeSaved(queryClient, mcpOptions.queryKey, (current) =>
+        (current ?? []).map((item) => (item.id === server.id ? updated : item)),
+      );
+      await queryClient.invalidateQueries({
+        queryKey: queries.mcp.servers.tools.queryKey({ input: { id: server.id } }),
+      });
+    } catch (err) {
+      if (origin.isCurrent()) {
+        setMcpDetailError(errorText(err, t`Could not check ${server.name}`));
+      }
+    } finally {
+      if (origin.isCurrent()) {
+        await refresh(origin).catch(() => undefined);
+        setMcpDetailBusy((current) => (current === "test" ? null : current));
+      }
+    }
+  }
+
+  async function disconnectMcpServerInDetail(server: McpServer) {
+    const origin = captureIntent();
+    if (!origin.isCurrent()) return;
+    setMcpDetailBusy("disconnect");
+    setMcpDetailError(null);
+    try {
+      await origin.client.mcp.oauth.disconnect({ serverId: server.id });
+      if (!origin.isCurrent()) return;
+      queryClient.removeQueries({
+        queryKey: queries.mcp.servers.tools.queryKey({ input: { id: server.id } }),
+      });
+      await refresh(origin);
+    } catch (err) {
+      if (origin.isCurrent()) {
+        setMcpDetailError(errorText(err, t`Could not disconnect ${server.name}`));
+      }
+    } finally {
+      if (origin.isCurrent()) {
+        setMcpDetailBusy((current) => (current === "disconnect" ? null : current));
+      }
+    }
+  }
+
+  async function removeMcpServerInDetail(server: McpServer, returnTo: OverlayView) {
+    const origin = captureIntent();
+    if (!origin.isCurrent()) return;
+    setMcpDetailBusy("remove");
+    setMcpDetailError(null);
+    try {
+      await origin.client.mcp.servers.remove({ id: server.id });
+      if (!origin.isCurrent()) return;
+      queryClient.removeQueries({
+        queryKey: queries.mcp.servers.tools.queryKey({ input: { id: server.id } }),
+      });
+      setMcpDetail(null);
+      setConfirmRemoveMcp(false);
+      setView(returnTo);
+      await refresh(origin);
+    } catch (err) {
+      if (origin.isCurrent()) {
+        setMcpDetailError(errorText(err, t`Could not remove ${server.name}`));
+      }
+    } finally {
+      if (origin.isCurrent()) {
+        setMcpDetailBusy((current) => (current === "remove" ? null : current));
+      }
+    }
+  }
+
+  function renderMcpDetail(target: McpDetailTarget) {
+    const preset = mcpDetailPreset;
+    const server = mcpDetailServer;
+    const title = server?.name ?? preset?.name ?? "MCP";
+    const endpoint = server?.endpoint ?? preset?.endpoint ?? server?.command ?? null;
+    const description = preset
+      ? curatedMcpDescription(preset.id)
+      : server?.description?.trim() ||
+        t`Connect your bots to tools and context exposed by this MCP server.`;
+    const connected = Boolean(
+      server && server.oauthStatus !== "reconnect" && mcpServerReady(server),
+    );
+    const reconnectRequired = server?.oauthStatus === "reconnect";
+    const busy =
+      mcpDetailBusy !== null || (preset ? curatedMcpBusy === preset.id : curatedMcpBusy !== null);
+    const error = mcpDetailError ?? (preset ? curatedMcpErrors[preset.id] : undefined);
+    const allTools = mcpToolsQuery.data ?? [];
+    const normalizedFilter = mcpToolQuery.trim().toLowerCase();
+    const filteredTools = normalizedFilter
+      ? allTools.filter(
+          (tool) =>
+            tool.name.toLowerCase().includes(normalizedFilter) ||
+            mcpToolLabel(tool.name, server?.slug ?? preset?.slug)
+              .toLowerCase()
+              .includes(normalizedFilter) ||
+            tool.description.toLowerCase().includes(normalizedFilter),
+        )
+      : allTools;
+    const shownTools =
+      showAllMcpTools || normalizedFilter
+        ? filteredTools
+        : filteredTools.slice(0, MCP_TOOLS_PREVIEW_LIMIT);
+    const everywhere = server ? reachesOtherSpaces(server.availability, spaceCount) : false;
+    const knownToolCount = mcpToolsQuery.isSuccess
+      ? allTools.length
+      : (server?.health.toolCount ?? null);
+    const connectLabel =
+      busy && (mcpDetailBusy === "connect" || curatedMcpBusy === preset?.id) ? (
+        <Trans>Connecting…</Trans>
+      ) : reconnectRequired ? (
+        <Trans>Reconnect</Trans>
+      ) : (
+        <Trans>Connect</Trans>
+      );
+
+    return (
+      <div data-testid="mcp-detail" className="space-y-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="mt-3 -ms-2 text-muted-foreground"
+              aria-label={t`Back`}
+              disabled={busy}
+              onClick={() => closeMcpDetail(target)}
+            >
+              <ChevronLeft />
+            </Button>
+            <McpServerIcon server={server} preset={preset} size="lg" />
+            <div className="min-w-0 flex-1 pt-1">
+              <h2 className="truncate text-[20px] font-semibold text-foreground">{title}</h2>
+              {endpoint ? (
+                <p className="truncate text-[13px] text-muted-foreground">{endpoint}</p>
+              ) : null}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 pt-1.5">
+            {!connected ? (
+              preset ? (
+                <Button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleConnectCuratedMcp(preset)}
+                >
+                  {connectLabel}
+                </Button>
+              ) : server &&
+                (server.transport !== "stdio" || Boolean(server.oauthClientId)) &&
+                server.enabled ? (
+                <Button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void connectServerInDetail(server)}
+                >
+                  {connectLabel}
+                </Button>
+              ) : null
+            ) : null}
+            {server ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={busy}
+                onClick={() => void testMcpServerInDetail(server)}
+              >
+                {mcpDetailBusy === "test" ? <Trans>Checking…</Trans> : <Trans>Test</Trans>}
+              </Button>
+            ) : null}
+            {server && onOpenMcp ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={busy}
+                onClick={() => onOpenMcp(server.id)}
+              >
+                <Trans>Configure</Trans>
+              </Button>
+            ) : null}
+            {server && server.oauthStatus === "connected" ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                onClick={() => void disconnectMcpServerInDetail(server)}
+              >
+                {mcpDetailBusy === "disconnect" ? (
+                  <Trans>Disconnecting…</Trans>
+                ) : (
+                  <Trans>Disconnect</Trans>
+                )}
+              </Button>
+            ) : null}
+            {server ? (
+              confirmRemoveMcp ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => setConfirmRemoveMcp(false)}
+                  >
+                    <Trans>Cancel</Trans>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => void removeMcpServerInDetail(server, target.returnTo)}
+                  >
+                    {mcpDetailBusy === "remove" ? (
+                      <Trans>Removing…</Trans>
+                    ) : everywhere ? (
+                      <Trans>Remove from every space?</Trans>
+                    ) : (
+                      <Trans>Confirm removal</Trans>
+                    )}
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setConfirmRemoveMcp(true)}
+                >
+                  <Trans>Remove</Trans>
+                </Button>
+              )
+            ) : null}
+          </div>
+        </div>
+
+        <section className="space-y-3">
+          <p className="text-[14.5px] leading-6 text-muted-foreground">{description}</p>
+          {server ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-background/40 px-4 py-3">
+              <div className="min-w-0 space-y-0.5">
+                <div className="text-[13.5px] font-medium text-foreground">
+                  {mcpServerAuthLabel(server)}
+                </div>
+                <McpServerHealthLine health={server.health} checking={mcpDetailBusy === "test"} />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <AgentAccessControl
+                  bots={bots}
+                  access={accessOf(server)}
+                  disabled={!allAssignmentsReady || busy}
+                  onChange={(next) => void setServerAgents(server, next)}
+                />
+                <AvailabilityControl
+                  kind="mcpServer"
+                  id={server.id}
+                  availability={server.availability}
+                  onChanged={refresh}
+                />
+              </div>
+            </div>
+          ) : null}
+        </section>
+
+        {error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        ) : null}
+
+        <section data-testid="mcp-detail-tools" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="flex items-center gap-2 text-[14px] font-medium text-foreground">
+              <Trans>Available tools</Trans>
+              {knownToolCount !== null ? (
+                <span className="text-muted-foreground">{knownToolCount}</span>
+              ) : null}
+            </h3>
+            {allTools.length > 12 ? (
+              <Input
+                value={mcpToolQuery}
+                onChange={(event) => setMcpToolQuery(event.target.value)}
+                aria-label={t`Filter tools`}
+                placeholder={t`Filter tools`}
+                className="h-8 w-56 rounded-lg text-[13px]"
+              />
+            ) : null}
+          </div>
+
+          {!server || !connected ? (
+            <p className="rounded-xl border border-border/70 bg-background/40 px-4 py-3 text-[13.5px] text-muted-foreground">
+              {server ? (
+                <Trans>Reconnect or test this server to inspect its available tools.</Trans>
+              ) : (
+                <Trans>Connect this integration to inspect its available tools.</Trans>
+              )}
+            </p>
+          ) : mcpToolsQuery.isPending && mcpToolsQuery.isFetching ? (
+            <div className="flex items-center gap-2.5 rounded-xl border border-border/70 bg-background/40 px-4 py-4 text-[13.5px] text-muted-foreground">
+              <Spinner className="size-4" aria-label={t`Loading tools…`} />
+              <Trans>Loading tools…</Trans>
+            </div>
+          ) : allTools.length === 0 ? (
+            <p className="rounded-xl border border-border/70 bg-background/40 px-4 py-3 text-[13.5px] text-muted-foreground">
+              <Trans>No tools reported by this server.</Trans>
+            </p>
+          ) : filteredTools.length === 0 ? (
+            <p className="rounded-xl border border-border/70 bg-background/40 px-4 py-3 text-[13.5px] text-muted-foreground">
+              <Trans>No tools match your search.</Trans>
+            </p>
+          ) : (
+            <div className="space-y-3">
+              <ul className="divide-y divide-border/60 rounded-xl border border-border/70">
+                {shownTools.map((tool) => (
+                  <li key={tool.name} className="space-y-1 px-4 py-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[14px] font-medium text-foreground">
+                        {mcpToolLabel(tool.name, server.slug)}
+                      </span>
+                      {tool.readOnly === true ? (
+                        <Badge variant="secondary" className="h-5 px-2 text-[11px] font-normal">
+                          <Trans>Read-only</Trans>
+                        </Badge>
+                      ) : null}
+                      <code className="font-mono text-[11.5px] text-muted-foreground">
+                        {tool.name}
+                      </code>
+                    </div>
+                    {tool.description ? (
+                      <p className="line-clamp-2 text-[12.5px] text-muted-foreground">
+                        {tool.description}
+                      </p>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+              {filteredTools.length > shownTools.length ? (
+                <div className="flex justify-center">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setShowAllMcpTools(true)}
+                  >
+                    <Plural
+                      value={filteredTools.length}
+                      one="Show all # tool"
+                      other="Show all # tools"
+                    />
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+          )}
+        </section>
+      </div>
+    );
+  }
+
   function renderCuratedMcpCard(preset: CuratedRemoteMcpPreset) {
     const existing = findServerForCuratedPreset(preset, mcpServers);
     const connected = Boolean(
@@ -1507,22 +2013,30 @@ export function PluginsOverlay({
       <div
         key={preset.id}
         data-testid={`curated-mcp-card-${preset.id}`}
-        className="flex min-w-0 flex-col justify-center rounded-xl border border-border/70 bg-background/40 px-3.5 py-3"
+        className={`flex min-w-0 flex-col justify-center rounded-xl border border-border/70 bg-background/40 px-3.5 py-3 ${ROW_HOVER}`}
       >
         <div className="flex min-w-0 items-center gap-3">
-          <RemoteMcpBrandIcon id={preset.id} />
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[15px] font-medium text-foreground">{preset.name}</div>
-            <p className="line-clamp-2 text-[13px] text-muted-foreground">
-              {connected ? (
-                <Trans>Connected</Trans>
-              ) : reconnectRequired ? (
-                <Trans>Reconnect required</Trans>
-              ) : (
-                curatedMcpDescription(preset.id)
-              )}
-            </p>
-          </div>
+          <button
+            type="button"
+            className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={() =>
+              openMcpDetail({ kind: "preset", presetId: preset.id, returnTo: "browse" })
+            }
+          >
+            <RemoteMcpBrandIcon id={preset.id} />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-[15px] font-medium text-foreground">{preset.name}</div>
+              <p className="line-clamp-2 text-[13px] text-muted-foreground">
+                {connected ? (
+                  <Trans>Connected</Trans>
+                ) : reconnectRequired ? (
+                  <Trans>Reconnect required</Trans>
+                ) : (
+                  curatedMcpDescription(preset.id)
+                )}
+              </p>
+            </div>
+          </button>
           {connected && existing ? (
             <div className="flex shrink-0 items-center gap-1.5">
               <AgentAccessControl
@@ -2033,7 +2547,11 @@ export function PluginsOverlay({
           className="flex min-w-0 flex-1 items-center gap-3 text-start focus-visible:outline-none"
           onClick={() => openPlugin(selection)}
         >
-          <PluginLogo name={selection.name} logo={selection.logo} site={selection.site} />
+          <PluginLogo
+            name={selection.name}
+            logo={selection.logo}
+            site={selection.site ?? mcpServerSiteOrigin(servers[0]?.endpoint)}
+          />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] font-medium">{selection.name}</span>
             <span className="block truncate text-[13px] text-muted-foreground">
@@ -2202,26 +2720,26 @@ export function PluginsOverlay({
                   <div
                     key={server.id}
                     data-testid="registered-mcp-server"
-                    className="flex min-w-0 items-center gap-3 rounded-xl px-2.5 py-2"
+                    className={`flex min-w-0 items-center gap-3 rounded-xl px-2.5 py-2 ${ROW_HOVER}`}
                   >
-                    <ConnectorIcon name={server.name} />
-                    <div className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-medium">{server.name}</span>
-                      <span className="block truncate text-[13px] text-muted-foreground">
-                        {!server.enabled ? (
-                          <Trans>Disabled</Trans>
-                        ) : server.oauthStatus === "reconnect" ? (
-                          <Trans>OAuth expired</Trans>
-                        ) : server.oauthStatus === "connected" ? (
-                          <Trans>OAuth connected</Trans>
-                        ) : server.hasSecret ? (
-                          <Trans>Credential saved</Trans>
-                        ) : (
-                          <Trans>No auth</Trans>
-                        )}
-                      </span>
-                      <McpServerHealthLine health={server.health} />
-                    </div>
+                    <button
+                      type="button"
+                      className="flex min-w-0 flex-1 items-center gap-3 text-start focus-visible:outline-none"
+                      onClick={() =>
+                        openMcpDetail({ kind: "server", serverId: server.id, returnTo: "manage" })
+                      }
+                    >
+                      <McpServerIcon server={server} />
+                      <div className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] font-medium">
+                          {server.name}
+                        </span>
+                        <span className="block truncate text-[13px] text-muted-foreground">
+                          {mcpServerAuthLabel(server)}
+                        </span>
+                        <McpServerHealthLine health={server.health} />
+                      </div>
+                    </button>
                     <div className="flex shrink-0 items-center gap-1.5">
                       {onOpenMcp &&
                       server.health.code === MCP_OAUTH_CLIENT_REQUIRED &&
@@ -2323,7 +2841,12 @@ export function PluginsOverlay({
                 <span aria-hidden className="flex -space-x-1.5">
                   {connectedMarks.map((mark) => (
                     <span key={mark.key} className="rounded-[9px] ring-2 ring-card">
-                      <BrandMark name={mark.name} logo={mark.logo} />
+                      <BrandMark
+                        name={mark.name}
+                        logo={mark.logo}
+                        presetId={mark.presetId}
+                        endpoint={mark.endpoint}
+                      />
                     </span>
                   ))}
                 </span>
@@ -2457,6 +2980,8 @@ export function PluginsOverlay({
             />
           ) : detailItem ? (
             renderDetail(detailItem)
+          ) : mcpDetail ? (
+            renderMcpDetail(mcpDetail)
           ) : view === "manage" ? (
             renderManage()
           ) : view === "github" ? (

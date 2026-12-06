@@ -44,6 +44,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ErrorNotice } from "../components/ErrorNotice";
 import type { AgentAccess } from "../components/integrations/agent-access";
 import { AgentAccessControl } from "../components/integrations/agent-access";
+import { McpServerIcon } from "../components/integrations/RemoteMcpBrandIcon";
 import {
   AvailabilityControl,
   reachesOtherSpaces,
@@ -858,19 +859,22 @@ export function McpServersOverlay({
         data-testid="mcp-server"
         className="flex items-start justify-between gap-3 py-3"
       >
-        <div className="min-w-0 space-y-0.5">
-          <div className="flex items-baseline gap-2">
-            <span className="truncate text-sm font-medium text-foreground">{server.name}</span>
-            {working && server.health.toolCount !== null ? (
-              <span className="shrink-0 text-xs text-muted-foreground">
-                <Plural value={server.health.toolCount} one="# tool" other="# tools" />
-              </span>
-            ) : null}
+        <div className="flex min-w-0 items-start gap-3">
+          <McpServerIcon server={server} />
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex items-baseline gap-2">
+              <span className="truncate text-sm font-medium text-foreground">{server.name}</span>
+              {working && server.health.toolCount !== null ? (
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  <Plural value={server.health.toolCount} one="# tool" other="# tools" />
+                </span>
+              ) : null}
+            </div>
+            <p className="truncate text-xs text-muted-foreground">
+              {server.endpoint ?? server.command ?? server.slug}
+            </p>
+            <McpServerHealthLine health={server.health} checking={testing} />
           </div>
-          <p className="truncate text-xs text-muted-foreground">
-            {server.endpoint ?? server.command ?? server.slug}
-          </p>
-          <McpServerHealthLine health={server.health} checking={testing} />
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {server.installId ? null : (

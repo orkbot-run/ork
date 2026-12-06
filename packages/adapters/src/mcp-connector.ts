@@ -14,6 +14,7 @@ import {
   TemporarilyUnavailableError,
   TooManyRequestsError,
 } from "@modelcontextprotocol/sdk/server/auth/errors.js";
+import type { Tool as McpToolDefinition } from "@modelcontextprotocol/sdk/types.js";
 import { McpError } from "@modelcontextprotocol/sdk/types.js";
 import type {
   AdapterContext,
@@ -813,19 +814,19 @@ export class McpConnector implements ConnectorProvider {
     return promise;
   }
 
-  private async runProbe(
+  private async inspectServerTools(
     server: McpServer,
     context: AdapterContext,
     key: string,
-  ): Promise<McpServerHealthUpdate> {
+    fresh: boolean,
+  ): Promise<{ listed: McpDiscoveryResult<McpToolDefinition>; secrets: string[] }> {
     let secrets: string[] = [];
-    let update: McpServerHealthUpdate;
     // A process this one already runs (or is starting) answers; never launch a second.
     const shared =
       this.sessions.get(key)?.revision === server.revision ||
       this.connecting.get(key)?.revision === server.revision;
     try {
-      let listed: McpDiscoveryResult<unknown>;
+      let listed: McpDiscoveryResult<McpToolDefinition>;
       if (shared) {
         listed = await this.withSession(server, context, (session) => {
           const material = this.sessions.get(key)?.material;
@@ -836,7 +837,7 @@ export class McpConnector implements ConnectorProvider {
           return session.listTools({
             signal: context.signal,
             discoveryLimits: this.discoveryLimits,
-            fresh: true,
+            fresh,
           });
         });
       } else {
@@ -851,6 +852,22 @@ export class McpConnector implements ConnectorProvider {
           await closeEntry(connected).catch(() => undefined);
         }
       }
+      return { listed, secrets };
+    } catch (error) {
+      // Like discovery: a shared session that cannot list its tools is dropped.
+      if (shared) await this.evict(key).catch(() => undefined);
+      throw new Error(sanitizeConnectorError(error, secrets));
+    }
+  }
+
+  private async runProbe(
+    server: McpServer,
+    context: AdapterContext,
+    key: string,
+  ): Promise<McpServerHealthUpdate> {
+    let update: McpServerHealthUpdate;
+    try {
+      const { listed } = await this.inspectServerTools(server, context, key, true);
       this.unavailable.delete(key);
       this.discoveryBackoff.delete(key);
       update = {
@@ -859,12 +876,47 @@ export class McpConnector implements ConnectorProvider {
         toolCount: listed.tools.length,
       };
     } catch (error) {
-      // Like discovery: a shared session that cannot list its tools is dropped.
-      if (shared) await this.evict(key).catch(() => undefined);
-      update = { status: "error", message: sanitizeConnectorError(error, secrets) };
+      update = {
+        status: "error",
+        message: error instanceof Error ? error.message : sanitizeConnectorError(error),
+      };
     }
     await this.recordHealth(server.id, update, { force: true });
     return update;
+  }
+
+  /** Return tool names and descriptions for the integration detail view without keeping a new session open. */
+  async listServerTools(
+    server: McpServer,
+    context: { spaceId: string; userId: string; signal?: AbortSignal },
+  ): Promise<Array<{ name: string; description: string; readOnly?: boolean }>> {
+    const timeoutMs =
+      this.options.discoveryTimeoutMs && this.options.discoveryTimeoutMs > 0
+        ? this.options.discoveryTimeoutMs
+        : DEFAULT_MCP_DISCOVERY_TIMEOUT_MS;
+    const adapterContext: AdapterContext = {
+      operationId: `mcp-tools-${server.id}`,
+      traceId: `mcp-tools-${server.id}`,
+      spaceId: context.spaceId,
+      userId: context.userId,
+      signal: combineSignals(context.signal, AbortSignal.timeout(timeoutMs)),
+    };
+    const key = this.sessionKey(server, adapterContext);
+    const { listed } = await this.inspectServerTools(server, adapterContext, key, false);
+    this.unavailable.delete(key);
+    this.discoveryBackoff.delete(key);
+    void this.recordHealth(server.id, {
+      status: "ok",
+      message: mcpDiscoveryMessage(listed.diagnostic),
+      toolCount: listed.tools.length,
+    });
+    return listed.tools.map((tool) => ({
+      name: tool.name,
+      description: tool.description ?? "",
+      ...(tool.annotations?.readOnlyHint !== undefined
+        ? { readOnly: tool.annotations.readOnlyHint }
+        : {}),
+    }));
   }
 
   /**

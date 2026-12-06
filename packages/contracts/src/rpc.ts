@@ -1261,6 +1261,16 @@ export const appContract = {
       remove: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
       /** Launch the server once (installing a stdio package if needed), list its tools, close it. */
       test: oc.input(z.object({ id: Id })).output(McpServerSchema),
+      /** List tools currently exposed by an MCP server for the integration detail view. */
+      tools: oc.input(z.object({ id: Id })).output(
+        z.array(
+          z.object({
+            name: z.string(),
+            description: z.string(),
+            readOnly: z.boolean().optional(),
+          }),
+        ),
+      ),
       /** Which agents can use the server: all of them, or only `botIds`. */
       agents: oc
         .input(z.object({ id: Id, allBots: z.boolean(), botIds: z.array(Id).max(500).default([]) }))

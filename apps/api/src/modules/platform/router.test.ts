@@ -2979,6 +2979,62 @@ describe("MCP server health", () => {
       expect(complete).toHaveBeenCalledTimes(1);
       expect(h.probe).toHaveBeenCalledTimes(1);
     });
+
+    it("lists tools for an authorized connected server and hides errors or pending OAuth", async () => {
+      const listServerTools = vi
+        .fn()
+        .mockResolvedValue([
+          { name: "notion_search", description: "Search pages", readOnly: true },
+        ]);
+      const h = harness({
+        row: baseRow({ transport: "streamable_http", endpoint: "https://mcp.example.test/mcp" }),
+        oauth: { status: "connected", clientId: null, credential: true },
+      });
+      Object.assign(h.deps, {
+        mcp: { probe: h.probe, listServerTools },
+      });
+      const client = createRouterClient(createRouter(h.deps), {
+        context: {
+          actor: {
+            spaceId: "workspace-1",
+            userId: "owner-1",
+            email: "owner@orkbot.test",
+            isDeploymentOwner: true,
+          },
+        } as never,
+      });
+
+      await expect(client.mcp.servers.tools({ id: "server-1" })).resolves.toEqual([
+        { name: "notion_search", description: "Search pages", readOnly: true },
+      ]);
+      expect(listServerTools).toHaveBeenCalledTimes(1);
+
+      listServerTools.mockRejectedValueOnce(new Error("upstream offline"));
+      await expect(client.mcp.servers.tools({ id: "server-1" })).resolves.toEqual([]);
+
+      await expect(client.mcp.servers.tools({ id: "missing-server" })).rejects.toThrow();
+
+      const hReconnect = harness({
+        row: baseRow({ transport: "streamable_http", endpoint: "https://mcp.example.test/mcp" }),
+        oauth: { status: "reconnect", clientId: null, credential: false },
+      });
+      const skippedTools = vi.fn();
+      Object.assign(hReconnect.deps, {
+        mcp: { probe: hReconnect.probe, listServerTools: skippedTools },
+      });
+      const reconnectClient = createRouterClient(createRouter(hReconnect.deps), {
+        context: {
+          actor: {
+            spaceId: "workspace-1",
+            userId: "owner-1",
+            email: "owner@orkbot.test",
+            isDeploymentOwner: true,
+          },
+        } as never,
+      });
+      await expect(reconnectClient.mcp.servers.tools({ id: "server-1" })).resolves.toEqual([]);
+      expect(skippedTools).not.toHaveBeenCalled();
+    });
   });
 });
 

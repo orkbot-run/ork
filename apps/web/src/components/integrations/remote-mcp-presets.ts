@@ -94,6 +94,33 @@ export function findServerForCuratedPreset(
   return servers.find((server) => !server.installId && server.slug === preset.slug);
 }
 
+/** Find a curated remote MCP preset matching a standalone MCP server record. */
+export function findCuratedPresetForServer(
+  server: Pick<McpServer, "endpoint" | "slug" | "installId">,
+): CuratedRemoteMcpPreset | undefined {
+  if (server.installId) return undefined;
+  const normalized = normalizeMcpEndpoint(server.endpoint);
+  if (normalized) {
+    const byEndpoint = CURATED_REMOTE_MCP_PRESETS.find(
+      (preset) => normalizeMcpEndpoint(preset.endpoint) === normalized,
+    );
+    if (byEndpoint) return byEndpoint;
+  }
+  return CURATED_REMOTE_MCP_PRESETS.find((preset) => preset.slug === server.slug);
+}
+
+/** Extract an HTTP(S) origin from a remote MCP endpoint for favicon resolution. */
+export function mcpServerSiteOrigin(endpoint: string | null | undefined): string | null {
+  const trimmed = endpoint?.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.origin : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Match a curated remote MCP preset against a search query. */
 export function matchesCuratedMcpQuery(preset: CuratedRemoteMcpPreset, query: string): boolean {
   const trimmed = query.trim().toLowerCase();

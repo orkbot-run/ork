@@ -81,6 +81,11 @@ msgstr ""
 msgid "{0, plural, one {# tool} other {# tools}}"
 msgstr ""
 
+#. placeholder {0}: filteredTools.length
+#: src/pages/PluginsOverlay.tsx
+msgid "{0, plural, one {Show all # tool} other {Show all # tools}}"
+msgstr ""
+
 #. placeholder {0}: pinned.length
 #: src/pages/model-settings/space-bots-model.tsx
 msgid "{0, plural, one {Switch # bot to the space default?} other {Switch # bots to the space default?}}"
@@ -1190,6 +1195,10 @@ msgstr ""
 msgid "Available to shell commands as {commandVariable}"
 msgstr "Shell 命令可透過 {commandVariable} 使用"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Available tools"
+msgstr ""
+
 #. placeholder {0}: index + 1
 #: src/pages/shell/avatar-studio-popover.tsx
 msgid "Avatar {0}"
@@ -1633,6 +1642,7 @@ msgstr ""
 #: src/components/ComputersUnavailableHint.tsx
 #: src/components/DesktopUpdates.tsx
 #: src/pages/HostComputerPrompt.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Checking…"
 msgstr "正在檢查…"
 
@@ -2004,6 +2014,7 @@ msgid "Confirm password"
 msgstr "確認密碼"
 
 #: src/components/integrations/plugin-marketplace.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Confirm removal"
 msgstr ""
 
@@ -2097,9 +2108,17 @@ msgstr "連線 OAuth"
 msgid "Connect organization models"
 msgstr ""
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect this integration to inspect its available tools."
+msgstr ""
+
 #: src/lib/agent-import-errors.ts
 msgid "Connect this model's provider first."
 msgstr "請先連結此模型的供應商。"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect your bots to tools and context exposed by this MCP server."
+msgstr ""
 
 #: src/pages/MailSettingsPanel.tsx
 msgid "Connect your IMAP and SMTP email accounts so bots and Ork's built-in Mail MCP server can read, triage, draft, and send emails across multiple mailboxes."
@@ -2344,6 +2363,11 @@ msgstr "無法變更誰可以檢視此頁面。請再試一次。"
 msgid "Could not change workspace access."
 msgstr ""
 
+#. placeholder {0}: server.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not check {0}"
+msgstr ""
+
 #: src/components/ProtocolRecovery.tsx
 msgid "Could not check server compatibility."
 msgstr ""
@@ -2393,6 +2417,7 @@ msgstr "無法連線"
 
 #. placeholder {0}: preset.name
 #. placeholder {0}: registration.name
+#. placeholder {0}: server.name
 #: src/pages/MemorySettingsOverlay.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not connect {0}"
@@ -2497,6 +2522,11 @@ msgstr "無法刪除此成品。"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Could not delete workspace."
+msgstr ""
+
+#. placeholder {0}: server.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not disconnect {0}"
 msgstr ""
 
 #: src/pages/PluginsOverlay.tsx
@@ -2750,6 +2780,11 @@ msgstr ""
 #: src/pages/ScratchpadSection.tsx
 msgid "Could not remove"
 msgstr "無法移除"
+
+#. placeholder {0}: server.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not remove {0}"
+msgstr ""
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not remove connector"
@@ -3508,6 +3543,7 @@ msgstr "已中斷連結 {disconnectName}。"
 
 #: src/pages/MemorySettingsOverlay.tsx
 #: src/pages/ModelSettingsOverlay.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Disconnecting…"
 msgstr "正在中斷…"
@@ -3993,6 +4029,10 @@ msgstr "篩選機器人"
 #: src/pages/Artifacts.tsx
 msgid "Filter by date"
 msgstr "依日期篩選"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Filter tools"
+msgstr ""
 
 #: src/pages/Artifacts.tsx
 #: src/pages/shell/shell-sidebar.tsx
@@ -4771,6 +4811,10 @@ msgstr ""
 #: src/pages/shell/computer-card.tsx
 msgid "Loading preview…"
 msgstr "正在載入預覽…"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Loading tools…"
+msgstr ""
 
 #: src/pages/UsageSettingsPanel.tsx
 msgid "Loading usage"
@@ -5655,6 +5699,14 @@ msgstr "尚無工作項目"
 msgid "No tools found."
 msgstr "找不到工具。"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "No tools match your search."
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "No tools reported by this server."
+msgstr ""
+
 #: src/pages/shell/meetings.tsx
 msgid "No transcript yet. It will appear after processing."
 msgstr ""
@@ -6411,6 +6463,10 @@ msgstr "表情回應"
 msgid "Read replies aloud"
 msgstr "朗讀回覆"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Read-only"
+msgstr ""
+
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/import-status.ts
 msgid "Ready"
@@ -6458,6 +6514,10 @@ msgstr "重新連線"
 #: src/pages/McpServersOverlay.tsx
 msgid "Reconnect OAuth"
 msgstr "重新連線 OAuth"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Reconnect or test this server to inspect its available tools."
+msgstr ""
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Reconnect required"
@@ -7995,6 +8055,7 @@ msgstr ""
 
 #: src/components/teach/SkillDraftCard.tsx
 #: src/pages/MailSettingsPanel.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Test"
 msgstr "測試"
 

@@ -1006,3 +1006,100 @@ it("filters curated MCP presets when searching by keyword and shows inline Confi
   await act(async () => configureBtn!.click());
   expect(onOpenMcp).toHaveBeenCalledWith("srv-stripe-1");
 });
+
+it("shows brand icons for standalone MCP servers and opens the detail page with available tools", async () => {
+  const connectedNotion = {
+    id: "srv-notion-1",
+    name: "Notion",
+    slug: "notion",
+    transport: "streamable_http",
+    endpoint: "https://mcp.notion.com/mcp",
+    installId: null,
+    allBots: true,
+    availability: "space",
+    enabled: true,
+    oauthStatus: "connected",
+    hasSecret: true,
+    hasArgs: false,
+    headerKeys: [],
+    envKeys: [],
+    fileKeys: [],
+    verbatimResults: false,
+    health: { status: "ok", message: null, toolCount: 15, checkedAt: "2026-01-01" },
+    createdAt: "2026-01-01",
+  };
+  const notionTools = Array.from({ length: 14 }, (_, index) => ({
+    name: index === 0 ? "notion_search" : `notion_action_${index}`,
+    description: index === 0 ? "Search Notion workspace pages" : `Run action ${index}`,
+    readOnly: index === 0,
+  }));
+  const original = state.call.getMockImplementation()!;
+  state.call.mockImplementation(async (path: string, input: unknown) => {
+    if (path === "mcp/servers/list") return [connectedNotion];
+    if (path === "mcp/servers/tools") return notionTools;
+    return original(path, input);
+  });
+
+  await render({ onOpenMcp: vi.fn() });
+
+  const connectedBtn = [...container.querySelectorAll("button")].find((node) =>
+    node.textContent?.includes("connected"),
+  );
+  expect(connectedBtn).toBeDefined();
+  await act(async () => connectedBtn!.click());
+
+  const row = container.querySelector('[data-testid="registered-mcp-server"]');
+  expect(row?.querySelector("svg")).not.toBeNull();
+  const rowButton = row?.querySelector("button");
+  expect(rowButton).toBeDefined();
+
+  await act(async () => rowButton!.click());
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+  const detail = container.querySelector('[data-testid="mcp-detail"]');
+  expect(detail).not.toBeNull();
+  expect(detail?.textContent).toContain("Search, read, and update Notion pages and databases.");
+  expect(state.call).toHaveBeenCalledWith("mcp/servers/tools", { id: "srv-notion-1" });
+
+  const toolsSection = container.querySelector('[data-testid="mcp-detail-tools"]');
+  expect(toolsSection?.textContent).toContain("Available tools");
+  expect(toolsSection?.textContent).toContain("14");
+  expect(toolsSection?.textContent).toContain("Search Notion workspace pages");
+  expect(toolsSection?.textContent).toContain("Read-only");
+
+  const filterInput = container.querySelector('input[aria-label="Filter tools"]');
+  expect(filterInput).toBeInstanceOf(HTMLInputElement);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+      filterInput,
+      "search",
+    );
+    filterInput!.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(toolsSection?.textContent).toContain("notion_search");
+  expect(toolsSection?.textContent).not.toContain("notion_action_13");
+
+  const backBtn = detail?.querySelector('button[aria-label="Back"]');
+  expect(backBtn).toBeInstanceOf(HTMLButtonElement);
+  await act(async () => (backBtn as HTMLButtonElement).click());
+  expect(container.querySelector('[data-testid="integrations-manage"]')).not.toBeNull();
+});
+
+it("opens the MCP detail page when clicking a curated MCP card body on browse", async () => {
+  await render();
+  const card = container.querySelector('[data-testid="curated-mcp-card-linear"]');
+  const cardBtn = card?.querySelector("button");
+  expect(cardBtn).toBeDefined();
+  await act(async () => cardBtn!.click());
+
+  const detail = container.querySelector('[data-testid="mcp-detail"]');
+  expect(detail).not.toBeNull();
+  expect(detail?.textContent).toContain("Track and update Linear issues, projects, and cycles.");
+  expect(detail?.textContent).toContain("Connect this integration to inspect its available tools.");
+
+  const backBtn = detail?.querySelector('button[aria-label="Back"]');
+  await act(async () => (backBtn as HTMLButtonElement).click());
+  expect(container.querySelector('[data-testid="curated-mcp-integrations"]')).not.toBeNull();
+});

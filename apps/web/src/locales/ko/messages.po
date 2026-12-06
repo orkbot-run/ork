@@ -80,6 +80,11 @@ msgstr ""
 msgid "{0, plural, one {# tool} other {# tools}}"
 msgstr ""
 
+#. placeholder {0}: filteredTools.length
+#: src/pages/PluginsOverlay.tsx
+msgid "{0, plural, one {Show all # tool} other {Show all # tools}}"
+msgstr ""
+
 #. placeholder {0}: pinned.length
 #: src/pages/model-settings/space-bots-model.tsx
 msgid "{0, plural, one {Switch # bot to the space default?} other {Switch # bots to the space default?}}"
@@ -1189,6 +1194,10 @@ msgstr ""
 msgid "Available to shell commands as {commandVariable}"
 msgstr "셸 명령에서 {commandVariable}(으)로 사용 가능"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Available tools"
+msgstr ""
+
 #. placeholder {0}: index + 1
 #: src/pages/shell/avatar-studio-popover.tsx
 msgid "Avatar {0}"
@@ -1632,6 +1641,7 @@ msgstr ""
 #: src/components/ComputersUnavailableHint.tsx
 #: src/components/DesktopUpdates.tsx
 #: src/pages/HostComputerPrompt.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Checking…"
 msgstr "확인 중…"
 
@@ -2003,6 +2013,7 @@ msgid "Confirm password"
 msgstr "비밀번호 확인"
 
 #: src/components/integrations/plugin-marketplace.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Confirm removal"
 msgstr ""
 
@@ -2096,9 +2107,17 @@ msgstr "OAuth 연결"
 msgid "Connect organization models"
 msgstr ""
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect this integration to inspect its available tools."
+msgstr ""
+
 #: src/lib/agent-import-errors.ts
 msgid "Connect this model's provider first."
 msgstr "먼저 이 모델의 제공자를 연결하세요."
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect your bots to tools and context exposed by this MCP server."
+msgstr ""
 
 #: src/pages/MailSettingsPanel.tsx
 msgid "Connect your IMAP and SMTP email accounts so bots and Ork's built-in Mail MCP server can read, triage, draft, and send emails across multiple mailboxes."
@@ -2343,6 +2362,11 @@ msgstr "이 페이지를 볼 수 있는 사람을 변경하지 못했습니다. 
 msgid "Could not change workspace access."
 msgstr ""
 
+#. placeholder {0}: server.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not check {0}"
+msgstr ""
+
 #: src/components/ProtocolRecovery.tsx
 msgid "Could not check server compatibility."
 msgstr ""
@@ -2392,6 +2416,7 @@ msgstr "연결하지 못했습니다."
 
 #. placeholder {0}: preset.name
 #. placeholder {0}: registration.name
+#. placeholder {0}: server.name
 #: src/pages/MemorySettingsOverlay.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not connect {0}"
@@ -2496,6 +2521,11 @@ msgstr ""
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Could not delete workspace."
+msgstr ""
+
+#. placeholder {0}: server.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not disconnect {0}"
 msgstr ""
 
 #: src/pages/PluginsOverlay.tsx
@@ -2749,6 +2779,11 @@ msgstr ""
 #: src/pages/ScratchpadSection.tsx
 msgid "Could not remove"
 msgstr "삭제하지 못했습니다."
+
+#. placeholder {0}: server.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not remove {0}"
+msgstr ""
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not remove connector"
@@ -3507,6 +3542,7 @@ msgstr "{disconnectName} 연결을 해제했습니다."
 
 #: src/pages/MemorySettingsOverlay.tsx
 #: src/pages/ModelSettingsOverlay.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Disconnecting…"
 msgstr "연결 해제 중…"
@@ -3991,6 +4027,10 @@ msgstr ""
 
 #: src/pages/Artifacts.tsx
 msgid "Filter by date"
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Filter tools"
 msgstr ""
 
 #: src/pages/Artifacts.tsx
@@ -4770,6 +4810,10 @@ msgstr ""
 #: src/pages/shell/computer-card.tsx
 msgid "Loading preview…"
 msgstr "미리보기를 불러오는 중…"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Loading tools…"
+msgstr ""
 
 #: src/pages/UsageSettingsPanel.tsx
 msgid "Loading usage"
@@ -5654,6 +5698,14 @@ msgstr ""
 msgid "No tools found."
 msgstr "도구를 찾을 수 없습니다."
 
+#: src/pages/PluginsOverlay.tsx
+msgid "No tools match your search."
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "No tools reported by this server."
+msgstr ""
+
 #: src/pages/shell/meetings.tsx
 msgid "No transcript yet. It will appear after processing."
 msgstr ""
@@ -6410,6 +6462,10 @@ msgstr "반응"
 msgid "Read replies aloud"
 msgstr "답변을 자동으로 읽기"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Read-only"
+msgstr ""
+
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/import-status.ts
 msgid "Ready"
@@ -6457,6 +6513,10 @@ msgstr ""
 #: src/pages/McpServersOverlay.tsx
 msgid "Reconnect OAuth"
 msgstr "OAuth 다시 연결"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Reconnect or test this server to inspect its available tools."
+msgstr ""
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Reconnect required"
@@ -7994,6 +8054,7 @@ msgstr ""
 
 #: src/components/teach/SkillDraftCard.tsx
 #: src/pages/MailSettingsPanel.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Test"
 msgstr "시험 실행"
 
