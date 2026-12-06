@@ -13,7 +13,7 @@
   "dependencies": {
     "@orkbot/contracts": "workspace:*",
     "@orkbot/core": "workspace:*",
-    "ws": "8.22.0"
+    "ws": "8.23.0"
   },
   "devDependencies": {
     "@types/node": "24.19.2",
