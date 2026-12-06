@@ -2020,6 +2020,7 @@ msgstr "URL'nin bu tarayıcı oturumundan erişilebilir olduğunu doğrula, sonr
 #: src/pages/model-settings/server-ai-account-form.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/PaymentWalletSettingsPanel.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/shell/message-cards.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Connect"
@@ -2151,6 +2152,7 @@ msgstr ""
 #: src/pages/memory-providers/HonchoSettingsForm.tsx
 #: src/pages/memory-providers/SerenitySettingsForm.tsx
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/shell/message-cards.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Connecting…"
@@ -2388,8 +2390,10 @@ msgstr ""
 msgid "Could not connect"
 msgstr "Bağlanılamadı"
 
+#. placeholder {0}: preset.name
 #. placeholder {0}: registration.name
 #: src/pages/MemorySettingsOverlay.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Could not connect {0}"
 msgstr "{0} bağlanamadı"
 
@@ -4435,6 +4439,14 @@ msgstr ""
 msgid "Inputs"
 msgstr "Girdiler"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Inspect Figma design files, frames, components, and Dev Mode context."
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Inspect Sentry errors, stack traces, and releases."
+msgstr ""
+
 #: src/components/SidebarFooter.tsx
 msgid "Install update"
 msgstr "Güncellemeyi yükle"
@@ -4823,6 +4835,10 @@ msgstr "Giriş"
 msgid "Logins"
 msgstr "Girişler"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Look up Stripe customers, payments, invoices, and subscriptions."
+msgstr ""
+
 #: src/pages/shell/agent-import.tsx
 msgid "Looks like it contains a key"
 msgstr "Bir anahtar içeriyor gibi görünüyor"
@@ -4976,6 +4992,10 @@ msgstr "İstek başına maksimum görüntü sayısı"
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Maximum output tokens"
 msgstr "Maksimum çıktı token sayısı"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "MCP apps"
+msgstr ""
 
 #: src/pages/memory-providers/SerenitySettingsForm.tsx
 msgid "MCP endpoint"
@@ -6370,6 +6390,10 @@ msgstr "Sağlayıcılar"
 msgid "Pull request"
 msgstr "Çekme isteği"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Query Supabase databases, inspect schemas, and manage projects."
+msgstr ""
+
 #: src/pages/ActivityList.tsx
 msgid "Queued"
 msgstr "Kuyrukta"
@@ -6433,6 +6457,10 @@ msgstr "Yeniden bağlan"
 #: src/pages/McpServersOverlay.tsx
 msgid "Reconnect OAuth"
 msgstr "OAuth'u yeniden bağla"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Reconnect required"
+msgstr ""
 
 #: src/App.tsx
 #: src/components/ComputerUpdateProgress.tsx
@@ -7233,6 +7261,10 @@ msgstr "Araç ara"
 #: src/pages/OrganizationVaultSettings.tsx
 msgid "Search Vault"
 msgstr "Kasada ara"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Search, read, and update Notion pages and databases."
+msgstr ""
 
 #. placeholder {0}: filters.query.trim()
 #: src/pages/ActivityList.tsx
@@ -8247,6 +8279,10 @@ msgstr "Bu sunucu tarayıcı yetkilendirmesi istemedi."
 msgid "This server is already connected. Disconnect it first to authorize again."
 msgstr "Bu sunucu zaten bağlı. Yeniden yetkilendirmek için önce bağlantısını kes."
 
+#: src/pages/PluginsOverlay.tsx
+msgid "This server requires an OAuth client ID or API key. Click Configure to finish setup."
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/run-error.ts
 msgid "This server's tool result does not fit the model. Turn off Keep tool results whole for that server, or choose another model."
@@ -8358,6 +8394,10 @@ msgstr "Araç adı"
 #: src/pages/shell/bot-panel.tsx
 msgid "Tools"
 msgstr "Araçlar"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Track and update Linear issues, projects, and cycles."
+msgstr ""
 
 #: src/components/composer/HoldToTalk.tsx
 msgid "Transcribing…"

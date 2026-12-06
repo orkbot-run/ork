@@ -2020,6 +2020,7 @@ msgstr "请确认此浏览器会话可以访问该 URL，然后重新测试。"
 #: src/pages/model-settings/server-ai-account-form.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/PaymentWalletSettingsPanel.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/shell/message-cards.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Connect"
@@ -2151,6 +2152,7 @@ msgstr ""
 #: src/pages/memory-providers/HonchoSettingsForm.tsx
 #: src/pages/memory-providers/SerenitySettingsForm.tsx
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/shell/message-cards.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Connecting…"
@@ -2388,8 +2390,10 @@ msgstr ""
 msgid "Could not connect"
 msgstr "无法连接"
 
+#. placeholder {0}: preset.name
 #. placeholder {0}: registration.name
 #: src/pages/MemorySettingsOverlay.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Could not connect {0}"
 msgstr "无法连接 {0}"
 
@@ -4435,6 +4439,14 @@ msgstr ""
 msgid "Inputs"
 msgstr "输入"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Inspect Figma design files, frames, components, and Dev Mode context."
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Inspect Sentry errors, stack traces, and releases."
+msgstr ""
+
 #: src/components/SidebarFooter.tsx
 msgid "Install update"
 msgstr "安装更新"
@@ -4823,6 +4835,10 @@ msgstr ""
 msgid "Logins"
 msgstr ""
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Look up Stripe customers, payments, invoices, and subscriptions."
+msgstr ""
+
 #: src/pages/shell/agent-import.tsx
 msgid "Looks like it contains a key"
 msgstr "似乎包含密钥"
@@ -4976,6 +4992,10 @@ msgstr "每次请求的最大图像数"
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Maximum output tokens"
 msgstr "最大输出 token 数"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "MCP apps"
+msgstr ""
 
 #: src/pages/memory-providers/SerenitySettingsForm.tsx
 msgid "MCP endpoint"
@@ -6370,6 +6390,10 @@ msgstr "提供方"
 msgid "Pull request"
 msgstr "拉取请求"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Query Supabase databases, inspect schemas, and manage projects."
+msgstr ""
+
 #: src/pages/ActivityList.tsx
 msgid "Queued"
 msgstr "排队中"
@@ -6433,6 +6457,10 @@ msgstr "重新连接"
 #: src/pages/McpServersOverlay.tsx
 msgid "Reconnect OAuth"
 msgstr "重新连接 OAuth"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Reconnect required"
+msgstr ""
 
 #: src/App.tsx
 #: src/components/ComputerUpdateProgress.tsx
@@ -7232,6 +7260,10 @@ msgstr "搜索工具"
 #: src/components/VaultSettings.tsx
 #: src/pages/OrganizationVaultSettings.tsx
 msgid "Search Vault"
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Search, read, and update Notion pages and databases."
 msgstr ""
 
 #. placeholder {0}: filters.query.trim()
@@ -8247,6 +8279,10 @@ msgstr "此服务器未请求浏览器授权。"
 msgid "This server is already connected. Disconnect it first to authorize again."
 msgstr "此服务器已连接。请先断开再重新授权。"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "This server requires an OAuth client ID or API key. Click Configure to finish setup."
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/run-error.ts
 msgid "This server's tool result does not fit the model. Turn off Keep tool results whole for that server, or choose another model."
@@ -8358,6 +8394,10 @@ msgstr "工具名称"
 #: src/pages/shell/bot-panel.tsx
 msgid "Tools"
 msgstr "工具"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Track and update Linear issues, projects, and cycles."
+msgstr ""
 
 #: src/components/composer/HoldToTalk.tsx
 msgid "Transcribing…"

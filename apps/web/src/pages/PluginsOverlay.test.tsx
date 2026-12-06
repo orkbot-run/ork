@@ -11,7 +11,10 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { PluginsOverlay } from "./PluginsOverlay";
 
-const state = vi.hoisted(() => ({ generation: 0, call: vi.fn() }));
+const state = vi.hoisted(() => ({ generation: 0, call: vi.fn(), connectMcpOauth: vi.fn() }));
+vi.mock("../lib/mcp-connect", () => ({
+  connectMcpOauth: (...args: unknown[]) => state.connectMcpOauth(...args),
+}));
 vi.mock("../lib/rpc", async () => {
   const { createORPCClient } = await import("@orpc/client");
   const rpc = createORPCClient({ call: (path, input) => state.call(path.join("/"), input) });
@@ -124,6 +127,7 @@ let client: QueryClient;
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   state.generation = 0;
+  state.connectMcpOauth.mockReset().mockResolvedValue("connected");
   state.call.mockReset().mockImplementation(async (path: string) => {
     if (path === "connections/catalogSnapshot")
       return { items: [item], providers: [{ id: item.connectorId, status: "ready" }] };
@@ -785,4 +789,220 @@ it("falls back to a compact Manage button when native Gmail connect is unavailab
     node.textContent?.includes("Manage"),
   );
   expect(manageBtn?.textContent).toBe("Manage");
+});
+
+it("renders all 6 curated remote MCP cards with colored icons", async () => {
+  await render();
+  const section = container.querySelector('[data-testid="curated-mcp-integrations"]');
+  expect(section).not.toBeNull();
+  for (const id of ["notion", "figma", "linear", "sentry", "stripe", "supabase"]) {
+    const card = section?.querySelector(`[data-testid="curated-mcp-card-${id}"]`);
+    expect(card).not.toBeNull();
+    expect(card?.querySelector("svg")).not.toBeNull();
+  }
+  expect(section?.querySelector('path[fill="#F24E1E"]')).not.toBeNull();
+  expect(section?.querySelector('path[fill="#3ECF8E"]')).not.toBeNull();
+});
+
+it("creates a remote MCP server on Notion Connect click and starts OAuth", async () => {
+  const createdNotion = {
+    id: "srv-notion-1",
+    name: "Notion",
+    slug: "notion",
+    transport: "streamable_http",
+    endpoint: "https://mcp.notion.com/mcp",
+    installId: null,
+    allBots: true,
+    availability: "space",
+    enabled: true,
+    oauthStatus: "connected",
+    hasSecret: true,
+    hasArgs: false,
+    headerKeys: [],
+    envKeys: [],
+    fileKeys: [],
+    verbatimResults: false,
+    health: { status: "ok", tools: [], checkedAt: "2026-01-01" },
+    createdAt: "2026-01-01",
+  };
+  let servers: unknown[] = [];
+  const original = state.call.getMockImplementation()!;
+  state.call.mockImplementation(async (path: string, input: unknown) => {
+    if (path === "mcp/servers/list") return servers;
+    if (path === "mcp/servers/create") {
+      servers = [createdNotion];
+      return createdNotion;
+    }
+    return original(path, input);
+  });
+  await render();
+  const card = container.querySelector('[data-testid="curated-mcp-card-notion"]');
+  const connectBtn = [...(card?.querySelectorAll("button") ?? [])].find(
+    (node) => node.textContent === "Connect",
+  );
+  expect(connectBtn).toBeDefined();
+  await act(async () => connectBtn!.click());
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(state.call).toHaveBeenCalledWith("mcp/servers/create", {
+    slug: "notion",
+    name: "Notion",
+    description: "Search, read, and update Notion pages and databases.",
+    transport: "streamable_http",
+    endpoint: "https://mcp.notion.com/mcp",
+    enabled: true,
+    headers: {},
+  });
+  expect(state.connectMcpOauth).toHaveBeenCalledWith("srv-notion-1");
+  expect(container.querySelector('[data-testid="curated-mcp-card-notion"]')?.textContent).toContain(
+    "Connected",
+  );
+});
+
+it("reuses an existing unconnected Figma server instead of creating a duplicate", async () => {
+  const existingFigma = {
+    id: "srv-figma-existing",
+    name: "Figma",
+    slug: "figma",
+    transport: "streamable_http",
+    endpoint: "https://mcp.figma.com/mcp",
+    installId: null,
+    allBots: true,
+    availability: "space",
+    enabled: true,
+    oauthStatus: "none",
+    hasSecret: false,
+    hasArgs: false,
+    headerKeys: [],
+    envKeys: [],
+    fileKeys: [],
+    verbatimResults: false,
+    health: { status: "error", code: "MCP_OAUTH_REQUIRED", message: "Sign in needed" },
+    createdAt: "2026-01-01",
+  };
+  const original = state.call.getMockImplementation()!;
+  state.call.mockImplementation(async (path: string, input: unknown) => {
+    if (path === "mcp/servers/list") return [existingFigma];
+    return original(path, input);
+  });
+  await render();
+  const card = container.querySelector('[data-testid="curated-mcp-card-figma"]');
+  const connectBtn = [...(card?.querySelectorAll("button") ?? [])].find(
+    (node) => node.textContent === "Connect",
+  );
+  expect(connectBtn).toBeDefined();
+  await act(async () => connectBtn!.click());
+  expect(state.call).not.toHaveBeenCalledWith("mcp/servers/create", expect.anything());
+  expect(state.connectMcpOauth).toHaveBeenCalledWith("srv-figma-existing");
+});
+
+it("shows Connected, bot access control, and Manage on an authenticated curated preset", async () => {
+  const onOpenMcp = vi.fn();
+  const connectedSentry = {
+    id: "srv-sentry-1",
+    name: "Sentry",
+    slug: "sentry",
+    transport: "streamable_http",
+    endpoint: "https://mcp.sentry.dev/mcp",
+    installId: null,
+    allBots: true,
+    availability: "space",
+    enabled: true,
+    oauthStatus: "connected",
+    hasSecret: true,
+    hasArgs: false,
+    headerKeys: [],
+    envKeys: [],
+    fileKeys: [],
+    verbatimResults: false,
+    health: { status: "ok", tools: [], checkedAt: "2026-01-01" },
+    createdAt: "2026-01-01",
+  };
+  const original = state.call.getMockImplementation()!;
+  state.call.mockImplementation(async (path: string, input: unknown) => {
+    if (path === "mcp/servers/list") return [connectedSentry];
+    return original(path, input);
+  });
+  await render({ onOpenMcp });
+  const card = container.querySelector('[data-testid="curated-mcp-card-sentry"]');
+  expect(card?.textContent).toContain("Connected");
+  const manageBtn = [...(card?.querySelectorAll("button") ?? [])].find(
+    (node) => node.textContent === "Manage",
+  );
+  expect(manageBtn).toBeDefined();
+  await act(async () => manageBtn!.click());
+  expect(onOpenMcp).toHaveBeenCalledWith("srv-sentry-1");
+});
+
+it("filters curated MCP presets when searching by keyword and shows inline Configure on client required error", async () => {
+  const onOpenMcp = vi.fn();
+  const createdStripe = {
+    id: "srv-stripe-1",
+    name: "Stripe",
+    slug: "stripe",
+    transport: "streamable_http",
+    endpoint: "https://mcp.stripe.com",
+    installId: null,
+    allBots: true,
+    availability: "space",
+    enabled: true,
+    oauthStatus: "none",
+    hasSecret: false,
+    hasArgs: false,
+    headerKeys: [],
+    envKeys: [],
+    fileKeys: [],
+    verbatimResults: false,
+    health: { status: "error", code: "MCP_OAUTH_CLIENT_REQUIRED", message: "Client ID required" },
+    createdAt: "2026-01-01",
+  };
+  const original = state.call.getMockImplementation()!;
+  state.call.mockImplementation(async (path: string, input: unknown) => {
+    if (path === "mcp/servers/list") return [createdStripe];
+    return original(path, input);
+  });
+  state.connectMcpOauth.mockRejectedValueOnce(
+    Object.assign(new Error("Needs OAuth client"), { code: "MCP_OAUTH_CLIENT_REQUIRED" }),
+  );
+  await render({ onOpenMcp });
+
+  const searchInput = container.querySelector('input[aria-label="Search apps"]');
+  expect(searchInput).toBeInstanceOf(HTMLInputElement);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+      searchInput,
+      "design",
+    );
+    searchInput!.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const searchSection = container.querySelector('[data-testid="curated-mcp-search-results"]');
+  expect(searchSection?.querySelector('[data-testid="curated-mcp-card-figma"]')).not.toBeNull();
+  expect(searchSection?.querySelector('[data-testid="curated-mcp-card-notion"]')).toBeNull();
+  expect(container.textContent).not.toContain("No apps match your search.");
+
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+      searchInput,
+      "stripe",
+    );
+    searchInput!.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const stripeCard = container.querySelector('[data-testid="curated-mcp-card-stripe"]');
+  const connectBtn = [...(stripeCard?.querySelectorAll("button") ?? [])].find(
+    (node) => node.textContent === "Connect",
+  );
+  await act(async () => connectBtn!.click());
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(stripeCard?.querySelector('[role="alert"]')?.textContent).toContain(
+    "This server requires an OAuth client ID or API key. Click Configure to finish setup.",
+  );
+  const configureBtn = [...(stripeCard?.querySelectorAll("button") ?? [])].find(
+    (node) => node.textContent === "Configure",
+  );
+  expect(configureBtn).toBeDefined();
+  await act(async () => configureBtn!.click());
+  expect(onOpenMcp).toHaveBeenCalledWith("srv-stripe-1");
 });

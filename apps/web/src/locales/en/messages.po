@@ -2020,6 +2020,7 @@ msgstr "Confirm the URL is reachable from this browser session, then test again.
 #: src/pages/model-settings/server-ai-account-form.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/PaymentWalletSettingsPanel.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/shell/message-cards.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Connect"
@@ -2151,6 +2152,7 @@ msgstr "Connecting server"
 #: src/pages/memory-providers/HonchoSettingsForm.tsx
 #: src/pages/memory-providers/SerenitySettingsForm.tsx
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/shell/message-cards.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Connecting…"
@@ -2388,8 +2390,10 @@ msgstr "Could not confirm the update"
 msgid "Could not connect"
 msgstr "Could not connect"
 
+#. placeholder {0}: preset.name
 #. placeholder {0}: registration.name
 #: src/pages/MemorySettingsOverlay.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Could not connect {0}"
 msgstr "Could not connect {0}"
 
@@ -4435,6 +4439,14 @@ msgstr "Input tokens"
 msgid "Inputs"
 msgstr "Inputs"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Inspect Figma design files, frames, components, and Dev Mode context."
+msgstr "Inspect Figma design files, frames, components, and Dev Mode context."
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Inspect Sentry errors, stack traces, and releases."
+msgstr "Inspect Sentry errors, stack traces, and releases."
+
 #: src/components/SidebarFooter.tsx
 msgid "Install update"
 msgstr "Install update"
@@ -4823,6 +4835,10 @@ msgstr "Login"
 msgid "Logins"
 msgstr "Logins"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Look up Stripe customers, payments, invoices, and subscriptions."
+msgstr "Look up Stripe customers, payments, invoices, and subscriptions."
+
 #: src/pages/shell/agent-import.tsx
 msgid "Looks like it contains a key"
 msgstr "Looks like it contains a key"
@@ -4976,6 +4992,10 @@ msgstr "Maximum images per request"
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Maximum output tokens"
 msgstr "Maximum output tokens"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "MCP apps"
+msgstr "MCP apps"
 
 #: src/pages/memory-providers/SerenitySettingsForm.tsx
 msgid "MCP endpoint"
@@ -6370,6 +6390,10 @@ msgstr "Providers"
 msgid "Pull request"
 msgstr "Pull request"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Query Supabase databases, inspect schemas, and manage projects."
+msgstr "Query Supabase databases, inspect schemas, and manage projects."
+
 #: src/pages/ActivityList.tsx
 msgid "Queued"
 msgstr "Queued"
@@ -6433,6 +6457,10 @@ msgstr "Reconnect"
 #: src/pages/McpServersOverlay.tsx
 msgid "Reconnect OAuth"
 msgstr "Reconnect OAuth"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Reconnect required"
+msgstr "Reconnect required"
 
 #: src/App.tsx
 #: src/components/ComputerUpdateProgress.tsx
@@ -7233,6 +7261,10 @@ msgstr "Search tools"
 #: src/pages/OrganizationVaultSettings.tsx
 msgid "Search Vault"
 msgstr "Search Vault"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Search, read, and update Notion pages and databases."
+msgstr "Search, read, and update Notion pages and databases."
 
 #. placeholder {0}: filters.query.trim()
 #: src/pages/ActivityList.tsx
@@ -8247,6 +8279,10 @@ msgstr "This server did not request browser authorization."
 msgid "This server is already connected. Disconnect it first to authorize again."
 msgstr "This server is already connected. Disconnect it first to authorize again."
 
+#: src/pages/PluginsOverlay.tsx
+msgid "This server requires an OAuth client ID or API key. Click Configure to finish setup."
+msgstr "This server requires an OAuth client ID or API key. Click Configure to finish setup."
+
 #. js-lingui-explicit-id
 #: src/lib/run-error.ts
 msgid "This server's tool result does not fit the model. Turn off Keep tool results whole for that server, or choose another model."
@@ -8358,6 +8394,10 @@ msgstr "Tool name"
 #: src/pages/shell/bot-panel.tsx
 msgid "Tools"
 msgstr "Tools"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Track and update Linear issues, projects, and cycles."
+msgstr "Track and update Linear issues, projects, and cycles."
 
 #: src/components/composer/HoldToTalk.tsx
 msgid "Transcribing…"
