@@ -260,6 +260,38 @@ test("buildDockerBuildArgs and buildRemoteComposeCommand format args and quoting
     directCmd,
     "cd '/srv/orkbot' && docker compose -f 'docker-compose.images.yml' up -d --pull never 'api'",
   );
+
+  const sshWithComputerCmd = buildRemoteComposeCommand({
+    mode: "ssh",
+    remoteDir: "/srv/orkbot",
+    composeFiles: ["docker-compose.images.yml"],
+    envFile: ".env",
+    services: ["api", "supervisor"],
+    sudo: true,
+    tag: "dev",
+    setTag: true,
+    withComputer: true,
+  });
+  assert.equal(
+    sshWithComputerCmd,
+    "cd '/srv/orkbot' && sudo env ORKBOT_IMAGE_TAG='dev' ORKBOT_COMPUTER_IMAGE_TAG='dev' docker compose --env-file '.env' -f 'docker-compose.images.yml' pull 'api' 'supervisor' && sudo env ORKBOT_IMAGE_TAG='dev' ORKBOT_COMPUTER_IMAGE_TAG='dev' docker compose --env-file '.env' -f 'docker-compose.images.yml' up -d 'api' 'supervisor'",
+  );
+
+  const directWithComputerCmd = buildRemoteComposeCommand({
+    mode: "ssh-direct",
+    remoteDir: "/srv/orkbot",
+    composeFiles: ["docker-compose.images.yml"],
+    envFile: ".env",
+    services: ["api", "supervisor"],
+    sudo: false,
+    tag: "dev-feature",
+    setTag: true,
+    withComputer: true,
+  });
+  assert.equal(
+    directWithComputerCmd,
+    "cd '/srv/orkbot' && ORKBOT_IMAGE_TAG='dev-feature' ORKBOT_COMPUTER_IMAGE_TAG='dev-feature' docker compose --env-file '.env' -f 'docker-compose.images.yml' up -d --pull never 'api' 'supervisor'",
+  );
 });
 
 test("CLI smoke checks for help, init-config, dry-run, reserved tag rejection, and ssh-direct", () => {
@@ -317,5 +349,32 @@ test("CLI smoke checks for help, init-config, dry-run, reserved tag rejection, a
   assert.match(directDryOut, /gunzip \| docker load/);
   assert.match(directDryOut, /--pull never/);
   assert.match(directDryOut, /sudo env ORKBOT_IMAGE_TAG='\\''dev'\\''/);
+  assert.doesNotMatch(directDryOut, /ORKBOT_COMPUTER_IMAGE_TAG=/);
   assert.doesNotMatch(directDryOut, /docker push /);
+
+  const withComputerDryOut = execFileSync(
+    "node",
+    [
+      SCRIPT_PATH,
+      "--dry-run",
+      "--with-computer",
+      "--ssh-direct",
+      "user@host.example",
+      "--remote-dir",
+      "/srv/orkbot",
+      "--set-tag",
+    ],
+    {
+      cwd: REPO_ROOT,
+      encoding: "utf8",
+    },
+  );
+  assert.match(
+    withComputerDryOut,
+    /docker save ghcr\.io\/orkbot-run\/ork\/app:dev ghcr\.io\/orkbot-run\/ork\/computer:dev/,
+  );
+  assert.match(
+    withComputerDryOut,
+    /ORKBOT_IMAGE_TAG='\\''dev'\\'' ORKBOT_COMPUTER_IMAGE_TAG='\\''dev'\\''/,
+  );
 });
