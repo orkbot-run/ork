@@ -1,5 +1,12 @@
+import type { ConnectorTool } from "@orkbot/adapter-kit";
 import { FLEET_WRITE_TOOL_NAMES } from "@orkbot/contracts";
 import { runReadsThreadHistory, toolRequiresExplicitApproval } from "@orkbot/core";
+import {
+  CATALOG_EXECUTE,
+  CATALOG_LOAD,
+  CATALOG_SEARCH,
+  UNAVAILABLE_CATALOG_TOOL,
+} from "./lazy-tool-catalog.js";
 import { MODEL_CANNOT_SEE_MESSAGE } from "./model-vision.js";
 import { replyGuidanceForOfferedTools } from "./run-replies.js";
 import type { UserComputerState } from "./run-tools-user-computer.js";
@@ -473,6 +480,134 @@ export function threadContextForRun<T extends { id?: string; role: string }>(
   return messagingChannelRun
     ? { ...context, summary: null, historyCompactedUpToSeq: null, includeSemanticRecall: false }
     : { ...context, includeSemanticRecall: true };
+}
+
+function sanitizePromptSourceLabel(label: string): string {
+  return label
+    .replace(/[\p{Cc}\p{Cf}]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+}
+
+type CatalogSourceCount = { group: string; count: number };
+
+function summarizeConnectorSources(
+  connectorTools: readonly ConnectorTool[],
+  connectorId: string,
+  defaultPrefix: string,
+): {
+  searchToolName?: string;
+  loadToolName: string;
+  executeToolName: string;
+  available: CatalogSourceCount[];
+  unavailable: string[];
+} {
+  const matching = connectorTools.filter((tool) => tool.route?.connectorId === connectorId);
+  const lazySearch = matching.find((tool) => tool.route?.toolName === CATALOG_SEARCH);
+  const loadToolName =
+    matching.find((tool) => tool.route?.toolName === CATALOG_LOAD)?.name ??
+    `${defaultPrefix}_load_tool`;
+  const executeToolName =
+    matching.find((tool) => tool.route?.toolName === CATALOG_EXECUTE)?.name ??
+    `${defaultPrefix}_execute_tool`;
+
+  const available: CatalogSourceCount[] = [];
+  const unavailable: string[] = [];
+
+  if (lazySearch) {
+    for (const source of lazySearch.route?.catalogSources ?? []) {
+      const group = sanitizePromptSourceLabel(source.group);
+      if (!group) continue;
+      if (source.unavailable) unavailable.push(group);
+      else if (source.count > 0) available.push({ group, count: source.count });
+    }
+  } else {
+    const groups = new Map<string, { count: number; hasUnavailable: boolean; hasReal: boolean }>();
+    for (const tool of matching) {
+      const rawGroup = tool.route?.catalogGroup ?? tool.route?.resourceId;
+      if (!rawGroup) continue;
+      const group = sanitizePromptSourceLabel(rawGroup);
+      if (!group) continue;
+      const entry = groups.get(group) ?? { count: 0, hasUnavailable: false, hasReal: false };
+      if (tool.route?.toolName === UNAVAILABLE_CATALOG_TOOL) {
+        entry.hasUnavailable = true;
+      } else {
+        entry.hasReal = true;
+        entry.count += 1;
+      }
+      groups.set(group, entry);
+    }
+    for (const [group, entry] of groups) {
+      if (entry.hasReal && entry.count > 0) available.push({ group, count: entry.count });
+      else if (entry.hasUnavailable) unavailable.push(group);
+    }
+  }
+
+  available.sort((a, b) => a.group.localeCompare(b.group));
+  unavailable.sort((a, b) => a.localeCompare(b));
+
+  return {
+    searchToolName: lazySearch?.name,
+    loadToolName,
+    executeToolName,
+    available,
+    unavailable,
+  };
+}
+
+function formatSourceCounts(sources: readonly CatalogSourceCount[]): string {
+  return sources
+    .map((source) => `${source.group} (${source.count} ${source.count === 1 ? "tool" : "tools"})`)
+    .join(", ");
+}
+
+/**
+ * Summarize all connected plugins, MCP servers, and API/MCP tool sources offered to the run
+ * so the system prompt never tells the model "No plugins are connected yet" while MCP/API
+ * connector tools (especially lazy catalog wrappers) are available.
+ */
+export function connectedIntegrationsLine(parts: {
+  connectedPlugins: ReadonlyArray<{ displayName: string; connectorId: string; provider: string }>;
+  connectorTools: readonly ConnectorTool[];
+}): string {
+  const lines: string[] = [];
+
+  if (parts.connectedPlugins.length > 0) {
+    lines.push(
+      `Connected plugins: ${parts.connectedPlugins.map((row) => `${row.displayName} (${row.connectorId}:${row.provider})`).join(", ")}. Prefer those plugin tools over the computer browser or web search when reading app data (repos, releases, mail, calendar, and similar).`,
+    );
+  }
+
+  const mcp = summarizeConnectorSources(parts.connectorTools, "mcp", "connectors");
+  if (mcp.available.length > 0) {
+    const list = formatSourceCounts(mcp.available);
+    lines.push(
+      mcp.searchToolName
+        ? `Connected MCP servers: ${list}. Use ${mcp.searchToolName} (pass group and/or query), ${mcp.loadToolName}, and ${mcp.executeToolName} to find, inspect, and run their tools. Prefer connected MCP tools over the computer browser or web search when working with those apps.`
+        : `Connected MCP servers: ${list}. Their tools are directly available in your tool list. Prefer connected MCP tools over the computer browser or web search when working with those apps.`,
+    );
+  }
+  if (mcp.unavailable.length > 0) {
+    lines.push(
+      `Unavailable MCP servers (assigned to you, failed to connect): ${mcp.unavailable.join(", ")}. Tell the user they failed to connect rather than saying they are not connected.`,
+    );
+  }
+
+  const installed = summarizeConnectorSources(parts.connectorTools, "installed", "installed");
+  if (installed.available.length > 0) {
+    const list = formatSourceCounts(installed.available);
+    lines.push(
+      installed.searchToolName
+        ? `Connected API/MCP tool sources: ${list}. Use ${installed.searchToolName} (pass group and/or query), ${installed.loadToolName}, and ${installed.executeToolName} to find, inspect, and run their tools.`
+        : `Connected API/MCP tool sources: ${list}.`,
+    );
+  }
+
+  if (lines.length > 0) return lines.join(" ");
+  if (parts.connectorTools.length > 0)
+    return "Connected app tools are available in your tool list.";
+  return "No plugins are connected yet.";
 }
 
 /** Profile fields the creation intro is asked to explain. Other runs keep the prior identity line. */

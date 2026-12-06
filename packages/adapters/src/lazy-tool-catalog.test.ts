@@ -16,6 +16,7 @@ import {
   SELECTED_SCHEMA_MAX_BYTES,
   searchCatalog,
   TOOL_SEARCH_LIMIT,
+  UNAVAILABLE_CATALOG_TOOL,
   uniquifyInstalledToolName,
 } from "./lazy-tool-catalog.js";
 
@@ -786,5 +787,59 @@ describe("lazy tool catalog", () => {
         { group: "hubspot", names: ["get_deal", "list_contacts"] },
       ]),
     ).toBe("gmail:\n  list, read, send\nhubspot:\n  get_deal, list_contacts");
+  });
+
+  it("marks unavailable sources cleanly on catalogSources and overflowing summaries", () => {
+    const notionTools = Array.from({ length: 77 }, (_, index) => ({
+      name: `mcp__notion__notion_workspace_operation_${index}`,
+      description: "Notion tool",
+      inputSchema: { type: "object", properties: {} },
+      route: {
+        connectorId: "mcp",
+        resourceId: "srv-notion",
+        toolName: `notion_workspace_operation_${index}`,
+        catalogGroup: "notion",
+      },
+    }));
+    const unavailableTools: ConnectorTool[] = [
+      {
+        name: "mcp__figma__unavailable",
+        description: "Figma failed",
+        inputSchema: { type: "object", properties: {} },
+        route: {
+          connectorId: "mcp",
+          resourceId: "srv-figma",
+          toolName: UNAVAILABLE_CATALOG_TOOL,
+          catalogGroup: "figma",
+        },
+      },
+      {
+        name: "mcp__sentry__unavailable",
+        description: "Sentry failed",
+        inputSchema: { type: "object", properties: {} },
+        route: {
+          connectorId: "mcp",
+          resourceId: "srv-sentry",
+          toolName: UNAVAILABLE_CATALOG_TOOL,
+          catalogGroup: "sentry",
+        },
+      },
+    ];
+    const [search] = lazyCatalogTools(
+      "connectors",
+      "mcp",
+      "MCP",
+      catalogEntries([...notionTools, ...unavailableTools]),
+    );
+    expect(search?.route?.catalogSources).toEqual([
+      { group: "figma", count: 0, unavailable: true },
+      { group: "notion", count: 77 },
+      { group: "sentry", count: 0, unavailable: true },
+    ]);
+    expect(search?.description).toContain(
+      "Sources: figma (unavailable), notion (77), sentry (unavailable)",
+    );
+    expect(search?.description).not.toContain(UNAVAILABLE_CATALOG_TOOL);
+    expect(search?.description).not.toContain("figma:\n");
   });
 });

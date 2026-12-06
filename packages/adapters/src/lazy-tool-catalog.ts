@@ -20,6 +20,8 @@ export const MAX_DESCRIPTION_LENGTH = 500;
 export const CATALOG_SEARCH = "__catalog_search";
 export const CATALOG_LOAD = "__catalog_load";
 export const CATALOG_EXECUTE = "__catalog_execute";
+/** Sentinel short tool name used for an assigned server whose discovery failed. */
+export const UNAVAILABLE_CATALOG_TOOL = "__orkbot_unavailable";
 
 export type CatalogEntry = { id: string; tool: ConnectorTool; group: string };
 
@@ -55,6 +57,11 @@ export function lazyCatalogTools(
   entries: CatalogEntry[] = [],
 ): ConnectorTool[] {
   const grouped = groupedNames(entries);
+  const catalogSources = grouped.map(({ group, names }) =>
+    isUnavailableGroup({ names })
+      ? { group, count: 0, unavailable: true as const }
+      : { group, count: names.length },
+  );
   const searchDescription =
     grouped.length > 0 && fitsNameIndexBudget(grouped)
       ? `Search connected ${label} tools. Empty query lists names by source. Pass group to expand one source.\n${formatNameIndexText(grouped)}`
@@ -80,7 +87,11 @@ export function lazyCatalogTools(
         },
       },
       readOnly: true,
-      route: { connectorId, toolName: CATALOG_SEARCH },
+      route: {
+        connectorId,
+        toolName: CATALOG_SEARCH,
+        ...(catalogSources.length > 0 ? { catalogSources } : {}),
+      },
     },
     {
       name: `${prefix}_load_tool`,
@@ -544,13 +555,21 @@ function listNames(entries: CatalogEntry[]): string[] {
   );
 }
 
-/** Overflowing sources still appear by name and count, with names for those that fit. */
+function isUnavailableGroup(group: { names: readonly string[] }): boolean {
+  return group.names.length === 1 && group.names[0] === UNAVAILABLE_CATALOG_TOOL;
+}
+
+/** Overflowing sources still appear by name and count, with names for healthy groups that fit. */
 function sourceSummaryText(groups: Array<{ group: string; names: string[] }>): string {
   if (groups.length === 0) return "";
-  const sources = groups.map(({ group, names }) => `${group} (${names.length})`).join(", ");
+  const sources = groups
+    .map(({ group, names }) =>
+      isUnavailableGroup({ names }) ? `${group} (unavailable)` : `${group} (${names.length})`,
+    )
+    .join(", ");
   const listed: Array<{ group: string; names: string[] }> = [];
   for (const group of groups) {
-    if (fitsNameIndexBudget([...listed, group])) listed.push(group);
+    if (!isUnavailableGroup(group) && fitsNameIndexBudget([...listed, group])) listed.push(group);
   }
   return listed.length > 0
     ? `\nSources: ${sources}\n${formatNameIndexText(listed)}`

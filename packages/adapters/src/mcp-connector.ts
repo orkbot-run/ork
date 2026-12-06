@@ -52,6 +52,7 @@ import {
   isLazyCatalogControlRoute,
   lazyCatalogTools,
   resolveCatalogCall,
+  UNAVAILABLE_CATALOG_TOOL,
 } from "./lazy-tool-catalog.js";
 import { closeMcpResource } from "./mcp-close.js";
 import type { McpDiscoveryLimits, McpDiscoveryResult } from "./mcp-discovery.js";
@@ -230,7 +231,7 @@ function recoveredSince(
 }
 
 /** Route name of the stand-in tool for an assigned server whose discovery failed. */
-const UNAVAILABLE_TOOL = "__orkbot_unavailable";
+const UNAVAILABLE_TOOL = UNAVAILABLE_CATALOG_TOOL;
 /** Skip rewriting an unchanged health observation more often than this. */
 const HEALTH_REWRITE_MS = 60_000;
 

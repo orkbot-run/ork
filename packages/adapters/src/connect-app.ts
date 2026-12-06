@@ -8,12 +8,17 @@ import { appConnectCard, matchAppCatalog, matchesAppConnection } from "@orkbot/c
 import type { PrismaClient, ThreadEvents } from "@orkbot/db";
 import {
   appendEventInTransaction,
+  availableInSpace,
   createThreadMessageInTransaction,
   THREAD_LOCK_TRANSACTION_OPTIONS,
 } from "@orkbot/db";
 import { legacyConnectorId } from "./connector-resolution.js";
 
 const RECENT_MESSAGES = 50;
+
+function normalizeAppKey(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, "");
+}
 
 /** Catalog data is the only source of card content; serialize dedupe with the message write. */
 export async function connectApp(
@@ -47,12 +52,44 @@ export async function connectApp(
       catalog.filter((item) => item.connected),
       app,
     ) ?? matchAppCatalog(catalog, app);
-  if (!entry) return { error: "No such app is available in the connector catalog." };
-  if (entry.connected)
+  if (entry?.connected)
     return {
       status: "connected",
       message: "This app is already connected and its tools are available.",
     };
+  const appKey = normalizeAppKey(app.trim());
+  const mcpServers =
+    appKey && deps.prisma.mcpServer?.findMany
+      ? await deps.prisma.mcpServer.findMany({
+          where: {
+            enabled: true,
+            ...availableInSpace(context),
+            AND: [{ OR: [{ allBots: true }, { assignments: { some: { botId: target.botId } } }] }],
+          },
+          select: { name: true, slug: true, healthStatus: true, healthMessage: true },
+        })
+      : [];
+  const mcpMatches = mcpServers.filter(
+    (server) => normalizeAppKey(server.slug) === appKey || normalizeAppKey(server.name) === appKey,
+  );
+  const healthyMcp = mcpMatches.find((server) => server.healthStatus !== "error");
+  if (healthyMcp) {
+    return {
+      status: "connected",
+      message: `${healthyMcp.name} is already connected as an MCP server (source "${healthyMcp.slug}") and its tools are available. If its tools are not listed directly, call connectors_search_tools with group "${healthyMcp.slug}".`,
+    };
+  }
+  if (!entry && mcpMatches[0]) {
+    const errored = mcpMatches[0];
+    const detail = errored.healthMessage
+      ?.replace(/[\p{Cc}\p{Cf}]+/gu, " ")
+      .trim()
+      .slice(0, 200);
+    return {
+      error: `MCP server "${errored.name}" is already configured for this bot, but is currently unavailable${detail ? ` (${detail})` : " (reconnect it in MCP settings)"}.`,
+    };
+  }
+  if (!entry) return { error: "No such app is available in the connector catalog." };
   const block = appConnectCard(entry);
   const committed = await deps.prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT id FROM threads WHERE id = ${target.threadId} FOR UPDATE`;

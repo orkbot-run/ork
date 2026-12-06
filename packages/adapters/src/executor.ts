@@ -178,6 +178,7 @@ import {
 import { APPROVED_EFFECT_REPLAY_ORDER, buildApprovalContinuation } from "./run-effects.js";
 import {
   BOT_DIRECTORY_LIMIT,
+  connectedIntegrationsLine,
   currentTurnMemoryBlock,
   dockerComputerToolInstruction,
   persistentComputerInstruction,
@@ -1956,10 +1957,10 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
           settleRunningHelpers: settleHelpers,
           stopHeartbeatAfterCompletion,
         };
-        const pluginLine =
-          connectedPlugins.length > 0
-            ? `Connected plugins: ${connectedPlugins.map((row) => `${row.displayName} (${row.connectorId}:${row.provider})`).join(", ")}. Prefer those plugin tools over the computer browser or web search when reading app data (repos, releases, mail, calendar, and similar).`
-            : "No plugins are connected yet.";
+        const pluginLine = connectedIntegrationsLine({
+          connectedPlugins,
+          connectorTools: strategicConnectorTools,
+        });
         const runSavedSkills = nonOwnerChatRun ? [] : savedSkills;
         const runAgentSkills = nonOwnerChatRun ? builtinAgentSkillCatalog() : agentSkills;
         const taughtSkillIndex = runSavedSkills.slice(0, 20);
