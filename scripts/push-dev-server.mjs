@@ -470,6 +470,7 @@ export function buildRemoteComposeCommand({
   sudo = false,
   tag,
   setTag = false,
+  withComputer = false,
 }) {
   if (!remoteDir) {
     throw new Error("remoteDir is required to build a remote docker compose command.");
@@ -483,6 +484,9 @@ export function buildRemoteComposeCommand({
   if (setTag && tag) {
     if (sudo) prefixParts.push("env");
     prefixParts.push(`ORKBOT_IMAGE_TAG=${shellQuote(tag)}`);
+    if (withComputer) {
+      prefixParts.push(`ORKBOT_COMPUTER_IMAGE_TAG=${shellQuote(tag)}`);
+    }
   }
 
   const composeArgs = ["docker", "compose"];
@@ -885,6 +889,7 @@ export async function main(argv = process.argv.slice(2)) {
           sudo: target.sudo,
           tag,
           setTag: target.setTag,
+          withComputer: options.withComputer,
         });
         console.log(`  ssh ${target.ssh} ${shellQuote(composeCmd)}`);
       }
@@ -951,6 +956,7 @@ export async function main(argv = process.argv.slice(2)) {
         sudo: target.sudo,
         tag,
         setTag: target.setTag,
+        withComputer: options.withComputer,
       });
       console.log(`\n--> Rolling out on ${target.ssh} (${target.remoteDir})...`);
       await runInherit("ssh", [target.ssh, composeCmd]);
@@ -959,6 +965,9 @@ export async function main(argv = process.argv.slice(2)) {
 
   console.log(`\nDone in ${formatSeconds(totalStart)}.`);
   console.log(`Server image tag: ORKBOT_IMAGE_TAG=${tag}`);
+  if (options.withComputer) {
+    console.log(`Computer image tag: ORKBOT_COMPUTER_IMAGE_TAG=${tag}`);
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
