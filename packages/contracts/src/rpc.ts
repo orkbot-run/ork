@@ -1291,18 +1291,26 @@ export const appContract = {
         .output(z.array(BotMcpServerSchema)),
     },
     oauth: {
-      begin: oc.input(z.object({ serverId: Id, redirectUri: z.string().url().optional() })).output(
-        z.discriminatedUnion("status", [
+      begin: oc
+        .input(
           z.object({
-            status: z.literal("authorization_required"),
-            sessionId: Id,
-            authorizationUrl: McpAuthorizationUrlSchema,
+            serverId: Id,
+            redirectUri: z.string().url().optional(),
+            loopbackPort: z.number().int().min(1024).max(65535).optional(),
           }),
-          z.object({
-            status: z.enum(["already_connected", "authorization_not_requested"]),
-          }),
-        ]),
-      ),
+        )
+        .output(
+          z.discriminatedUnion("status", [
+            z.object({
+              status: z.literal("authorization_required"),
+              sessionId: Id,
+              authorizationUrl: McpAuthorizationUrlSchema,
+            }),
+            z.object({
+              status: z.enum(["already_connected", "authorization_not_requested"]),
+            }),
+          ]),
+        ),
       complete: oc
         .input(z.object({ sessionId: Id, code: z.string().min(1), state: z.string().min(1) }))
         .output(z.object({ ok: z.literal(true) })),

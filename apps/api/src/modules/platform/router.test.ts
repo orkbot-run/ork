@@ -2913,6 +2913,43 @@ describe("MCP server health", () => {
       );
     });
 
+    it("passes loopbackRedirectUri alongside expected web callback when loopbackPort is requested", async () => {
+      const h = harness({
+        row: baseRow({ transport: "streamable_http", endpoint: "https://mcp.example.test/mcp" }),
+      });
+      const begin = vi.fn(async () => ({ status: "already_connected" as const }));
+      Object.assign(h.deps, { mcpOAuth: { ...(h.deps.mcpOAuth as object), begin } });
+      const client = createRouterClient(createRouter(h.deps), {
+        context: {
+          actor: {
+            spaceId: "workspace-1",
+            userId: "owner-1",
+            email: "owner@orkbot.test",
+            isDeploymentOwner: true,
+          },
+        } as never,
+      });
+
+      await expect(
+        client.mcp.oauth.begin({ serverId: "server-1", loopbackPort: 54_321 }),
+      ).resolves.toEqual({
+        status: "already_connected",
+      });
+      expect(begin).toHaveBeenCalledWith(
+        expect.objectContaining({
+          redirectUri: new URL("/mcp/oauth/callback", h.deps.env.webOrigin).toString(),
+          loopbackRedirectUri: "http://127.0.0.1:54321/mcp/oauth/callback",
+        }),
+      );
+      await expect(
+        client.mcp.oauth.begin({
+          serverId: "server-1",
+          redirectUri: new URL("/mcp/oauth/callback", h.deps.env.webOrigin).toString(),
+          loopbackPort: 54_321,
+        }),
+      ).rejects.toMatchObject({ code: "MCP_OAUTH_REDIRECT_MISMATCH", status: 400 });
+    });
+
     it("probes the server once its OAuth session completes", async () => {
       const h = harness({ row: baseRow() });
       const complete = vi.fn(async () => undefined);

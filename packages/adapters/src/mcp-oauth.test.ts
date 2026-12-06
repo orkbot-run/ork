@@ -3575,3 +3575,170 @@ describe("MCP setup with an existing access token", () => {
     },
   );
 });
+
+describe("Desktop loopback redirect selection", () => {
+  it("drops cached dynamic client when redirectUri changes without tokens, and keeps it once saved or tokenized", async () => {
+    const material: OAuthMaterial = {
+      oauth: {
+        redirectUri: "https://app.example.test/mcp/oauth/callback",
+        clientInformation: { client_id: "old-web-client" },
+      },
+    };
+    const persist = vi.fn(async () => undefined);
+    const provider = new StoredMcpOAuthProvider("srv-1", material, persist, {
+      redirectUri: "http://127.0.0.1:51111/mcp/oauth/callback",
+    });
+
+    expect(provider.clientInformation()).toBeUndefined();
+    await provider.saveClientInformation({ client_id: "new-native-client" });
+    expect(provider.clientInformation()).toEqual({ client_id: "new-native-client" });
+
+    const tokenizedMaterial: OAuthMaterial = {
+      oauth: {
+        redirectUri: "http://127.0.0.1:50000/mcp/oauth/callback",
+        clientInformation: { client_id: "existing-client" },
+        tokens: { access_token: "tok", token_type: "Bearer" },
+      },
+    };
+    const tokenizedProvider = new StoredMcpOAuthProvider("srv-1", tokenizedMaterial, persist, {
+      redirectUri: "http://127.0.0.1:51111/mcp/oauth/callback",
+    });
+    expect(tokenizedProvider.clientInformation()).toEqual({ client_id: "existing-client" });
+  });
+
+  it("registers a native loopback client when no pre-registered oauthClient exists, and keeps configured oauthClient on web redirect", async () => {
+    const registeredBodies: Array<Record<string, unknown>> = [];
+    const mockFetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
+      const request = input instanceof Request ? input : new Request(input, init);
+      const url = logicalHref(input, init);
+      if (url === "https://mcp.example.test/mcp" && request.method === "POST") {
+        return new Response(null, {
+          status: 401,
+          headers: {
+            "WWW-Authenticate":
+              'Bearer resource_metadata="https://mcp.example.test/.well-known/oauth-protected-resource/mcp"',
+          },
+        });
+      }
+      if (url === "https://mcp.example.test/.well-known/oauth-protected-resource/mcp") {
+        return Response.json({
+          resource: "https://mcp.example.test/mcp",
+          authorization_servers: ["https://auth.example.test"],
+        });
+      }
+      if (url === "https://auth.example.test/.well-known/oauth-authorization-server") {
+        return Response.json({
+          issuer: "https://auth.example.test",
+          authorization_endpoint: "https://auth.example.test/authorize",
+          token_endpoint: "https://auth.example.test/token",
+          registration_endpoint: "https://auth.example.test/register",
+          response_types_supported: ["code"],
+          code_challenge_methods_supported: ["S256"],
+          token_endpoint_auth_method_supported: ["none"],
+        });
+      }
+      if (url === "https://auth.example.test/register" && request.method === "POST") {
+        const body = (await request.json()) as Record<string, unknown>;
+        registeredBodies.push(body);
+        return Response.json(
+          {
+            client_id: "dynamic-native-client",
+            redirect_uris: body.redirect_uris,
+            token_endpoint_auth_method: "none",
+          },
+          { status: 201 },
+        );
+      }
+      throw new Error(`Unexpected request: ${request.method} ${url}`);
+    });
+    vi.stubGlobal("fetch", mockFetch);
+
+    function setupBroker(material: OAuthMaterial) {
+      const sessions = oauthSessionStore();
+      const tables = {
+        mcpServer: {
+          findFirst: vi.fn().mockResolvedValue({
+            id: "server-1",
+            endpoint: "https://mcp.example.test/mcp",
+            secretId: "secret-1",
+          }),
+          update: vi.fn().mockResolvedValue({}),
+        },
+        secret: {
+          findFirst: vi.fn().mockResolvedValue({ id: "secret-1", ciphertext: "encrypted" }),
+          create: vi.fn().mockResolvedValue({}),
+          deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+        },
+      };
+      const tx = {
+        ...tables,
+        $executeRaw: vi.fn().mockResolvedValue(1),
+        $queryRaw: vi.fn().mockResolvedValue([]),
+      };
+      const prisma = {
+        ...tables,
+        mcpOAuthSession: sessions,
+        deploymentSettings: deploymentOwner("user-1"),
+        $transaction: vi.fn(async (cb: (client: typeof tx) => unknown) => cb(tx)),
+      };
+      const secrets = {
+        load: vi.fn(async () => JSON.stringify(material)),
+        put: vi.fn(async () => ({ id: "session-secret", ciphertext: "session-encrypted" })),
+      };
+      return {
+        sessions,
+        broker: new McpOAuthBroker(prisma as never, secrets as never, TEST_NETWORK),
+      };
+    }
+
+    const dynamicSetup = setupBroker({});
+    const startedDynamic = await dynamicSetup.broker.begin({
+      serverId: "server-1",
+      spaceId: "workspace-1",
+      userId: "user-1",
+      redirectUri: "https://app.example.test/mcp/oauth/callback",
+      loopbackRedirectUri: "http://127.0.0.1:54321/mcp/oauth/callback",
+    });
+    expect(startedDynamic.status).toBe("authorization_required");
+    if (startedDynamic.status !== "authorization_required") throw new Error("expected auth URL");
+    const dynamicUrl = new URL(startedDynamic.authorizationUrl);
+    expect(dynamicUrl.searchParams.get("redirect_uri")).toBe(
+      "http://127.0.0.1:54321/mcp/oauth/callback",
+    );
+    expect(registeredBodies[0]).toMatchObject({
+      application_type: "native",
+      redirect_uris: ["http://127.0.0.1:54321/mcp/oauth/callback"],
+    });
+    expect(dynamicSetup.sessions.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          redirectUri: "http://127.0.0.1:54321/mcp/oauth/callback",
+        }),
+      }),
+    );
+
+    const staticSetup = setupBroker({
+      oauthClient: { client_id: "pre-reg-client", client_secret: "pre-reg-secret" },
+    });
+    const startedStatic = await staticSetup.broker.begin({
+      serverId: "server-1",
+      spaceId: "workspace-1",
+      userId: "user-1",
+      redirectUri: "https://app.example.test/mcp/oauth/callback",
+      loopbackRedirectUri: "http://127.0.0.1:54321/mcp/oauth/callback",
+    });
+    expect(startedStatic.status).toBe("authorization_required");
+    if (startedStatic.status !== "authorization_required") throw new Error("expected auth URL");
+    expect(new URL(startedStatic.authorizationUrl).searchParams.get("redirect_uri")).toBe(
+      "https://app.example.test/mcp/oauth/callback",
+    );
+    expect(registeredBodies).toHaveLength(1);
+    expect(staticSetup.sessions.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          redirectUri: "https://app.example.test/mcp/oauth/callback",
+        }),
+      }),
+    );
+  });
+});

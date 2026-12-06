@@ -994,9 +994,20 @@ export function mcpRoutes(ctx: RouterContext) {
                 message: "The sign-in address does not match this server's configuration.",
               });
             }
+            if (input.redirectUri && input.loopbackPort !== undefined) {
+              throw new ORPCError(MCP_OAUTH_REDIRECT_MISMATCH, {
+                status: 400,
+                message: "The sign-in address does not match this server's configuration.",
+              });
+            }
+            const loopbackRedirectUri =
+              input.loopbackPort !== undefined
+                ? `http://127.0.0.1:${input.loopbackPort}/mcp/oauth/callback`
+                : undefined;
             return await mcpOAuth.begin({
-              ...input,
+              serverId: input.serverId,
               redirectUri: expectedRedirect,
+              ...(loopbackRedirectUri ? { loopbackRedirectUri } : {}),
               spaceId: context.actor.spaceId,
               userId: context.actor.userId,
             });
