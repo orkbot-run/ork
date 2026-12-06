@@ -21,7 +21,15 @@ const entry: ConnectionCatalogItem = {
   connected: false,
   noAuth: false,
 };
-function fixture(items = [entry]) {
+function fixture(
+  items = [entry],
+  mcpServers: Array<{
+    name: string;
+    slug: string;
+    healthStatus?: string | null;
+    healthMessage?: string | null;
+  }> = [],
+) {
   const tx = {
     $executeRaw: vi.fn(),
     message: {
@@ -33,7 +41,10 @@ function fixture(items = [entry]) {
     },
   };
   const deps = {
-    prisma: { $transaction: vi.fn(async (fn) => fn(tx)) },
+    prisma: {
+      $transaction: vi.fn(async (fn) => fn(tx)),
+      mcpServer: { findMany: vi.fn(async () => mcpServers) },
+    },
     events: { notify: vi.fn() },
   } as unknown as Parameters<typeof connectApp>[0];
   const catalog = vi.fn(async () => items);
@@ -144,5 +155,48 @@ it("treats an app connected through a later provider as connected", async () => 
   ] as unknown as ManagedConnectorProvider[];
   const result = await connectApp(f.deps, providers, f.context, f.target, "Gmail", "effect");
   expect(result).toMatchObject({ status: "connected" });
+  expect(stored).toHaveLength(0);
+});
+
+it("recognizes a connected healthy MCP server when no managed catalog app matches", async () => {
+  const f = fixture(
+    [entry],
+    [{ name: "Notion", slug: "notion", healthStatus: "ok", healthMessage: null }],
+  );
+  const result = await f.call("notion");
+  expect(result).toMatchObject({
+    status: "connected",
+    message: expect.stringContaining('connectors_search_tools with group "notion"'),
+  });
+  expect(stored).toHaveLength(0);
+});
+
+it("prefers an already-connected MCP server over posting an unconnected catalog card", async () => {
+  const f = fixture(
+    [{ ...entry, slug: "notion", name: "Notion", connected: false }],
+    [{ name: "Notion", slug: "notion", healthStatus: "ok", healthMessage: null }],
+  );
+  const result = await f.call("Notion");
+  expect(result).toMatchObject({ status: "connected" });
+  expect(stored).toHaveLength(0);
+});
+
+it("reports an errored MCP server rather than saying no such app exists", async () => {
+  const f = fixture(
+    [entry],
+    [
+      {
+        name: "Sentry",
+        slug: "sentry",
+        healthStatus: "error",
+        healthMessage: "MCP authorization expired.",
+      },
+    ],
+  );
+  const result = await f.call("sentry");
+  expect(result).toEqual({
+    error:
+      'MCP server "Sentry" is already configured for this bot, but is currently unavailable (MCP authorization expired.).',
+  });
   expect(stored).toHaveLength(0);
 });

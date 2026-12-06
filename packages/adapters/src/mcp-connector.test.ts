@@ -3787,4 +3787,93 @@ describe("MCP call failure session retention", () => {
       await connector.close();
     }
   });
+
+  it("lists server tools via listServerTools, reuses warm sessions, and closes isolated ones", async () => {
+    const state = {
+      failNext: false,
+      initializations: 0,
+      tools: [
+        {
+          name: "notion_search",
+          description: "Search Notion pages",
+          inputSchema: { type: "object" },
+          annotations: { readOnlyHint: true },
+        },
+        {
+          name: "notion_update",
+          description: "Update Notion page",
+          inputSchema: { type: "object" },
+        },
+      ],
+    };
+    vi.stubGlobal("fetch", mcpFetch(state));
+    const closeSpy = vi.spyOn(McpSession.prototype, "close");
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const connector = new McpConnector(
+      {
+        mcpServer: { ...NO_SHARED_SERVERS, updateMany },
+        botMcpServer: { findMany: async () => [ASSIGNMENT], findFirst: async () => ASSIGNMENT },
+      } as never,
+      {} as never,
+      { network: TEST_NETWORK },
+    );
+    try {
+      const isolated = await connector.listServerTools(SERVER as never, {
+        spaceId: "w1",
+        userId: "u1",
+      });
+      expect(isolated).toEqual([
+        { name: "notion_search", description: "Search Notion pages", readOnly: true },
+        { name: "notion_update", description: "Update Notion page" },
+      ]);
+      expect(state.initializations).toBe(1);
+      expect(closeSpy).toHaveBeenCalledTimes(1);
+
+      await connector.discoverTools({
+        spaceId: "w1",
+        userId: "u1",
+        botId: "bot-1",
+        signal: new AbortController().signal,
+      } as never);
+      expect(state.initializations).toBe(2);
+
+      const warm = await connector.listServerTools(SERVER as never, {
+        spaceId: "w1",
+        userId: "u1",
+      });
+      expect(warm).toEqual(isolated);
+      expect(state.initializations).toBe(2);
+    } finally {
+      closeSpy.mockRestore();
+      await connector.close();
+    }
+  });
+
+  it("redacts secrets in errors thrown by listServerTools", async () => {
+    const connector = new McpConnector(
+      { mcpServer: NO_SHARED_SERVERS, botMcpServer: { findMany: async () => [] } } as never,
+      {
+        load: async () => JSON.stringify({ secret: "top-secret-token-value" }),
+      } as never,
+      {
+        network: {
+          ...TEST_NETWORK,
+          fetch: async () => {
+            throw new Error("Bearer top-secret-token-value failed");
+          },
+        },
+      },
+    );
+    await expect(
+      connector.listServerTools({ ...SERVER, secretId: "sec-1" } as never, {
+        spaceId: "w1",
+        userId: "u1",
+      }),
+    ).rejects.toSatisfy((error: unknown) => {
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).message).not.toContain("top-secret-token-value");
+      return true;
+    });
+    await connector.close();
+  });
 });

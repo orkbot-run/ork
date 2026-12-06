@@ -81,6 +81,11 @@ msgstr ""
 msgid "{0, plural, one {# tool} other {# tools}}"
 msgstr ""
 
+#. placeholder {0}: filteredTools.length
+#: src/pages/PluginsOverlay.tsx
+msgid "{0, plural, one {Show all # tool} other {Show all # tools}}"
+msgstr ""
+
 #. placeholder {0}: pinned.length
 #: src/pages/model-settings/space-bots-model.tsx
 msgid "{0, plural, one {Switch # bot to the space default?} other {Switch # bots to the space default?}}"
@@ -1190,6 +1195,10 @@ msgstr ""
 msgid "Available to shell commands as {commandVariable}"
 msgstr "Shell 命令可透過 {commandVariable} 使用"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Available tools"
+msgstr ""
+
 #. placeholder {0}: index + 1
 #: src/pages/shell/avatar-studio-popover.tsx
 msgid "Avatar {0}"
@@ -1633,6 +1642,7 @@ msgstr ""
 #: src/components/ComputersUnavailableHint.tsx
 #: src/components/DesktopUpdates.tsx
 #: src/pages/HostComputerPrompt.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Checking…"
 msgstr "正在檢查…"
 
@@ -2004,6 +2014,7 @@ msgid "Confirm password"
 msgstr "確認密碼"
 
 #: src/components/integrations/plugin-marketplace.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Confirm removal"
 msgstr ""
 
@@ -2021,6 +2032,7 @@ msgstr "請確認此瀏覽器工作階段可以存取該 URL，然後重新測�
 #: src/pages/model-settings/server-ai-account-form.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/PaymentWalletSettingsPanel.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/shell/message-cards.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Connect"
@@ -2096,9 +2108,17 @@ msgstr "連線 OAuth"
 msgid "Connect organization models"
 msgstr ""
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect this integration to inspect its available tools."
+msgstr ""
+
 #: src/lib/agent-import-errors.ts
 msgid "Connect this model's provider first."
 msgstr "請先連結此模型的供應商。"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect your bots to tools and context exposed by this MCP server."
+msgstr ""
 
 #: src/pages/MailSettingsPanel.tsx
 msgid "Connect your IMAP and SMTP email accounts so bots and Ork's built-in Mail MCP server can read, triage, draft, and send emails across multiple mailboxes."
@@ -2152,6 +2172,7 @@ msgstr ""
 #: src/pages/memory-providers/HonchoSettingsForm.tsx
 #: src/pages/memory-providers/SerenitySettingsForm.tsx
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/shell/message-cards.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Connecting…"
@@ -2342,6 +2363,11 @@ msgstr "無法變更誰可以檢視此頁面。請再試一次。"
 msgid "Could not change workspace access."
 msgstr ""
 
+#. placeholder {0}: server.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not check {0}"
+msgstr ""
+
 #: src/components/ProtocolRecovery.tsx
 msgid "Could not check server compatibility."
 msgstr ""
@@ -2389,8 +2415,11 @@ msgstr ""
 msgid "Could not connect"
 msgstr "無法連線"
 
+#. placeholder {0}: preset.name
 #. placeholder {0}: registration.name
+#. placeholder {0}: server.name
 #: src/pages/MemorySettingsOverlay.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Could not connect {0}"
 msgstr "無法連線 {0}"
 
@@ -2493,6 +2522,11 @@ msgstr "無法刪除此成品。"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Could not delete workspace."
+msgstr ""
+
+#. placeholder {0}: server.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not disconnect {0}"
 msgstr ""
 
 #: src/pages/PluginsOverlay.tsx
@@ -2746,6 +2780,11 @@ msgstr ""
 #: src/pages/ScratchpadSection.tsx
 msgid "Could not remove"
 msgstr "無法移除"
+
+#. placeholder {0}: server.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not remove {0}"
+msgstr ""
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not remove connector"
@@ -3504,6 +3543,7 @@ msgstr "已中斷連結 {disconnectName}。"
 
 #: src/pages/MemorySettingsOverlay.tsx
 #: src/pages/ModelSettingsOverlay.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Disconnecting…"
 msgstr "正在中斷…"
@@ -3990,6 +4030,10 @@ msgstr "篩選機器人"
 msgid "Filter by date"
 msgstr "依日期篩選"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Filter tools"
+msgstr ""
+
 #: src/pages/Artifacts.tsx
 #: src/pages/shell/shell-sidebar.tsx
 msgid "Filters"
@@ -4436,6 +4480,14 @@ msgstr ""
 msgid "Inputs"
 msgstr "輸入"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Inspect Figma design files, frames, components, and Dev Mode context."
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Inspect Sentry errors, stack traces, and releases."
+msgstr ""
+
 #: src/components/SidebarFooter.tsx
 msgid "Install update"
 msgstr "安裝更新"
@@ -4760,6 +4812,10 @@ msgstr ""
 msgid "Loading preview…"
 msgstr "正在載入預覽…"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Loading tools…"
+msgstr ""
+
 #: src/pages/UsageSettingsPanel.tsx
 msgid "Loading usage"
 msgstr ""
@@ -4822,6 +4878,10 @@ msgstr ""
 
 #: src/components/vault/kinds.tsx
 msgid "Logins"
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Look up Stripe customers, payments, invoices, and subscriptions."
 msgstr ""
 
 #: src/pages/shell/agent-import.tsx
@@ -4977,6 +5037,10 @@ msgstr "每次請求的最大影像數"
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Maximum output tokens"
 msgstr "最大輸出 token 數"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "MCP apps"
+msgstr ""
 
 #: src/pages/memory-providers/SerenitySettingsForm.tsx
 msgid "MCP endpoint"
@@ -5634,6 +5698,14 @@ msgstr "尚無工作項目"
 #: src/components/ApprovalRuleToolPicker.tsx
 msgid "No tools found."
 msgstr "找不到工具。"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "No tools match your search."
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "No tools reported by this server."
+msgstr ""
 
 #: src/pages/shell/meetings.tsx
 msgid "No transcript yet. It will appear after processing."
@@ -6371,6 +6443,10 @@ msgstr "供應商"
 msgid "Pull request"
 msgstr "Pull request"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Query Supabase databases, inspect schemas, and manage projects."
+msgstr ""
+
 #: src/pages/ActivityList.tsx
 msgid "Queued"
 msgstr "排隊中"
@@ -6386,6 +6462,10 @@ msgstr "表情回應"
 #: src/pages/shell/bot-panel.tsx
 msgid "Read replies aloud"
 msgstr "朗讀回覆"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Read-only"
+msgstr ""
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/import-status.ts
@@ -6434,6 +6514,14 @@ msgstr "重新連線"
 #: src/pages/McpServersOverlay.tsx
 msgid "Reconnect OAuth"
 msgstr "重新連線 OAuth"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Reconnect or test this server to inspect its available tools."
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Reconnect required"
+msgstr ""
 
 #: src/App.tsx
 #: src/components/ComputerUpdateProgress.tsx
@@ -7235,6 +7323,10 @@ msgstr "搜尋工具"
 msgid "Search Vault"
 msgstr ""
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Search, read, and update Notion pages and databases."
+msgstr ""
+
 #. placeholder {0}: filters.query.trim()
 #: src/pages/ActivityList.tsx
 msgid "Search: {0}"
@@ -7963,6 +8055,7 @@ msgstr ""
 
 #: src/components/teach/SkillDraftCard.tsx
 #: src/pages/MailSettingsPanel.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Test"
 msgstr "測試"
 
@@ -8248,6 +8341,10 @@ msgstr "此伺服器未請求瀏覽器授權。"
 msgid "This server is already connected. Disconnect it first to authorize again."
 msgstr "此伺服器已連線。請先中斷再重新授權。"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "This server requires an OAuth client ID or API key. Click Configure to finish setup."
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/run-error.ts
 msgid "This server's tool result does not fit the model. Turn off Keep tool results whole for that server, or choose another model."
@@ -8359,6 +8456,10 @@ msgstr "工具名稱"
 #: src/pages/shell/bot-panel.tsx
 msgid "Tools"
 msgstr "工具"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Track and update Linear issues, projects, and cycles."
+msgstr ""
 
 #: src/components/composer/HoldToTalk.tsx
 msgid "Transcribing…"

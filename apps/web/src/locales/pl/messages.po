@@ -80,6 +80,11 @@ msgstr "{0, plural, one {# przestrzeń} few {# przestrzenie} many {# przestrzeni
 msgid "{0, plural, one {# tool} other {# tools}}"
 msgstr "{0, plural, one {# narzędzie} few {# narzędzia} many {# narzędzi} other {# narzędzia}}"
 
+#. placeholder {0}: filteredTools.length
+#: src/pages/PluginsOverlay.tsx
+msgid "{0, plural, one {Show all # tool} other {Show all # tools}}"
+msgstr "{0, plural, one {Pokaż # narzędzie} few {Pokaż wszystkie # narzędzia} many {Pokaż wszystkie # narzędzi} other {Pokaż wszystkie # narzędzia}}"
+
 #. placeholder {0}: pinned.length
 #: src/pages/model-settings/space-bots-model.tsx
 msgid "{0, plural, one {Switch # bot to the space default?} other {Switch # bots to the space default?}}"
@@ -1189,6 +1194,10 @@ msgstr "Dostępne teraz"
 msgid "Available to shell commands as {commandVariable}"
 msgstr "Dostępne dla poleceń powłoki jako {commandVariable}"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Available tools"
+msgstr "Dostępne narzędzia"
+
 #. placeholder {0}: index + 1
 #: src/pages/shell/avatar-studio-popover.tsx
 msgid "Avatar {0}"
@@ -1632,6 +1641,7 @@ msgstr "Sprawdzanie aktualizacji…"
 #: src/components/ComputersUnavailableHint.tsx
 #: src/components/DesktopUpdates.tsx
 #: src/pages/HostComputerPrompt.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Checking…"
 msgstr "Sprawdzanie…"
 
@@ -2003,6 +2013,7 @@ msgid "Confirm password"
 msgstr "Potwierdź hasło"
 
 #: src/components/integrations/plugin-marketplace.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Confirm removal"
 msgstr "Potwierdź usunięcie"
 
@@ -2020,6 +2031,7 @@ msgstr "Sprawdź, czy adres URL jest dostępny w tej sesji przeglądarki, a pote
 #: src/pages/model-settings/server-ai-account-form.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/PaymentWalletSettingsPanel.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/shell/message-cards.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Connect"
@@ -2095,9 +2107,17 @@ msgstr "Połącz przez OAuth"
 msgid "Connect organization models"
 msgstr "Podłącz modele organizacji"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect this integration to inspect its available tools."
+msgstr "Połącz tę integrację, aby zobaczyć dostępne narzędzia."
+
 #: src/lib/agent-import-errors.ts
 msgid "Connect this model's provider first."
 msgstr "Najpierw połącz dostawcę tego modelu."
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect your bots to tools and context exposed by this MCP server."
+msgstr "Połącz swoje boty z narzędziami i kontekstem udostępnianymi przez ten serwer MCP."
 
 #: src/pages/MailSettingsPanel.tsx
 msgid "Connect your IMAP and SMTP email accounts so bots and Ork's built-in Mail MCP server can read, triage, draft, and send emails across multiple mailboxes."
@@ -2151,6 +2171,7 @@ msgstr "Łączenie serwera"
 #: src/pages/memory-providers/HonchoSettingsForm.tsx
 #: src/pages/memory-providers/SerenitySettingsForm.tsx
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/shell/message-cards.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Connecting…"
@@ -2341,6 +2362,11 @@ msgstr "Nie udało się zmienić uprawnień do wyświetlania tej strony. Spróbu
 msgid "Could not change workspace access."
 msgstr "Nie udało się zmienić dostępu przestrzeni roboczej."
 
+#. placeholder {0}: server.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not check {0}"
+msgstr "Nie udało się sprawdzić {0}"
+
 #: src/components/ProtocolRecovery.tsx
 msgid "Could not check server compatibility."
 msgstr "Nie udało się sprawdzić zgodności z serwerem."
@@ -2388,8 +2414,11 @@ msgstr "Nie udało się potwierdzić aktualizacji"
 msgid "Could not connect"
 msgstr "Nie udało się połączyć"
 
+#. placeholder {0}: preset.name
 #. placeholder {0}: registration.name
+#. placeholder {0}: server.name
 #: src/pages/MemorySettingsOverlay.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Could not connect {0}"
 msgstr "Nie udało się połączyć {0}"
 
@@ -2493,6 +2522,11 @@ msgstr "Nie udało się usunąć tego artefaktu."
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Could not delete workspace."
 msgstr "Nie udało się usunąć przestrzeni roboczej."
+
+#. placeholder {0}: server.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not disconnect {0}"
+msgstr "Nie udało się rozłączyć {0}"
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not disconnect Gmail"
@@ -2745,6 +2779,11 @@ msgstr "Nie udało się odrzucić wtyczki"
 #: src/pages/ScratchpadSection.tsx
 msgid "Could not remove"
 msgstr "Nie udało się usunąć"
+
+#. placeholder {0}: server.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not remove {0}"
+msgstr "Nie udało się usunąć {0}"
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not remove connector"
@@ -3503,6 +3542,7 @@ msgstr "Rozłączono {disconnectName}."
 
 #: src/pages/MemorySettingsOverlay.tsx
 #: src/pages/ModelSettingsOverlay.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Disconnecting…"
 msgstr "Rozłączanie…"
@@ -3989,6 +4029,10 @@ msgstr "Filtruj boty"
 msgid "Filter by date"
 msgstr "Filtruj według daty"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Filter tools"
+msgstr "Filtruj narzędzia"
+
 #: src/pages/Artifacts.tsx
 #: src/pages/shell/shell-sidebar.tsx
 msgid "Filters"
@@ -4435,6 +4479,14 @@ msgstr "Tokeny wejściowe"
 msgid "Inputs"
 msgstr "Dane wejściowe"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Inspect Figma design files, frames, components, and Dev Mode context."
+msgstr "Przeglądaj pliki projektowe Figma, ramki, komponenty i kontekst Dev Mode."
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Inspect Sentry errors, stack traces, and releases."
+msgstr "Analizuj błędy, ślady stosu i wydania w Sentry."
+
 #: src/components/SidebarFooter.tsx
 msgid "Install update"
 msgstr "Zainstaluj aktualizację"
@@ -4759,6 +4811,10 @@ msgstr "Wczytywanie wtyczek…"
 msgid "Loading preview…"
 msgstr "Wczytywanie podglądu…"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Loading tools…"
+msgstr "Wczytywanie narzędzi…"
+
 #: src/pages/UsageSettingsPanel.tsx
 msgid "Loading usage"
 msgstr "Ładowanie zużycia"
@@ -4822,6 +4878,10 @@ msgstr "Login"
 #: src/components/vault/kinds.tsx
 msgid "Logins"
 msgstr "Loginy"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Look up Stripe customers, payments, invoices, and subscriptions."
+msgstr "Sprawdzaj klientów, płatności, faktury i subskrypcje w Stripe."
 
 #: src/pages/shell/agent-import.tsx
 msgid "Looks like it contains a key"
@@ -4976,6 +5036,10 @@ msgstr "Maksymalna liczba obrazów w żądaniu"
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Maximum output tokens"
 msgstr "Maksymalna liczba tokenów odpowiedzi"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "MCP apps"
+msgstr "Aplikacje MCP"
 
 #: src/pages/memory-providers/SerenitySettingsForm.tsx
 msgid "MCP endpoint"
@@ -5633,6 +5697,14 @@ msgstr "Brak zgłoszeń"
 #: src/components/ApprovalRuleToolPicker.tsx
 msgid "No tools found."
 msgstr "Nie znaleziono narzędzi."
+
+#: src/pages/PluginsOverlay.tsx
+msgid "No tools match your search."
+msgstr "Żadne narzędzie nie pasuje do wyszukiwania."
+
+#: src/pages/PluginsOverlay.tsx
+msgid "No tools reported by this server."
+msgstr "Ten serwer nie zgłosił żadnych narzędzi."
 
 #: src/pages/shell/meetings.tsx
 msgid "No transcript yet. It will appear after processing."
@@ -6370,6 +6442,10 @@ msgstr "Dostawcy"
 msgid "Pull request"
 msgstr "Pull request"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Query Supabase databases, inspect schemas, and manage projects."
+msgstr "Odpytuj bazy danych Supabase, przeglądaj schematy i zarządzaj projektami."
+
 #: src/pages/ActivityList.tsx
 msgid "Queued"
 msgstr "W kolejce"
@@ -6385,6 +6461,10 @@ msgstr "Reakcje"
 #: src/pages/shell/bot-panel.tsx
 msgid "Read replies aloud"
 msgstr "Czytaj odpowiedzi na głos"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Read-only"
+msgstr "Tylko do odczytu"
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/import-status.ts
@@ -6433,6 +6513,14 @@ msgstr "Połącz ponownie"
 #: src/pages/McpServersOverlay.tsx
 msgid "Reconnect OAuth"
 msgstr "Połącz ponownie przez OAuth"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Reconnect or test this server to inspect its available tools."
+msgstr "Połącz ponownie lub przetestuj ten serwer, aby zobaczyć dostępne narzędzia."
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Reconnect required"
+msgstr "Wymagane ponowne połączenie"
 
 #: src/App.tsx
 #: src/components/ComputerUpdateProgress.tsx
@@ -7234,6 +7322,10 @@ msgstr "Wyszukaj narzędzia"
 msgid "Search Vault"
 msgstr "Szukaj w sejfie"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Search, read, and update Notion pages and databases."
+msgstr "Wyszukuj, czytaj i aktualizuj strony oraz bazy danych w Notion."
+
 #. placeholder {0}: filters.query.trim()
 #: src/pages/ActivityList.tsx
 msgid "Search: {0}"
@@ -7962,6 +8054,7 @@ msgstr "Szablon"
 
 #: src/components/teach/SkillDraftCard.tsx
 #: src/pages/MailSettingsPanel.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Test"
 msgstr "Test"
 
@@ -8247,6 +8340,10 @@ msgstr "Ten serwer nie zażądał autoryzacji w przeglądarce."
 msgid "This server is already connected. Disconnect it first to authorize again."
 msgstr "Ten serwer jest już połączony. Rozłącz go przed ponowną autoryzacją."
 
+#: src/pages/PluginsOverlay.tsx
+msgid "This server requires an OAuth client ID or API key. Click Configure to finish setup."
+msgstr "Ten serwer wymaga identyfikatora klienta OAuth lub klucza API. Kliknij Skonfiguruj, aby dokończyć konfigurację."
+
 #. js-lingui-explicit-id
 #: src/lib/run-error.ts
 msgid "This server's tool result does not fit the model. Turn off Keep tool results whole for that server, or choose another model."
@@ -8358,6 +8455,10 @@ msgstr "Nazwa narzędzia"
 #: src/pages/shell/bot-panel.tsx
 msgid "Tools"
 msgstr "Narzędzia"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Track and update Linear issues, projects, and cycles."
+msgstr "Śledź i aktualizuj zgłoszenia, projekty oraz cykle w Linear."
 
 #: src/components/composer/HoldToTalk.tsx
 msgid "Transcribing…"

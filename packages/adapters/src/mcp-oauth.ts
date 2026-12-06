@@ -539,6 +539,7 @@ export class StoredMcpOAuthProvider implements OAuthClientProvider {
   /** The token pair storage held when this provider last read or wrote it. */
   private storedGrant: GrantKey;
   private rejectedGrant?: GrantKey;
+  private registeredRedirectUri: string | undefined;
 
   constructor(
     readonly serverId: string,
@@ -547,6 +548,7 @@ export class StoredMcpOAuthProvider implements OAuthClientProvider {
     private readonly options: ProviderOptions = {},
   ) {
     this.storedGrant = grantKey(material.oauth);
+    this.registeredRedirectUri = material.oauth?.redirectUri;
     if (options.redirectUri) {
       this.material.oauth = { ...(this.material.oauth ?? {}), redirectUri: options.redirectUri };
     }
@@ -582,7 +584,17 @@ export class StoredMcpOAuthProvider implements OAuthClientProvider {
   }
   clientInformation(): OAuthClientInformationMixed | undefined {
     const client = this.material.oauthClient;
-    if (!client) return this.material.oauth?.clientInformation;
+    if (!client) {
+      if (
+        this.options.redirectUri &&
+        !this.material.oauth?.tokens &&
+        this.registeredRedirectUri &&
+        this.registeredRedirectUri !== this.options.redirectUri
+      ) {
+        return undefined;
+      }
+      return this.material.oauth?.clientInformation;
+    }
     // The SDK saves discovery before asking for the client, so this is the server
     // about to receive it. The first one is kept and written with the next persist.
     const server = this.material.oauth?.discoveryState?.authorizationServerUrl;
@@ -603,6 +615,7 @@ export class StoredMcpOAuthProvider implements OAuthClientProvider {
   }
   async saveClientInformation(value: OAuthClientInformationMixed): Promise<void> {
     this.oauth().clientInformation = value;
+    this.registeredRedirectUri = this.redirectUrl;
     await this.persist();
   }
   /**
@@ -1208,6 +1221,7 @@ export class McpOAuthBroker {
     spaceId: string;
     userId: string;
     redirectUri: string;
+    loopbackRedirectUri?: string;
   }): Promise<
     | { status: "authorization_required"; sessionId: string; authorizationUrl: string }
     | { status: "already_connected" | "authorization_not_requested" }
@@ -1222,6 +1236,10 @@ export class McpOAuthBroker {
     if (!server) throw new Error("MCP server endpoint is required for OAuth");
     const context = { spaceId: input.spaceId, userId: input.userId };
     const loaded = await this.loadMaterial(server, context);
+    const effectiveRedirectUri =
+      !loaded.material.oauthClient && input.loopbackRedirectUri
+        ? input.loopbackRedirectUri
+        : input.redirectUri;
     // A stdio server has no MCP endpoint; OAuth runs against its authorization server.
     const target = server.endpoint ?? loaded.material.oauthClient?.authorization_server;
     if (!target) throw new Error("MCP server endpoint is required for OAuth");
@@ -1244,7 +1262,7 @@ export class McpOAuthBroker {
     const sessionId = randomUUID();
     let authorizationUrl: URL | undefined;
     const provider = this.createProvider(server, context, loaded, {
-      redirectUri: input.redirectUri,
+      redirectUri: effectiveRedirectUri,
       state: sessionId,
       onAuthorization: (url) => {
         authorizationUrl = url;
@@ -1308,7 +1326,7 @@ export class McpOAuthBroker {
         spaceId: input.spaceId,
         userId: input.userId,
         endpoint: target,
-        redirectUri: input.redirectUri,
+        redirectUri: effectiveRedirectUri,
         oauthCiphertext: sessionMaterial.ciphertext,
       },
     });

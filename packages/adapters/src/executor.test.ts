@@ -3,6 +3,7 @@
 // Inherited Apache-2.0 tests are preserved. Personal Ork notifications and transactional work-admission fixtures follow LICENSE.md.
 
 import { normalizeContext } from "@earendil-works/pi-ai";
+import type { ConnectorTool } from "@orkbot/adapter-kit";
 import { WorkspaceTooLargeError } from "@orkbot/adapter-kit";
 import type { MessageBlock } from "@orkbot/contracts";
 import { FLEET_TOOL_NAMES } from "@orkbot/contracts";
@@ -18,6 +19,7 @@ import {
   cloudflareModelConfigMessage,
 } from "./cloudflare-model-config.js";
 import { createRunExecutor as createExecutor } from "./executor.js";
+import { catalogEntries, lazyCatalogTools, UNAVAILABLE_CATALOG_TOOL } from "./lazy-tool-catalog.js";
 import { UnavailableModelForAuthError, validateConnectedModelChoice } from "./model-selection.js";
 import {
   filterImageReturningComputerTools,
@@ -28,6 +30,7 @@ import { PRIVATE_MODEL_ENDPOINT_MESSAGE } from "./openai-compatible-url.js";
 import { RetiredModelCredentialError, serializeModelSecret } from "./pi-oauth.js";
 import { modelsForRequest, resolveRuntimeModel } from "./pi-runtime-models.js";
 import {
+  connectedIntegrationsLine,
   dockerComputerToolInstruction,
   persistentComputerInstruction,
   threadContextForRun,
@@ -4499,4 +4502,142 @@ describe("cross-chat history grant", () => {
       ).toBe(false);
     },
   );
+});
+
+describe("connectedIntegrationsLine", () => {
+  it("reports none when neither plugins nor connector tools are connected", () => {
+    expect(connectedIntegrationsLine({ connectedPlugins: [], connectorTools: [] })).toBe(
+      "No plugins are connected yet.",
+    );
+  });
+
+  it("summarizes lazy MCP servers alongside unavailable ones without saying none are connected", () => {
+    const notionTools: ConnectorTool[] = Array.from({ length: 77 }, (_, index) => ({
+      name: `mcp__notion__tool_${index}`,
+      description: "Notion tool",
+      inputSchema: { type: "object", properties: {} },
+      route: {
+        connectorId: "mcp",
+        resourceId: "srv-notion",
+        toolName: `tool_${index}`,
+        catalogGroup: "notion",
+      },
+    }));
+    const unavailable: ConnectorTool[] = ["figma", "sentry"].map((slug) => ({
+      name: `mcp__${slug}__unavailable`,
+      description: `${slug} unavailable`,
+      inputSchema: { type: "object", properties: {} },
+      route: {
+        connectorId: "mcp",
+        resourceId: `srv-${slug}`,
+        toolName: UNAVAILABLE_CATALOG_TOOL,
+        catalogGroup: slug,
+      },
+    }));
+    const line = connectedIntegrationsLine({
+      connectedPlugins: [],
+      connectorTools: lazyCatalogTools(
+        "connectors",
+        "mcp",
+        "MCP",
+        catalogEntries([...notionTools, ...unavailable]),
+      ),
+    });
+    expect(line).not.toContain("No plugins are connected yet.");
+    expect(line).toContain("Connected MCP servers: notion (77 tools).");
+    expect(line).toContain(
+      "Use connectors_search_tools (pass group and/or query), connectors_load_tool, and connectors_execute_tool",
+    );
+    expect(line).toContain(
+      "Unavailable MCP servers (assigned to you, failed to connect): figma, sentry.",
+    );
+  });
+
+  it("summarizes direct MCP tools without referencing lazy search wrappers", () => {
+    const line = connectedIntegrationsLine({
+      connectedPlugins: [],
+      connectorTools: [
+        {
+          name: "mcp__notion__search",
+          description: "Search Notion",
+          inputSchema: { type: "object", properties: {} },
+          route: {
+            connectorId: "mcp",
+            resourceId: "srv-notion",
+            toolName: "search",
+            catalogGroup: "notion",
+          },
+        },
+        {
+          name: "mcp__notion__fetch",
+          description: "Fetch page",
+          inputSchema: { type: "object", properties: {} },
+          route: {
+            connectorId: "mcp",
+            resourceId: "srv-notion",
+            toolName: "fetch",
+            catalogGroup: "notion",
+          },
+        },
+      ],
+    });
+    expect(line).toBe(
+      "Connected MCP servers: notion (2 tools). Their tools are directly available in your tool list. Prefer connected MCP tools over the computer browser or web search when working with those apps.",
+    );
+  });
+
+  it("combines managed plugins and MCP servers when both are connected", () => {
+    const line = connectedIntegrationsLine({
+      connectedPlugins: [{ displayName: "Gmail", connectorId: "composio", provider: "gmail" }],
+      connectorTools: [
+        {
+          name: "mcp__notion__search",
+          description: "Search",
+          inputSchema: { type: "object", properties: {} },
+          route: {
+            connectorId: "mcp",
+            resourceId: "srv-notion",
+            toolName: "search",
+            catalogGroup: "notion",
+          },
+        },
+      ],
+    });
+    expect(line).toContain("Connected plugins: Gmail (composio:gmail).");
+    expect(line).toContain("Connected MCP servers: notion (1 tool).");
+  });
+
+  it("summarizes installed lazy catalog sources and direct non-MCP connector tools", () => {
+    const apiTools: ConnectorTool[] = Array.from({ length: 22 }, (_, index) => ({
+      name: `op_${index}`,
+      description: "API op",
+      inputSchema: { type: "object", properties: {} },
+      route: {
+        connectorId: "installed",
+        resourceId: "inst-crm",
+        toolName: `op_${index}`,
+        catalogGroup: "crm\n\tapi",
+      },
+    }));
+    const installedLine = connectedIntegrationsLine({
+      connectedPlugins: [],
+      connectorTools: lazyCatalogTools("installed", "installed", "API", catalogEntries(apiTools)),
+    });
+    expect(installedLine).toContain("Connected API/MCP tool sources: crm api (22 tools).");
+    expect(installedLine).toContain("installed_search_tools");
+    expect(installedLine).not.toContain("\n");
+
+    const directMailLine = connectedIntegrationsLine({
+      connectedPlugins: [],
+      connectorTools: [
+        {
+          name: "mail_list_accounts",
+          description: "List mail",
+          inputSchema: { type: "object", properties: {} },
+          route: { connectorId: "mail", resourceId: "mail", toolName: "mail_list_accounts" },
+        },
+      ],
+    });
+    expect(directMailLine).toBe("Connected app tools are available in your tool list.");
+  });
 });

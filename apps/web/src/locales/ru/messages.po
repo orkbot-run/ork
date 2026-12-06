@@ -80,6 +80,11 @@ msgstr ""
 msgid "{0, plural, one {# tool} other {# tools}}"
 msgstr ""
 
+#. placeholder {0}: filteredTools.length
+#: src/pages/PluginsOverlay.tsx
+msgid "{0, plural, one {Show all # tool} other {Show all # tools}}"
+msgstr ""
+
 #. placeholder {0}: pinned.length
 #: src/pages/model-settings/space-bots-model.tsx
 msgid "{0, plural, one {Switch # bot to the space default?} other {Switch # bots to the space default?}}"
@@ -1189,6 +1194,10 @@ msgstr ""
 msgid "Available to shell commands as {commandVariable}"
 msgstr "Доступна командам оболочки как {commandVariable}"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Available tools"
+msgstr ""
+
 #. placeholder {0}: index + 1
 #: src/pages/shell/avatar-studio-popover.tsx
 msgid "Avatar {0}"
@@ -1632,6 +1641,7 @@ msgstr ""
 #: src/components/ComputersUnavailableHint.tsx
 #: src/components/DesktopUpdates.tsx
 #: src/pages/HostComputerPrompt.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Checking…"
 msgstr "Проверка…"
 
@@ -2003,6 +2013,7 @@ msgid "Confirm password"
 msgstr "Подтвердите пароль"
 
 #: src/components/integrations/plugin-marketplace.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Confirm removal"
 msgstr ""
 
@@ -2020,6 +2031,7 @@ msgstr "Убедитесь, что URL доступен из этого сеан
 #: src/pages/model-settings/server-ai-account-form.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/PaymentWalletSettingsPanel.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/shell/message-cards.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Connect"
@@ -2095,9 +2107,17 @@ msgstr "Подключить OAuth"
 msgid "Connect organization models"
 msgstr ""
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect this integration to inspect its available tools."
+msgstr ""
+
 #: src/lib/agent-import-errors.ts
 msgid "Connect this model's provider first."
 msgstr "Сначала подключите провайдера этой модели."
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect your bots to tools and context exposed by this MCP server."
+msgstr ""
 
 #: src/pages/MailSettingsPanel.tsx
 msgid "Connect your IMAP and SMTP email accounts so bots and Ork's built-in Mail MCP server can read, triage, draft, and send emails across multiple mailboxes."
@@ -2151,6 +2171,7 @@ msgstr ""
 #: src/pages/memory-providers/HonchoSettingsForm.tsx
 #: src/pages/memory-providers/SerenitySettingsForm.tsx
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/shell/message-cards.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Connecting…"
@@ -2341,6 +2362,11 @@ msgstr "Не удалось изменить, кто может видеть э�
 msgid "Could not change workspace access."
 msgstr ""
 
+#. placeholder {0}: server.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not check {0}"
+msgstr ""
+
 #: src/components/ProtocolRecovery.tsx
 msgid "Could not check server compatibility."
 msgstr ""
@@ -2388,8 +2414,11 @@ msgstr ""
 msgid "Could not connect"
 msgstr "Не удалось подключиться"
 
+#. placeholder {0}: preset.name
 #. placeholder {0}: registration.name
+#. placeholder {0}: server.name
 #: src/pages/MemorySettingsOverlay.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Could not connect {0}"
 msgstr "Не удалось подключить {0}"
 
@@ -2492,6 +2521,11 @@ msgstr ""
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Could not delete workspace."
+msgstr ""
+
+#. placeholder {0}: server.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not disconnect {0}"
 msgstr ""
 
 #: src/pages/PluginsOverlay.tsx
@@ -2745,6 +2779,11 @@ msgstr ""
 #: src/pages/ScratchpadSection.tsx
 msgid "Could not remove"
 msgstr "Не удалось удалить"
+
+#. placeholder {0}: server.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not remove {0}"
+msgstr ""
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not remove connector"
@@ -3503,6 +3542,7 @@ msgstr "{disconnectName}: отключено."
 
 #: src/pages/MemorySettingsOverlay.tsx
 #: src/pages/ModelSettingsOverlay.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Disconnecting…"
 msgstr "Отключение…"
@@ -3989,6 +4029,10 @@ msgstr ""
 msgid "Filter by date"
 msgstr ""
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Filter tools"
+msgstr ""
+
 #: src/pages/Artifacts.tsx
 #: src/pages/shell/shell-sidebar.tsx
 msgid "Filters"
@@ -4435,6 +4479,14 @@ msgstr ""
 msgid "Inputs"
 msgstr "Входы"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Inspect Figma design files, frames, components, and Dev Mode context."
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Inspect Sentry errors, stack traces, and releases."
+msgstr ""
+
 #: src/components/SidebarFooter.tsx
 msgid "Install update"
 msgstr "Установить обновление"
@@ -4759,6 +4811,10 @@ msgstr ""
 msgid "Loading preview…"
 msgstr "Загрузка предварительного просмотра…"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Loading tools…"
+msgstr ""
+
 #: src/pages/UsageSettingsPanel.tsx
 msgid "Loading usage"
 msgstr ""
@@ -4821,6 +4877,10 @@ msgstr ""
 
 #: src/components/vault/kinds.tsx
 msgid "Logins"
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Look up Stripe customers, payments, invoices, and subscriptions."
 msgstr ""
 
 #: src/pages/shell/agent-import.tsx
@@ -4975,6 +5035,10 @@ msgstr ""
 #: src/pages/model-settings/compatible-model-fields.tsx
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Maximum output tokens"
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "MCP apps"
 msgstr ""
 
 #: src/pages/memory-providers/SerenitySettingsForm.tsx
@@ -5633,6 +5697,14 @@ msgstr ""
 #: src/components/ApprovalRuleToolPicker.tsx
 msgid "No tools found."
 msgstr "Инструменты не найдены."
+
+#: src/pages/PluginsOverlay.tsx
+msgid "No tools match your search."
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "No tools reported by this server."
+msgstr ""
 
 #: src/pages/shell/meetings.tsx
 msgid "No transcript yet. It will appear after processing."
@@ -6370,6 +6442,10 @@ msgstr "Поставщики"
 msgid "Pull request"
 msgstr "Запрос на слияние"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Query Supabase databases, inspect schemas, and manage projects."
+msgstr ""
+
 #: src/pages/ActivityList.tsx
 msgid "Queued"
 msgstr "В очереди"
@@ -6385,6 +6461,10 @@ msgstr ""
 #: src/pages/shell/bot-panel.tsx
 msgid "Read replies aloud"
 msgstr "Читать ответы вслух"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Read-only"
+msgstr ""
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/import-status.ts
@@ -6433,6 +6513,14 @@ msgstr ""
 #: src/pages/McpServersOverlay.tsx
 msgid "Reconnect OAuth"
 msgstr "Переподключить OAuth"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Reconnect or test this server to inspect its available tools."
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Reconnect required"
+msgstr ""
 
 #: src/App.tsx
 #: src/components/ComputerUpdateProgress.tsx
@@ -7234,6 +7322,10 @@ msgstr "Поиск инструментов"
 msgid "Search Vault"
 msgstr ""
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Search, read, and update Notion pages and databases."
+msgstr ""
+
 #. placeholder {0}: filters.query.trim()
 #: src/pages/ActivityList.tsx
 msgid "Search: {0}"
@@ -7962,6 +8054,7 @@ msgstr ""
 
 #: src/components/teach/SkillDraftCard.tsx
 #: src/pages/MailSettingsPanel.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Test"
 msgstr "Тест"
 
@@ -8247,6 +8340,10 @@ msgstr "Этот сервер не запрашивал авторизацию �
 msgid "This server is already connected. Disconnect it first to authorize again."
 msgstr "Этот сервер уже подключен. Сначала отключите его, чтобы авторизоваться снова."
 
+#: src/pages/PluginsOverlay.tsx
+msgid "This server requires an OAuth client ID or API key. Click Configure to finish setup."
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/run-error.ts
 msgid "This server's tool result does not fit the model. Turn off Keep tool results whole for that server, or choose another model."
@@ -8358,6 +8455,10 @@ msgstr "Название инструмента"
 #: src/pages/shell/bot-panel.tsx
 msgid "Tools"
 msgstr "Инструменты"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Track and update Linear issues, projects, and cycles."
+msgstr ""
 
 #: src/components/composer/HoldToTalk.tsx
 msgid "Transcribing…"

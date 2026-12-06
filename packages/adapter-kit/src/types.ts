@@ -325,6 +325,8 @@ export interface ConnectorRoute {
   connectionId?: string;
   /** Source label for lazy catalog name indexes. Never exposed as a model schema field. */
   catalogGroup?: string;
+  /** Per-source summary for lazy catalog search tools. Never exposed as a model schema field. */
+  catalogSources?: ReadonlyArray<{ group: string; count: number; unavailable?: boolean }>;
 }
 
 export interface ConnectorCall {

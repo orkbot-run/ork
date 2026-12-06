@@ -719,6 +719,29 @@ export function mcpRoutes(ctx: RouterContext) {
           if (!fresh) throw new IsolationError();
           return mcpServerDto(fresh, oauth);
         }),
+        tools: authed.mcp.servers.tools.handler(async ({ context, input }) => {
+          const scope = { id: input.id, ...availableInSpace(context.actor) };
+          const server = await deps.prisma.mcpServer.findFirst({ where: scope });
+          if (!server) throw new IsolationError();
+          if (!deps.mcp?.listServerTools || !server.enabled) return [];
+          const oauth = await mcpOAuth.summaryFor(server, context.actor);
+          if (
+            oauth.status === "reconnect" ||
+            (await mcpAwaitsOAuth(server, context.actor, oauth))
+          ) {
+            return [];
+          }
+          try {
+            return await deps.mcp.listServerTools(server, {
+              spaceId: context.actor.spaceId,
+              userId: context.actor.userId,
+              signal: context.signal,
+            });
+          } catch {
+            getLogger().warn("mcp.servers.tools failed", { "mcp.server.id": server.id });
+            return [];
+          }
+        }),
         agents: authed.mcp.servers.agents.handler(async ({ context, input }) => {
           const owner = { spaceId: context.actor.spaceId, userId: context.actor.userId };
           const { server, assignments, seqs } = await deps.prisma.$transaction(async (tx) => {
@@ -994,9 +1017,20 @@ export function mcpRoutes(ctx: RouterContext) {
                 message: "The sign-in address does not match this server's configuration.",
               });
             }
+            if (input.redirectUri && input.loopbackPort !== undefined) {
+              throw new ORPCError(MCP_OAUTH_REDIRECT_MISMATCH, {
+                status: 400,
+                message: "The sign-in address does not match this server's configuration.",
+              });
+            }
+            const loopbackRedirectUri =
+              input.loopbackPort !== undefined
+                ? `http://127.0.0.1:${input.loopbackPort}/mcp/oauth/callback`
+                : undefined;
             return await mcpOAuth.begin({
-              ...input,
+              serverId: input.serverId,
               redirectUri: expectedRedirect,
+              ...(loopbackRedirectUri ? { loopbackRedirectUri } : {}),
               spaceId: context.actor.spaceId,
               userId: context.actor.userId,
             });
