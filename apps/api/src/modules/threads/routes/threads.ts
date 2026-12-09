@@ -208,6 +208,7 @@ export function threadsRoutes(ctx: RouterContext) {
           input.around,
           input.includePeerRuns,
           input.includePeerReceipts,
+          Boolean(context.actor.sharedWorkspace),
         );
       }),
       subscribe: authed.threads.subscribe.handler(({ context, input }) =>

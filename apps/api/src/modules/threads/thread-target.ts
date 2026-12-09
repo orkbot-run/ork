@@ -82,6 +82,7 @@ export type ThreadTarget =
       botId: string;
       threadId: string;
       bot: Awaited<ReturnType<ReturnType<typeof createRepos>["getBot"]>>;
+      sharedWorkspace?: boolean;
     }
   | {
       kind: "group";
@@ -90,6 +91,7 @@ export type ThreadTarget =
       groupName: string;
       members: GroupMember[];
       memberBotIds: string[];
+      sharedWorkspace?: boolean;
     };
 
 const THREAD_MESSAGE_PAGE_SIZE = 100;
@@ -418,6 +420,7 @@ export async function resolveThreadTarget(
       botId: bot.id,
       threadId: bot.thread.id,
       bot,
+      ...(actor.sharedWorkspace ? { sharedWorkspace: true } : {}),
     };
   }
   if (input.groupId) {
@@ -438,6 +441,7 @@ export async function resolveThreadTarget(
       groupName: group.name,
       members,
       memberBotIds: members.map((member) => member.botId),
+      ...(actor.sharedWorkspace ? { sharedWorkspace: true } : {}),
     };
   }
   throw new IsolationError();
@@ -477,7 +481,16 @@ export async function threadSnapshot(
         async (tx) => {
           await tx.$queryRaw`SELECT id FROM threads WHERE id = ${target.threadId} FOR SHARE`;
           const [messagePage, last, activeRuns, busyOrFailed] = await Promise.all([
-            loadMessagePage(tx, target.threadId, undefined, THREAD_MESSAGE_PAGE_SIZE),
+            loadMessagePage(
+              tx,
+              target.threadId,
+              undefined,
+              THREAD_MESSAGE_PAGE_SIZE,
+              undefined,
+              false,
+              false,
+              target.sharedWorkspace,
+            ),
             tx.event.findFirst({
               where: { threadId: target.threadId },
               orderBy: { seq: "desc" },
@@ -570,7 +583,16 @@ export async function threadSnapshot(
     async (tx) => {
       await tx.$queryRaw`SELECT id FROM threads WHERE id = ${target.threadId} FOR SHARE`;
       const [messagePage, last, activeRuns, recentTerminals] = await Promise.all([
-        loadMessagePage(tx, target.threadId, undefined, THREAD_MESSAGE_PAGE_SIZE),
+        loadMessagePage(
+          tx,
+          target.threadId,
+          undefined,
+          THREAD_MESSAGE_PAGE_SIZE,
+          undefined,
+          false,
+          false,
+          target.sharedWorkspace,
+        ),
         tx.event.findFirst({
           where: { threadId: target.threadId },
           orderBy: { seq: "desc" },

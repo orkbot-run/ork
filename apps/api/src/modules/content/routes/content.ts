@@ -234,7 +234,12 @@ export function contentRoutes(ctx: RouterContext) {
             }
             return exported;
           })(),
-          loadAllMessages(deps.prisma, bot.thread.id, EXPORT_MESSAGE_PAGE_SIZE),
+          loadAllMessages(
+            deps.prisma,
+            bot.thread.id,
+            EXPORT_MESSAGE_PAGE_SIZE,
+            Boolean(context.actor.sharedWorkspace),
+          ),
         ]);
         return {
           version: 1 as const,
