@@ -677,11 +677,25 @@ export function reduceThreadSnapshot(
         ? (ThreadMessageClientNonce.safeParse(event.payload?.clientNonce).data ??
           known?.clientNonce)
         : undefined;
+    const senderUserId =
+      role === "user"
+        ? typeof event.payload?.senderUserId === "string"
+          ? event.payload.senderUserId
+          : known?.senderUserId
+        : undefined;
+    const senderName =
+      role === "user"
+        ? typeof event.payload?.senderName === "string"
+          ? event.payload.senderName
+          : known?.senderName
+        : undefined;
     const next: ClientThreadMessage = {
       id,
       threadId: event.threadId ?? prev.threadId,
       seq: typeof event.payload?.seq === "number" ? event.payload.seq : known?.seq,
       role,
+      ...(senderUserId ? { senderUserId } : {}),
+      ...(senderName ? { senderName } : {}),
       blocks,
       botId: event.botId,
       runId: event.runId,

@@ -798,6 +798,10 @@ msgstr "Cała kwota {credit} pokrywa użycie modeli."
 msgid "All bots"
 msgstr "Wszystkie boty"
 
+#: src/pages/shell/bot-panel.tsx
+msgid "All built-in tools enabled"
+msgstr "Wszystkie wbudowane narzędzia włączone"
+
 #: src/pages/UsageSettingsPanel.tsx
 msgid "All models"
 msgstr "Wszystkie modele"
@@ -1097,6 +1101,10 @@ msgstr "Artefakty"
 #: src/components/ApprovalRulesSettings.tsx
 msgid "Ask"
 msgstr "Zapytaj"
+
+#: src/pages/Shell.tsx
+msgid "Ask a workspace admin to set up a model and bots."
+msgstr "Poproś administratora przestrzeni roboczej o skonfigurowanie modelu i botów."
 
 #: src/components/BillingRecovery.tsx
 msgid "Ask an owner to resume your plan."
@@ -3463,6 +3471,7 @@ msgstr "Identyfikator pulpitu"
 msgid "Desktop update"
 msgstr "Aktualizacja aplikacji komputerowej"
 
+#: src/pages/BotContextMenu.tsx
 #: src/pages/RoutineRunHistory.tsx
 #: src/pages/shell/composer-error.tsx
 msgid "Details"
@@ -4546,6 +4555,10 @@ msgstr "Narzędzie integracji"
 msgid "Integrations"
 msgstr "Integracje"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Integrations in this workspace are managed by workspace admins."
+msgstr "Integracjami w tej przestrzeni roboczej zarządzają jej administratorzy."
+
 #: src/pages/RoutineEditor.tsx
 #: src/pages/RoutineSchedule.tsx
 msgid "Interval"
@@ -5576,6 +5589,10 @@ msgstr "Bez uwierzytelniania"
 msgid "No bots"
 msgstr "Brak botów"
 
+#: src/pages/Shell.tsx
+msgid "No bots in this workspace yet. Ask a workspace admin to create one."
+msgstr "W tej przestrzeni roboczej nie ma jeszcze żadnych botów. Poproś administratora przestrzeni roboczej o utworzenie jednego."
+
 #: src/pages/GroupPanel.tsx
 #: src/pages/shell/bot-picker.tsx
 msgid "No bots match"
@@ -5854,6 +5871,14 @@ msgstr "Wpisz tylko kod wysłany przez {codeHost}."
 #: src/components/integrations/plugin-marketplace.tsx
 msgid "Only organization administrators can connect integrations."
 msgstr "Tylko administratorzy organizacji mogą łączyć integracje."
+
+#: src/pages/shell/message-cards.tsx
+msgid "Only workspace admins can approve integrations."
+msgstr "Tylko administratorzy przestrzeni roboczej mogą zatwierdzać integracje."
+
+#: src/components/integrations/plugin-marketplace.tsx
+msgid "Only workspace admins can manage integrations."
+msgstr "Tylko administratorzy przestrzeni roboczej mogą zarządzać integracjami."
 
 #: src/components/markdown-link-prompt.tsx
 #: src/components/pages/PagesList.tsx
@@ -8044,6 +8069,11 @@ msgstr "Zespół"
 msgid "Team Computer"
 msgstr "Komputer zespołu"
 
+#: src/pages/Shell.tsx
+#: src/pages/shell/message-view.tsx
+msgid "Teammate"
+msgstr "Członek zespołu"
+
 #: src/pages/RoutineEditor.tsx
 msgid "Teams message"
 msgstr "Wiadomość Teams"
@@ -9109,6 +9139,10 @@ msgstr "Nazwa przestrzeni roboczej"
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Workspace settings"
 msgstr "Ustawienia przestrzeni roboczej"
+
+#: src/pages/shell/bot-panel.tsx
+msgid "Workspace settings for this bot are managed by workspace admins."
+msgstr "Ustawieniami tego bota w przestrzeni roboczej zarządzają jej administratorzy."
 
 #: src/components/WorkspaceAccessGuard.tsx
 msgid "Workspace unavailable"

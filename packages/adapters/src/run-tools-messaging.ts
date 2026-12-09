@@ -79,7 +79,7 @@ export const messagingTools: ToolHandlers = {
       if (
         !ctx.source.ownerStartedRun ||
         ctx.source.messagingChannelRun ||
-        ctx.run.userId !== ctx.bot.userId
+        (!ctx.context?.sharedWorkspace && ctx.run.userId !== ctx.bot.userId)
       ) {
         return call.finish({
           error: "Background helpers are available only in the bot owner's app conversation.",
@@ -178,7 +178,11 @@ export const messagingTools: ToolHandlers = {
     const { args, effectKey } = call;
     const sent = await messageBot(
       deps,
-      { ...run, sourceMessageId: run.sourceMessageId },
+      {
+        ...run,
+        sourceMessageId: run.sourceMessageId,
+        sharedWorkspace: ctx.context?.sharedWorkspace,
+      },
       { id: bot.id, name: bot.name },
       {
         bot_id: args.bot_id ? String(args.bot_id) : undefined,
@@ -261,7 +265,7 @@ export const messagingTools: ToolHandlers = {
     return call.finish(
       await postToGroup(
         deps,
-        run,
+        { ...run, sharedWorkspace: ctx.context?.sharedWorkspace },
         {
           group: typeof args.group === "string" ? args.group : "",
           message: typeof args.message === "string" ? redactSecrets(args.message, ctx.secrets) : "",
@@ -286,7 +290,7 @@ export const messagingTools: ToolHandlers = {
     if (!groupId) return call.finish({ error: "group_id is required outside a group chat" });
     const result = await handoffToGroupBot(
       deps,
-      run,
+      { ...run, sharedWorkspace: ctx.context?.sharedWorkspace },
       groupId,
       {
         bot_id: args.bot_id ? String(args.bot_id) : undefined,

@@ -71,6 +71,7 @@ export async function spawnBot(
       name: string;
       spaceId: string;
       userId: string;
+      sharedWorkspace?: boolean;
     };
     runId: string;
     spawnKey: string;
@@ -89,6 +90,7 @@ export async function spawnBot(
     spaceId: input.spawnedBy.spaceId,
     email: "",
     isDeploymentOwner: false,
+    ...(input.spawnedBy.sharedWorkspace ? { sharedWorkspace: true } : {}),
   };
   let duplicate = false;
   let created: Pick<Bot, "id" | "name" | "threadId">;
@@ -237,12 +239,15 @@ type LifecycleBot = {
   webhookSecretId?: string | null;
 };
 
-/** Management stays within the current user's space, regardless of who created the bot. */
+/** Management stays within the workspace, or the user's space in personal workspaces. */
 export function managedBotsWhere(caller: {
   userId: string;
   spaceId: string;
+  sharedWorkspace?: boolean;
 }): Prisma.BotWhereInput {
-  return { userId: caller.userId, spaceId: caller.spaceId };
+  return caller.sharedWorkspace
+    ? { spaceId: caller.spaceId }
+    : { userId: caller.userId, spaceId: caller.spaceId };
 }
 
 /** Creation provenance for the roster metadata; this does not grant management permissions. */
@@ -250,8 +255,11 @@ export function createdByWhere(caller: {
   botId: string;
   userId: string;
   spaceId: string;
+  sharedWorkspace?: boolean;
 }): Prisma.BotWhereInput {
-  return { parentBotId: caller.botId, userId: caller.userId, spaceId: caller.spaceId };
+  return caller.sharedWorkspace
+    ? { parentBotId: caller.botId, spaceId: caller.spaceId }
+    : { parentBotId: caller.botId, userId: caller.userId, spaceId: caller.spaceId };
 }
 
 export async function archiveSpawnedBot(
@@ -260,6 +268,7 @@ export async function archiveSpawnedBot(
     spawnedByBotId: string;
     userId: string;
     spaceId: string;
+    sharedWorkspace?: boolean;
     confirmName: string;
     botId?: string;
   },

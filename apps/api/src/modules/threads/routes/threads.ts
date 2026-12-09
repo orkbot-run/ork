@@ -52,6 +52,7 @@ import {
   botsRunOwnModels,
   computerContext,
   modelSetup,
+  requireWorkspaceAdmin,
   THREAD_MESSAGE_PAGE_SIZE,
 } from "#modules/platform/routes/shared";
 import { withSerializableRetry } from "#modules/platform/serializable-retry";
@@ -374,6 +375,7 @@ export function threadsRoutes(ctx: RouterContext) {
         return { ok: true as const };
       }),
       clear: authed.threads.clear.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
         const contextBotId = target.kind === "bot" ? target.botId : target.memberBotIds[0];
         if (!contextBotId) throw new IsolationError();
@@ -424,6 +426,20 @@ export function threadsRoutes(ctx: RouterContext) {
       }),
       followUp: authed.threads.followUp.handler(async ({ context, input }) => {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
+        const senderName =
+          context.actor.sharedWorkspace && typeof deps.prisma.user?.findUnique === "function"
+            ? await deps.prisma.user
+                .findUnique({
+                  where: { id: context.actor.userId },
+                  select: { name: true, email: true },
+                })
+                .then(
+                  (user) =>
+                    user?.name?.trim() || user?.email?.trim() || context.actor.email || null,
+                )
+            : context.actor.sharedWorkspace
+              ? context.actor.email || null
+              : null;
         if (target.kind === "bot") {
           await assertTeachingSendAllowed(deps.prisma, context.actor.spaceId, target.botId);
           const sent = await deps.events.sendUserMessage({
@@ -431,6 +447,8 @@ export function threadsRoutes(ctx: RouterContext) {
             threadId: target.threadId,
             botId: target.botId,
             userId: context.actor.userId,
+            senderUserId: context.actor.userId,
+            ...(senderName ? { senderName } : {}),
             blocks: [{ kind: "text", text: input.text }],
             prompt: input.text,
             trigger: "follow_up",
@@ -469,6 +487,7 @@ export function threadsRoutes(ctx: RouterContext) {
             threadId: target.threadId,
             role: "user",
             blocks,
+            senderUserId: context.actor.userId,
             clientNonce: input.clientNonce,
           });
           const active = await tx.run.findFirst({
@@ -522,7 +541,13 @@ export function threadsRoutes(ctx: RouterContext) {
             botId,
             type: "thread.message.created",
             runId: run?.id ?? active?.id,
-            payload: { messageId: message.id, role: "user", blocks },
+            payload: {
+              messageId: message.id,
+              role: "user",
+              blocks,
+              ...(context.actor.sharedWorkspace ? { senderUserId: context.actor.userId } : {}),
+              ...(senderName ? { senderName } : {}),
+            },
           });
           await touchGroupUpdatedAt(tx, target.groupId);
           return { runId: run?.id, eventSeq: event.seq, message };

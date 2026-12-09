@@ -9,7 +9,13 @@ import { useId, useState } from "react";
 import { rpc } from "../lib/rpc";
 import { errorText } from "../lib/user-error";
 
-export function InstructionSettings({ bot }: { bot: Bot }) {
+export function InstructionSettings({
+  bot,
+  canManageWorkspace = true,
+}: {
+  bot: Bot;
+  canManageWorkspace?: boolean;
+}) {
   const { t } = useLingui();
   const id = useId();
   const [previousBot, setPreviousBot] = useState(bot);
@@ -76,21 +82,23 @@ export function InstructionSettings({ bot }: { bot: Bot }) {
                   >
                     <pre className="whitespace-pre-wrap">{version.instructions}</pre>
                   </Disclosure>
-                  <Button
-                    variant="outline"
-                    disabled={pending}
-                    onClick={() =>
-                      void save(() =>
-                        rpc.bots.restoreInstructions({
-                          botId: bot.id,
-                          versionId: version.id,
-                          expectedInstructions: current.instructions,
-                        }),
-                      )
-                    }
-                  >
-                    <Trans>Restore</Trans>
-                  </Button>
+                  {canManageWorkspace ? (
+                    <Button
+                      variant="outline"
+                      disabled={pending}
+                      onClick={() =>
+                        void save(() =>
+                          rpc.bots.restoreInstructions({
+                            botId: bot.id,
+                            versionId: version.id,
+                            expectedInstructions: current.instructions,
+                          }),
+                        )
+                      }
+                    >
+                      <Trans>Restore</Trans>
+                    </Button>
+                  ) : null}
                 </div>
               ))}
             </PopoverContent>
@@ -103,9 +111,10 @@ export function InstructionSettings({ bot }: { bot: Bot }) {
         value={instructions}
         maxLength={BOT_INSTRUCTIONS_MAX_LENGTH}
         disabled={pending}
+        readOnly={!canManageWorkspace}
         onChange={(event) => setInstructions(event.target.value)}
         onBlur={() => {
-          if (!conflict && instructions !== current.instructions)
+          if (canManageWorkspace && !conflict && instructions !== current.instructions)
             void save(() =>
               rpc.bots.update({ botId: bot.id, instructions, expectedInstructions: baseline }),
             );

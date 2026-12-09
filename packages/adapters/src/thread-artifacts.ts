@@ -42,6 +42,7 @@ export async function attachWorkspaceFileToThread(
   input: {
     spaceId: string;
     userId: string;
+    sharedWorkspace?: boolean;
     botId: string;
     groupId?: string;
     runId: string;
@@ -72,6 +73,7 @@ export async function attachWorkspaceFileToThread(
     traceId: input.operationId,
     spaceId: input.spaceId,
     userId: input.userId,
+    ...(input.sharedWorkspace ? { sharedWorkspace: true } : {}),
     botId: input.botId,
     signal: new AbortController().signal,
   };
@@ -82,6 +84,7 @@ export async function attachWorkspaceFileToThread(
     {
       spaceId: input.spaceId,
       userId: input.userId,
+      sharedWorkspace: input.sharedWorkspace,
       botId: input.botId,
       groupId: input.groupId,
       name,
@@ -132,7 +135,7 @@ async function attachedArtifacts(
     where: {
       id: { in: blocks.map((block) => block.artifactId) },
       spaceId: context.spaceId,
-      userId: context.userId,
+      ...(context.sharedWorkspace ? {} : { userId: context.userId }),
     },
   });
   return new Map(rows.map((row) => [row.id, row]));

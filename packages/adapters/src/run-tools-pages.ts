@@ -75,7 +75,7 @@ async function loadPage(ctx: RunContext, pageId: string) {
     where: {
       id: pageId,
       spaceId: ctx.run.spaceId,
-      userId: ctx.run.userId,
+      ...(ctx.context?.sharedWorkspace ? {} : { userId: ctx.run.userId }),
       OR: ctx.thread.groupId
         ? [{ botId: ctx.bot.id }, { groupId: ctx.thread.groupId }]
         : [{ botId: ctx.bot.id }],

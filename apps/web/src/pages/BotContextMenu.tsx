@@ -41,6 +41,7 @@ export function BotContextMenu({
   onArchive,
   onDelete,
   onSnooze,
+  canManageWorkspace = true,
 }: {
   bot: ChatMenuTarget;
   onClose: () => void;
@@ -56,6 +57,7 @@ export function BotContextMenu({
   onArchive: () => void;
   onDelete: () => void;
   onSnooze?: (preset: SnoozePreset) => void;
+  canManageWorkspace?: boolean;
 }) {
   const { t } = useLingui();
 
@@ -64,41 +66,45 @@ export function BotContextMenu({
       aria-label={t`Actions for ${bot.name}`}
       className="max-h-[min(420px,calc(100vh-16px))] w-[264px] overflow-y-auto"
     >
-      <ContextMenuItem onClick={onTogglePinned}>
-        <Pin />
-        {bot.pinned ? t`Unpin` : t`Pin`}
-      </ContextMenuItem>
-      <ContextMenuSub>
-        <ContextMenuSubTrigger>
-          <Folder />
-          {t`Move to`}
-        </ContextMenuSubTrigger>
-        <ContextMenuSubContent className="max-h-[min(420px,calc(100vh-16px))] min-w-[180px] overflow-y-auto">
-          {sections.map((section) => (
-            <ContextMenuItem key={section.id} onClick={() => onMoveToSection(section.id)}>
+      {canManageWorkspace ? (
+        <>
+          <ContextMenuItem onClick={onTogglePinned}>
+            <Pin />
+            {bot.pinned ? t`Unpin` : t`Pin`}
+          </ContextMenuItem>
+          <ContextMenuSub>
+            <ContextMenuSubTrigger>
               <Folder />
-              <span dir="auto">{section.name}</span>
-              {bot.sectionId === section.id ? <Check className="ms-auto" /> : null}
-            </ContextMenuItem>
-          ))}
-          <ContextMenuItem onClick={() => onMoveToSection(null)}>
-            <Folder />
-            {t`Unassigned`}
-            {bot.sectionId === null ? <Check className="ms-auto" /> : null}
-          </ContextMenuItem>
-          <ContextMenuSeparator />
-          <ContextMenuItem onClick={onCreateSection}>
-            <FolderPlus />
-            {t`New section`}
-          </ContextMenuItem>
-          {bot.sectionId && onRenameSection ? (
-            <ContextMenuItem onClick={() => onRenameSection(bot.sectionId!)}>
-              <Pencil />
-              {t`Rename section`}
-            </ContextMenuItem>
-          ) : null}
-        </ContextMenuSubContent>
-      </ContextMenuSub>
+              {t`Move to`}
+            </ContextMenuSubTrigger>
+            <ContextMenuSubContent className="max-h-[min(420px,calc(100vh-16px))] min-w-[180px] overflow-y-auto">
+              {sections.map((section) => (
+                <ContextMenuItem key={section.id} onClick={() => onMoveToSection(section.id)}>
+                  <Folder />
+                  <span dir="auto">{section.name}</span>
+                  {bot.sectionId === section.id ? <Check className="ms-auto" /> : null}
+                </ContextMenuItem>
+              ))}
+              <ContextMenuItem onClick={() => onMoveToSection(null)}>
+                <Folder />
+                {t`Unassigned`}
+                {bot.sectionId === null ? <Check className="ms-auto" /> : null}
+              </ContextMenuItem>
+              <ContextMenuSeparator />
+              <ContextMenuItem onClick={onCreateSection}>
+                <FolderPlus />
+                {t`New section`}
+              </ContextMenuItem>
+              {bot.sectionId && onRenameSection ? (
+                <ContextMenuItem onClick={() => onRenameSection(bot.sectionId!)}>
+                  <Pencil />
+                  {t`Rename section`}
+                </ContextMenuItem>
+              ) : null}
+            </ContextMenuSubContent>
+          </ContextMenuSub>
+        </>
+      ) : null}
       <ContextMenuItem onClick={onToggleUnread}>
         {bot.unread ? <BellDot /> : <Bell />}
         {bot.unread ? t`Mark as Read` : t`Mark as Unread`}
@@ -122,25 +128,29 @@ export function BotContextMenu({
       <ContextMenuSeparator />
       <ContextMenuItem onClick={onEdit}>
         <Pencil />
-        {t`Edit Profile`}
+        {canManageWorkspace ? t`Edit Profile` : t`Details`}
       </ContextMenuItem>
-      <ContextMenuItem onClick={onDuplicate}>
-        <Copy />
-        {t`Duplicate`}
-      </ContextMenuItem>
-      <ContextMenuSeparator />
-      <ContextMenuItem onClick={onClear}>
-        <Eraser />
-        {t`Clear conversation`}
-      </ContextMenuItem>
-      <ContextMenuItem onClick={onArchive}>
-        <Archive />
-        {t`Archive`}
-      </ContextMenuItem>
-      <ContextMenuItem variant="destructive" onClick={onDelete}>
-        <Trash2 />
-        {t`Delete`}
-      </ContextMenuItem>
+      {canManageWorkspace ? (
+        <>
+          <ContextMenuItem onClick={onDuplicate}>
+            <Copy />
+            {t`Duplicate`}
+          </ContextMenuItem>
+          <ContextMenuSeparator />
+          <ContextMenuItem onClick={onClear}>
+            <Eraser />
+            {t`Clear conversation`}
+          </ContextMenuItem>
+          <ContextMenuItem onClick={onArchive}>
+            <Archive />
+            {t`Archive`}
+          </ContextMenuItem>
+          <ContextMenuItem variant="destructive" onClick={onDelete}>
+            <Trash2 />
+            {t`Delete`}
+          </ContextMenuItem>
+        </>
+      ) : null}
     </ContextMenuContent>
   );
 }

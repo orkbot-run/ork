@@ -2035,6 +2035,10 @@ export const MeSchema = z.object({
   isDeploymentOwner: z.boolean(),
   /** Listed in ORKBOT_ADMIN_EMAILS with a verified email: reviews plugins, adds stdio MCP servers, grants access. */
   isAdmin: z.boolean().default(false),
+  /** True when the active Space belongs to a shared team organization (workspace-wide bots & resources). */
+  sharedWorkspace: z.boolean().optional(),
+  /** Whether the signed-in user may create/edit/delete bots, integrations, skills and routines here. */
+  canManageWorkspace: z.boolean().optional(),
   needsModel: z.boolean(),
   /** Includes the server's managed setup decision when supported. */
   managedModelSetupRequired: z.boolean().optional(),

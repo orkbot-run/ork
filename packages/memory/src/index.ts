@@ -31,7 +31,7 @@ export class MarkdownMemoryStore implements MemoryStore {
     const documents = await this.prisma.memoryDocument.findMany({
       where: {
         spaceId: context.spaceId,
-        userId: context.userId,
+        ...(context.sharedWorkspace ? {} : { userId: context.userId }),
         scope: request.scope,
         ...(request.botId ? { botId: request.botId } : {}),
         ...(request.path ? { path: request.path } : {}),
@@ -56,7 +56,7 @@ export class MarkdownMemoryStore implements MemoryStore {
     const documents = await this.prisma.memoryDocument.findMany({
       where: {
         spaceId: context.spaceId,
-        userId: context.userId,
+        ...(context.sharedWorkspace ? {} : { userId: context.userId }),
         ...(request.scope === "all" ? {} : { scope: request.scope }),
         ...(request.botId ? { botId: request.botId } : {}),
       },
@@ -80,7 +80,7 @@ export class MarkdownMemoryStore implements MemoryStore {
           const existing = await tx.memoryDocument.findFirst({
             where: {
               spaceId: context.spaceId,
-              userId: context.userId,
+              ...(context.sharedWorkspace ? {} : { userId: context.userId }),
               scope: request.scope,
               botId: request.botId ?? null,
               path: request.path,
@@ -130,7 +130,7 @@ export class MarkdownMemoryStore implements MemoryStore {
       where: {
         ...(request.id ? { id: request.id } : {}),
         spaceId: context.spaceId,
-        userId: context.userId,
+        ...(context.sharedWorkspace ? {} : { userId: context.userId }),
         scope: request.scope,
         botId: request.botId ?? null,
         path: request.path,

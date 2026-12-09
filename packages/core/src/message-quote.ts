@@ -194,6 +194,7 @@ export function messageReplyPreview(
   blocks: MessageBlock[],
   role: ReplyPreview["role"],
   botId?: string,
+  senderName?: string,
 ): ReplyPreview {
   const attachment = replyAttachment(blocks);
   const caption = messageReplyExcerpt(
@@ -202,5 +203,12 @@ export function messageReplyPreview(
   );
   const text = caption || (attachment?.kind === "file" ? attachment.name : "");
   const page = isPageCardMessage(blocks);
-  return { role, botId, text, ...(attachment ? { attachment } : {}), ...(page ? { page } : {}) };
+  return {
+    role,
+    botId,
+    ...(senderName ? { senderName } : {}),
+    text,
+    ...(attachment ? { attachment } : {}),
+    ...(page ? { page } : {}),
+  };
 }

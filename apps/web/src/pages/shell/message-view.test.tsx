@@ -342,3 +342,44 @@ it("disables new read-aloud while a call owns the speaker but keeps Stop reachab
   act(() => stop?.click());
   expect(onSpeak).toHaveBeenCalledOnce();
 });
+
+it("renders teammate user messages on the left with their sender name", () => {
+  renderView("user", [{ kind: "text", text: "Hello team" }], {
+    isTeammate: true,
+    message: {
+      id: "message-teammate",
+      threadId: "thread",
+      seq: 2,
+      role: "user",
+      senderUserId: "user-2",
+      senderName: "Alicja",
+      createdAt: new Date().toISOString(),
+      blocks: [{ kind: "text", text: "Hello team" }],
+    },
+  });
+
+  const senderBadge = container.querySelector('[data-testid="message-sender-name"]');
+  expect(senderBadge?.textContent).toBe("Alicja");
+  const teammateBubble = container.querySelector('[data-sender="teammate"]');
+  expect(teammateBubble).not.toBeNull();
+  expect(container.querySelector('[data-sender="self"]')).toBeNull();
+  expect(teammateBubble?.parentElement?.className).not.toContain("justify-end");
+  expect(teammateBubble?.parentElement?.className).toContain("justify-start");
+});
+
+it("falls back to Teammate when senderName is absent and keeps own messages right-aligned", () => {
+  renderView("user", [{ kind: "text", text: "Anon teammate" }], {
+    isTeammate: true,
+  });
+  expect(container.querySelector('[data-testid="message-sender-name"]')?.textContent).toBe(
+    "Teammate",
+  );
+
+  renderView("user", [{ kind: "text", text: "My own message" }], {
+    isTeammate: false,
+  });
+  expect(container.querySelector('[data-testid="message-sender-name"]')).toBeNull();
+  const selfBubble = container.querySelector('[data-sender="self"]');
+  expect(selfBubble).not.toBeNull();
+  expect(selfBubble?.parentElement?.className).toContain("justify-end");
+});

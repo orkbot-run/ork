@@ -55,6 +55,7 @@ import {
   effectiveMemoryScope,
   isDatabaseUnavailable,
   isPartialReplyClientNonce,
+  isSharedSpace,
   isTooManyDatabaseConnections,
   loadRunHistoryMessages,
   loadRunTurnCheckpoint,
@@ -284,7 +285,7 @@ import { retireWorkspaceRun } from "./workspace-run-retirement.js";
 /** Same reach as the MCP connector: usable servers assigned to the bot or shared with every bot. */
 async function verbatimMcpServersForRun(
   prisma: ExecutorDeps["prisma"],
-  scope: { botId: string; spaceId: string; userId: string },
+  scope: { botId: string; spaceId: string; userId: string; sharedWorkspace?: boolean },
 ) {
   if (!prisma.mcpServer?.findMany) return undefined;
   const servers = await prisma.mcpServer.findMany({
@@ -772,13 +773,15 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
             }
           }
         }
-        const messagingSource =
+        const [messagingSource, sharedWorkspace] = await Promise.all([
           run.trigger === "messaging" && run.sourceMessageId
-            ? await deps.prisma.message.findUnique({
+            ? deps.prisma.message.findUnique({
                 where: { id: run.sourceMessageId },
                 select: { blocks: true, clientNonce: true },
               })
-            : null;
+            : Promise.resolve(null),
+          isSharedSpace(deps.prisma, run.spaceId),
+        ]);
         const sourceBlocks = messagingSource?.blocks as MessageBlock[] | undefined;
         const channelId = messagingChannelId(sourceBlocks);
         const messagingChannelRun = isMessagingChannelRun(run.trigger, sourceBlocks);
@@ -837,6 +840,7 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
             : listAgentSkillCatalog(deps.prisma, {
                 spaceId: run.spaceId,
                 userId: run.userId,
+                ...(sharedWorkspace ? { sharedWorkspace: true } : {}),
               }),
           loadBotCommandEnvironment(deps.prisma, deps.secretStore, run),
           loadLoginPasswordRedactions(deps.prisma, deps.secretStore, run),
@@ -946,6 +950,7 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
           traceId: runId,
           spaceId: run.spaceId,
           userId: run.userId,
+          ...(sharedWorkspace ? { sharedWorkspace: true } : {}),
           botId: bot.id,
           runId,
           screenLeaseId: screenLeaseIdForRun(computerLease, runId, fence),
@@ -988,6 +993,7 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
           thread,
           { spaceId: run.spaceId, bot },
           messages,
+          { sharedWorkspace },
         );
         const threadContext = threadContextForRun(
           run.trigger,
@@ -1605,7 +1611,14 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
           (run.trigger === "user" || run.trigger === "follow_up") && run.sourceMessageId
             ? await deps.prisma.message.findUnique({
                 where: { id: run.sourceMessageId },
-                select: { clientNonce: true, role: true, blocks: true, threadId: true },
+                select: {
+                  clientNonce: true,
+                  role: true,
+                  blocks: true,
+                  threadId: true,
+                  senderUserId: true,
+                  senderUser: { select: { name: true, email: true } },
+                },
               })
             : null;
         // Calls carry no schema flag: the sending client encodes them in the clientNonce.
@@ -1682,7 +1695,7 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
             : deps.prisma.bot.findMany({
                 where: {
                   spaceId: run.spaceId,
-                  userId: run.userId,
+                  ...(sharedWorkspace ? {} : { userId: run.userId }),
                   archivedAt: null,
                   id: { not: bot.id },
                   thread: { isNot: null },
@@ -1692,10 +1705,17 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
                 take: BOT_DIRECTORY_LIMIT,
               }),
           !thread.groupId || canPostToGroup
-            ? loadBotGroupDirectory(deps.prisma, run, {
-                currentGroupId: thread.groupId,
-                canPost: canPostToGroup,
-              })
+            ? loadBotGroupDirectory(
+                deps.prisma,
+                {
+                  ...run,
+                  ...(sharedWorkspace ? { sharedWorkspace: true } : {}),
+                },
+                {
+                  currentGroupId: thread.groupId,
+                  canPost: canPostToGroup,
+                },
+              )
             : undefined,
         ]);
         const builtins = [
@@ -1874,6 +1894,7 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
         const fleetRun: FleetRun = {
           spaceId: run.spaceId,
           userId: run.userId,
+          ...(sharedWorkspace ? { sharedWorkspace: true } : {}),
           botId: bot.id,
           groupId: thread.groupId ?? null,
           threadId: thread.id,
@@ -1987,7 +2008,11 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
         const [referencedSkills, replyContext, user] = await Promise.all([
           loadReferencedAgentSkills(
             deps.prisma,
-            { spaceId: run.spaceId, userId: run.userId },
+            {
+              spaceId: run.spaceId,
+              userId: run.userId,
+              ...(sharedWorkspace ? { sharedWorkspace: true } : {}),
+            },
             taskWithFiles,
             runAgentSkills,
           ),
@@ -2119,6 +2144,7 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
             botId: bot.id,
             spaceId: run.spaceId,
             userId: run.userId,
+            ...(sharedWorkspace ? { sharedWorkspace: true } : {}),
           }),
           loadBackups(),
         ]);
@@ -2273,7 +2299,11 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
               ...(speakers &&
               (run.trigger === "user" ||
                 (run.trigger === "follow_up" && sourceMessage?.role === "user"))
-                ? { promptSpeaker: USER_SPEAKER }
+                ? {
+                    promptSpeaker:
+                      (sourceMessage ? historySpeaker(speakers, sourceMessage) : undefined) ??
+                      USER_SPEAKER,
+                  }
                 : {}),
               // Keep an explicit executor override, but let the runtime select
               // cache-aware context for connections declaring a cache window.

@@ -374,7 +374,7 @@ export interface ScheduleToolDeps {
   secretStore?: Pick<SecretStore, "put">;
 }
 
-type EventBotScope = { spaceId: string; botId: string; userId: string };
+type EventBotScope = { spaceId: string; botId: string; userId: string; sharedWorkspace?: boolean };
 type EventBotCredential = { scope: EventBotScope; key?: SecretRecord; requiresKey: boolean };
 
 async function prepareEventBot(
@@ -384,7 +384,12 @@ async function prepareEventBot(
 ): Promise<EventBotCredential | { error: string } | undefined> {
   if (!hasEventTrigger(events)) return;
   const bot = await deps.prisma.bot.findFirst({
-    where: { id: scope.botId, spaceId: scope.spaceId, userId: scope.userId, archivedAt: null },
+    where: {
+      id: scope.botId,
+      spaceId: scope.spaceId,
+      ...(scope.sharedWorkspace ? {} : { userId: scope.userId }),
+      archivedAt: null,
+    },
     select: { webhookSecretId: true },
   });
   if (!bot) return { error: EVENT_OWNER_ERROR };
@@ -408,9 +413,13 @@ async function lockEventBot(
   credential: EventBotCredential,
 ): Promise<boolean> {
   const { scope, key } = credential;
-  const [bot] = await tx.$queryRaw<Array<{ webhookSecretId: string | null }>>`
-    SELECT "webhookSecretId" FROM bots WHERE id = ${scope.botId} AND "spaceId" = ${scope.spaceId}
-    AND "userId" = ${scope.userId} AND "archivedAt" IS NULL FOR UPDATE`;
+  const [bot] = scope.sharedWorkspace
+    ? await tx.$queryRaw<Array<{ webhookSecretId: string | null }>>`
+        SELECT "webhookSecretId" FROM bots WHERE id = ${scope.botId} AND "spaceId" = ${scope.spaceId}
+        AND "archivedAt" IS NULL FOR UPDATE`
+    : await tx.$queryRaw<Array<{ webhookSecretId: string | null }>>`
+        SELECT "webhookSecretId" FROM bots WHERE id = ${scope.botId} AND "spaceId" = ${scope.spaceId}
+        AND "userId" = ${scope.userId} AND "archivedAt" IS NULL FOR UPDATE`;
   if (!bot) return false;
   if (!credential.requiresKey || bot.webhookSecretId) return true;
   if (!key) return false;
@@ -630,6 +639,7 @@ export async function createScheduleFromTool(
     spaceId: string;
     botId: string;
     userId: string;
+    sharedWorkspace?: boolean;
     threadId: string;
     target?: { botId: string; threadId: string };
     name: string;
@@ -666,7 +676,12 @@ export async function createScheduleFromTool(
   if (!parsed.ok) return { error: parsed.error };
   const eventBot = await prepareEventBot(
     deps,
-    { spaceId: input.spaceId, userId: input.userId, botId: routineBotId },
+    {
+      spaceId: input.spaceId,
+      userId: input.userId,
+      sharedWorkspace: input.sharedWorkspace,
+      botId: routineBotId,
+    },
     parsed.patch,
   );
   if (eventBot && "error" in eventBot) return eventBot;
@@ -773,9 +788,13 @@ export function scheduleCreateFields(args: Record<string, unknown>) {
  */
 export async function scheduleCreateError(
   prisma: PrismaClient,
-  input: { spaceId: string; botId: string; userId: string; threadId: string } & ReturnType<
-    typeof scheduleCreateFields
-  >,
+  input: {
+    spaceId: string;
+    botId: string;
+    userId: string;
+    sharedWorkspace?: boolean;
+    threadId: string;
+  } & ReturnType<typeof scheduleCreateFields>,
 ): Promise<string | undefined> {
   const name = input.name.trim();
   if (!name) return "name is required.";
@@ -785,7 +804,12 @@ export async function scheduleCreateError(
   if (
     hasEventTrigger(events.patch) &&
     !(await prisma.bot.findFirst({
-      where: { id: input.botId, spaceId: input.spaceId, userId: input.userId, archivedAt: null },
+      where: {
+        id: input.botId,
+        spaceId: input.spaceId,
+        ...(input.sharedWorkspace ? {} : { userId: input.userId }),
+        archivedAt: null,
+      },
       select: { id: true },
     }))
   )
@@ -848,6 +872,7 @@ async function createWatchFromTool(
     spaceId: string;
     botId: string;
     userId: string;
+    sharedWorkspace?: boolean;
     threadId: string;
     name: string;
     prompt: string;
@@ -862,7 +887,12 @@ async function createWatchFromTool(
   try {
     // Match routine editing's owner/space boundary before creating unattended work.
     const bot = await deps.prisma.bot.findFirst({
-      where: { id: input.botId, spaceId: input.spaceId, userId: input.userId, archivedAt: null },
+      where: {
+        id: input.botId,
+        spaceId: input.spaceId,
+        ...(input.sharedWorkspace ? {} : { userId: input.userId }),
+        archivedAt: null,
+      },
       include: { computer: true },
     });
     if (!bot) return { error: "Bot not found." };
@@ -934,13 +964,19 @@ async function createWatchFromTool(
 /** List this owner's bot routines and mark those belonging to the current group. */
 export async function listSchedulesFromTool(
   deps: Pick<ScheduleToolDeps, "prisma">,
-  input: { spaceId: string; botId: string; userId: string; threadId?: string },
+  input: {
+    spaceId: string;
+    botId: string;
+    userId: string;
+    sharedWorkspace?: boolean;
+    threadId?: string;
+  },
 ) {
   const rows = await deps.prisma.routine.findMany({
     where: {
       spaceId: input.spaceId,
       botId: input.botId,
-      userId: input.userId,
+      ...(input.sharedWorkspace ? {} : { userId: input.userId }),
       completedOneShotAt: null,
     },
     orderBy: { createdAt: "desc" },
@@ -1000,6 +1036,7 @@ export async function updateScheduleFromTool(
     spaceId: string;
     botId: string;
     userId: string;
+    sharedWorkspace?: boolean;
     /** The thread the change is announced in. */
     threadId: string;
     /** In a group, only that thread's routines. */
@@ -1022,7 +1059,7 @@ export async function updateScheduleFromTool(
   const scope = {
     spaceId: input.spaceId,
     botId: input.botId,
-    userId: input.userId,
+    ...(input.sharedWorkspace ? {} : { userId: input.userId }),
     completedOneShotAt: null,
     ...(input.scopeThreadId ? { threadId: input.scopeThreadId } : {}),
   };
@@ -1035,7 +1072,7 @@ export async function updateScheduleFromTool(
           where: {
             spaceId: input.spaceId,
             botId: input.botId,
-            userId: input.userId,
+            ...(input.sharedWorkspace ? {} : { userId: input.userId }),
             id: routineId,
             bot: { archivedAt: null },
             completedOneShotAt: null,
@@ -1224,6 +1261,7 @@ export async function cancelScheduleFromTool(
     spaceId: string;
     botId: string;
     userId: string;
+    sharedWorkspace?: boolean;
     threadId?: string;
     routineId?: string;
     name?: string;
@@ -1238,7 +1276,7 @@ export async function cancelScheduleFromTool(
   const scope = {
     spaceId: input.spaceId,
     botId: input.botId,
-    userId: input.userId,
+    ...(input.sharedWorkspace ? {} : { userId: input.userId }),
     completedOneShotAt: null,
     ...(input.threadId ? { threadId: input.threadId } : {}),
   };
@@ -1251,7 +1289,7 @@ export async function cancelScheduleFromTool(
           where: {
             spaceId: input.spaceId,
             botId: input.botId,
-            userId: input.userId,
+            ...(input.sharedWorkspace ? {} : { userId: input.userId }),
             completedOneShotAt: null,
             ...(routineId ? { id: routineId } : { name: name! }),
             OR: [{ threadId: null }, { threadId: { not: input.threadId } }],

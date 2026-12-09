@@ -153,6 +153,7 @@ export const fileTools: ToolHandlers = {
         {
           spaceId: run.spaceId,
           userId: run.userId,
+          sharedWorkspace: ctx.context?.sharedWorkspace,
           botId: bot.id,
           groupId: thread.groupId ?? undefined,
           runId: run.id,

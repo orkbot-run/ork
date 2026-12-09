@@ -480,6 +480,7 @@ export const ReplyPreviewSchema = z.object({
   /** The parent is a page card. */
   page: z.literal(true).optional(),
   botId: Id.optional(),
+  senderName: z.string().optional(),
   text: z.string(),
   attachment: z
     .object({
@@ -499,6 +500,8 @@ export const ThreadMessageSchema = z.object({
   threadId: Id,
   seq: z.number().int().nonnegative(),
   role: MessageRole,
+  senderUserId: Id.optional(),
+  senderName: z.string().optional(),
   blocks: z.array(MessageBlock),
   botId: Id.optional(),
   replyToMessageId: Id.optional(),

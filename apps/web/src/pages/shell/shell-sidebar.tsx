@@ -78,6 +78,7 @@ export function ShellSidebar({
   openIntegrations,
   openSkills,
   openSpaceChat,
+  canManageWorkspace = true,
 }: {
   isMobile: boolean;
   mobileOpen: boolean;
@@ -110,6 +111,7 @@ export function ShellSidebar({
   openIntegrations: () => void;
   openSkills: () => void;
   openSpaceChat: (spaceId: string, path: string) => void;
+  canManageWorkspace?: boolean;
 }) {
   const { t } = useLingui();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -191,6 +193,7 @@ export function ShellSidebar({
               navigate={navigate}
               setNewSpaceOpen={setNewSpaceOpen}
               setCreateBotOpen={setCreateBotOpen}
+              canManageWorkspace={canManageWorkspace}
             />
             {mini ||
             !(

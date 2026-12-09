@@ -97,3 +97,70 @@ describe("createThreadMessage", () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("shared workspace message sender and per-user read state", () => {
+  function sharedTransaction(seq = 4) {
+    return {
+      thread: { update: vi.fn().mockResolvedValue({ nextMessageSeq: seq + 1 }) },
+      run: { findUnique: vi.fn().mockResolvedValue({ status: "running" }) },
+      message: { create: vi.fn().mockResolvedValue({ id: "message-shared", seq }) },
+      threadReadState: {
+        upsert: vi.fn().mockResolvedValue({}),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+    };
+  }
+
+  it("stores senderUserId, marks sender read, and marks teammates unread", async () => {
+    const tx = sharedTransaction(7);
+    await createThreadMessageInTransaction(tx as unknown as Prisma.TransactionClient, {
+      threadId: "thread-1",
+      role: "user",
+      senderUserId: "user-alice",
+      blocks: [{ kind: "text", text: "hello team" }],
+    });
+
+    expect(tx.message.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        threadId: "thread-1",
+        seq: 7,
+        role: "user",
+        senderUserId: "user-alice",
+      }),
+    });
+    expect(tx.threadReadState.upsert).toHaveBeenCalledWith({
+      where: { threadId_userId: { threadId: "thread-1", userId: "user-alice" } },
+      create: { threadId: "thread-1", userId: "user-alice", unread: false, lastReadSeq: 7 },
+      update: { unread: false, lastReadSeq: 7 },
+    });
+    expect(tx.threadReadState.updateMany).toHaveBeenCalledWith({
+      where: { threadId: "thread-1", userId: { not: "user-alice" } },
+      data: { unread: true },
+    });
+  });
+
+  it("marks all shared read states unread on bot messages and skips teammates when markUnread is false", async () => {
+    const silentUserTx = sharedTransaction(8);
+    await createThreadMessageInTransaction(silentUserTx as unknown as Prisma.TransactionClient, {
+      threadId: "thread-1",
+      role: "user",
+      senderUserId: "user-bob",
+      markUnread: false,
+      blocks: [{ kind: "text", text: "quiet check" }],
+    });
+    expect(silentUserTx.threadReadState.upsert).toHaveBeenCalledTimes(1);
+    expect(silentUserTx.threadReadState.updateMany).not.toHaveBeenCalled();
+
+    const botTx = sharedTransaction(9);
+    await createThreadMessageInTransaction(botTx as unknown as Prisma.TransactionClient, {
+      threadId: "thread-1",
+      role: "bot",
+      botId: "bot-1",
+      blocks: [{ kind: "text", text: "reply" }],
+    });
+    expect(botTx.threadReadState.updateMany).toHaveBeenCalledWith({
+      where: { threadId: "thread-1" },
+      data: { unread: true },
+    });
+  });
+});

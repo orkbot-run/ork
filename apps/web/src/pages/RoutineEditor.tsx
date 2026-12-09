@@ -258,6 +258,7 @@ export function RoutineList({
   onCreate,
   onEdit,
   onStop,
+  canManageWorkspace = true,
 }: {
   routines: Routine[];
   runningRoutineId?: string;
@@ -265,22 +266,25 @@ export function RoutineList({
   onCreate: () => void;
   onEdit: (routine: Routine) => void;
   onStop: () => void;
+  canManageWorkspace?: boolean;
 }) {
   const { t } = useLingui();
   return (
     <div>
-      <div className="mb-2 flex justify-end">
-        <Button
-          variant="secondary"
-          size="icon-sm"
-          data-testid="routine-create-button"
-          aria-label={t`Create Routine`}
-          title={t`Create Routine`}
-          onClick={onCreate}
-        >
-          <Plus strokeWidth={1.9} />
-        </Button>
-      </div>
+      {canManageWorkspace ? (
+        <div className="mb-2 flex justify-end">
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            data-testid="routine-create-button"
+            aria-label={t`Create Routine`}
+            title={t`Create Routine`}
+            onClick={onCreate}
+          >
+            <Plus strokeWidth={1.9} />
+          </Button>
+        </div>
+      ) : null}
       {routines.map((routine) => (
         <RoutineListRow
           key={routine.id}
@@ -372,6 +376,7 @@ export function RoutineEditor({
   onDelete,
   onEnsureWebhook,
   onRevealWebhook,
+  canManageWorkspace = true,
 }: {
   draft: RoutineDraftState;
   onChange: (next: RoutineDraftState) => void;
@@ -390,6 +395,7 @@ export function RoutineEditor({
   onDelete: () => void;
   onEnsureWebhook: () => Promise<void>;
   onRevealWebhook?: () => Promise<void>;
+  canManageWorkspace?: boolean;
 }) {
   const { t } = useLingui();
   const fieldId = useId();
@@ -504,14 +510,17 @@ export function RoutineEditor({
           <Switch
             id={`${fieldId}-active`}
             checked={draft.active}
+            disabled={!canManageWorkspace}
             onCheckedChange={(active) => onChange({ ...draft, active })}
           />
           <Trans>Active</Trans>
         </label>
         <div className="flex items-center gap-2">
-          <Button variant="secondary" disabled={saving || running} onClick={onDelete}>
-            <Trans>Delete</Trans>
-          </Button>
+          {canManageWorkspace ? (
+            <Button variant="secondary" disabled={saving || running} onClick={onDelete}>
+              <Trans>Delete</Trans>
+            </Button>
+          ) : null}
           <Button variant="secondary" disabled={!canTest} onClick={onTestRun}>
             {running ? t`Running…` : t`Test run`}
           </Button>
@@ -529,6 +538,7 @@ export function RoutineEditor({
         <Input
           id={`${fieldId}-name`}
           value={draft.name}
+          readOnly={!canManageWorkspace}
           placeholder={t`Name this routine`}
           onChange={(e) => onChange({ ...draft, name: e.target.value })}
           className="mt-2"
@@ -540,6 +550,7 @@ export function RoutineEditor({
         <Textarea
           id={`${fieldId}-prompt`}
           value={draft.prompt}
+          readOnly={!canManageWorkspace}
           placeholder={t`What should this routine do each time it runs?`}
           onChange={(e) => onChange({ ...draft, prompt: e.target.value })}
           rows={4}
@@ -577,6 +588,7 @@ export function RoutineEditor({
                 <NativeSelect
                   id={`${fieldId}-model`}
                   className="mt-2 w-full"
+                  disabled={!canManageWorkspace}
                   value={draft.modelKey}
                   onChange={(event) =>
                     onChange({ ...draft, modelKey: event.target.value, thinkingLevel: "" })
@@ -606,6 +618,7 @@ export function RoutineEditor({
                   <NativeSelect
                     id={`${fieldId}-thinking`}
                     className="mt-2 w-full"
+                    disabled={!canManageWorkspace}
                     value={draft.thinkingLevel}
                     onChange={(event) => onChange({ ...draft, thinkingLevel: event.target.value })}
                   >
@@ -627,29 +640,33 @@ export function RoutineEditor({
         <div className="mt-2 space-y-2">
           {draft.schedules.map((preset, index) => (
             <div key={index} className="relative">
-              <RoutineSchedule
-                value={preset}
-                onChange={(next) =>
-                  onChange({
-                    ...draft,
-                    schedules: draft.schedules.map((item, i) => (i === index ? next : item)),
-                  })
-                }
-              />
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label={t`Remove schedule`}
-                onClick={() =>
-                  onChange({
-                    ...draft,
-                    schedules: draft.schedules.filter((_, i) => i !== index),
-                  })
-                }
-                className="absolute top-2 right-2 text-muted-foreground"
-              >
-                <X />
-              </Button>
+              <fieldset disabled={!canManageWorkspace} className="min-w-0">
+                <RoutineSchedule
+                  value={preset}
+                  onChange={(next) =>
+                    onChange({
+                      ...draft,
+                      schedules: draft.schedules.map((item, i) => (i === index ? next : item)),
+                    })
+                  }
+                />
+              </fieldset>
+              {canManageWorkspace ? (
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={t`Remove schedule`}
+                  onClick={() =>
+                    onChange({
+                      ...draft,
+                      schedules: draft.schedules.filter((_, i) => i !== index),
+                    })
+                  }
+                  className="absolute top-2 right-2 text-muted-foreground"
+                >
+                  <X />
+                </Button>
+              ) : null}
             </div>
           ))}
 
@@ -664,6 +681,7 @@ export function RoutineEditor({
               onRotate={() => void onEnsureWebhook()}
               onReveal={() => void onRevealWebhook?.()}
               busy={webhook.busy}
+              readOnly={!canManageWorkspace}
             />
           ) : null}
 
@@ -678,6 +696,7 @@ export function RoutineEditor({
               onRotate={() => void onEnsureWebhook()}
               onReveal={() => void onRevealWebhook?.()}
               busy={webhook.busy}
+              readOnly={!canManageWorkspace}
             />
           ) : null}
 
@@ -687,6 +706,7 @@ export function RoutineEditor({
               state={editing?.watch ? editing.watchState : null}
               onChange={(watch) => onChange({ ...draft, watch })}
               onRemove={() => onChange({ ...draft, watch: null })}
+              readOnly={!canManageWorkspace}
             />
           ) : null}
 
@@ -694,6 +714,7 @@ export function RoutineEditor({
             <MessageTriggerCard
               provider={draft.messageProvider}
               onRemove={() => onChange({ ...draft, messageProvider: null })}
+              readOnly={!canManageWorkspace}
             />
           ) : null}
 
@@ -703,6 +724,7 @@ export function RoutineEditor({
               <Input
                 id={`${fieldId}-run-at`}
                 type="datetime-local"
+                disabled={!canManageWorkspace}
                 value={draft.runAtLocal}
                 onChange={(e) => onChange({ ...draft, runAtLocal: e.target.value })}
                 aria-label={t`Run at`}
@@ -712,76 +734,80 @@ export function RoutineEditor({
           ) : null}
         </div>
 
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={<Button variant="outline" className="mt-2 h-auto w-full rounded-xl py-3" />}
-          >
-            <Plus />
-            <Trans>Add trigger</Trans>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent side="top">
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger disabled={Boolean(draft.watch)}>
-                <Clock />
-                <Trans>On a schedule</Trans>
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="min-w-[170px]">
-                {SCHEDULE_PRESETS.map((freq) => (
-                  <DropdownMenuItem key={freq} onClick={() => addSchedule(freq)}>
-                    {schedulePresetLabel(freq)}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-
-            <span className="block" title={slackAvailable ? undefined : t`Slack not enabled`}>
-              <DropdownMenuItem
-                disabled={draft.messageProvider === "slack" || !slackAvailable}
-                aria-describedby={slackAvailable ? undefined : slackDisabledReasonId}
-                onClick={() => addMessageProvider("slack")}
-              >
-                <MessageSquare />
-                <Trans>Slack message</Trans>
-              </DropdownMenuItem>
-              {!slackAvailable ? (
-                <span id={slackDisabledReasonId} className="sr-only">
-                  <Trans>Slack not enabled</Trans>
-                </span>
-              ) : null}
-            </span>
-
-            <DropdownMenuItem
-              disabled={Boolean(draft.watch) || draft.schedules.length > 0}
-              onClick={() => onChange({ ...draft, watch: emptyWatchDraft() })}
+        {canManageWorkspace ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={<Button variant="outline" className="mt-2 h-auto w-full rounded-xl py-3" />}
             >
-              <Eye />
-              <Trans>When something changes</Trans>
-            </DropdownMenuItem>
+              <Plus />
+              <Trans>Add trigger</Trans>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="top">
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger disabled={Boolean(draft.watch)}>
+                  <Clock />
+                  <Trans>On a schedule</Trans>
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="min-w-[170px]">
+                  {SCHEDULE_PRESETS.map((freq) => (
+                    <DropdownMenuItem key={freq} onClick={() => addSchedule(freq)}>
+                      {schedulePresetLabel(freq)}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
 
-            <DropdownMenuItem disabled={draft.githubEnabled} onClick={() => void addGithub()}>
-              <GitBranch />
-              <Trans>Git event</Trans>
-            </DropdownMenuItem>
+              <span className="block" title={slackAvailable ? undefined : t`Slack not enabled`}>
+                <DropdownMenuItem
+                  disabled={draft.messageProvider === "slack" || !slackAvailable}
+                  aria-describedby={slackAvailable ? undefined : slackDisabledReasonId}
+                  onClick={() => addMessageProvider("slack")}
+                >
+                  <MessageSquare />
+                  <Trans>Slack message</Trans>
+                </DropdownMenuItem>
+                {!slackAvailable ? (
+                  <span id={slackDisabledReasonId} className="sr-only">
+                    <Trans>Slack not enabled</Trans>
+                  </span>
+                ) : null}
+              </span>
 
-            <DropdownMenuItem disabled={draft.webhookEnabled} onClick={() => void addWebhook()}>
-              <Globe />
-              <Trans>Webhook</Trans>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+              <DropdownMenuItem
+                disabled={Boolean(draft.watch) || draft.schedules.length > 0}
+                onClick={() => onChange({ ...draft, watch: emptyWatchDraft() })}
+              >
+                <Eye />
+                <Trans>When something changes</Trans>
+              </DropdownMenuItem>
 
-        {!hasTriggers ? (
+              <DropdownMenuItem disabled={draft.githubEnabled} onClick={() => void addGithub()}>
+                <GitBranch />
+                <Trans>Git event</Trans>
+              </DropdownMenuItem>
+
+              <DropdownMenuItem disabled={draft.webhookEnabled} onClick={() => void addWebhook()}>
+                <Globe />
+                <Trans>Webhook</Trans>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+
+        {canManageWorkspace && !hasTriggers ? (
           <p className="mt-2 text-xs text-muted-foreground/70">
             <Trans>Add a trigger to run this routine.</Trans>
           </p>
         ) : null}
       </div>
 
-      <div className="mt-5">
-        <Button disabled={saving || running || !hasTriggers} onClick={onSave}>
-          {saving ? t`Saving…` : t`Save`}
-        </Button>
-      </div>
+      {canManageWorkspace ? (
+        <div className="mt-5">
+          <Button disabled={saving || running || !hasTriggers} onClick={onSave}>
+            {saving ? t`Saving…` : t`Save`}
+          </Button>
+        </div>
+      ) : null}
       {error ? (
         <p role="alert" className="mt-3 text-[13px] text-destructive">
           {error}
@@ -798,11 +824,13 @@ function WatchTriggerCard({
   state,
   onChange,
   onRemove,
+  readOnly = false,
 }: {
   watch: RoutineWatchDraft;
   state: Routine["watchState"];
   onChange: (watch: RoutineWatchDraft) => void;
   onRemove: () => void;
+  readOnly?: boolean;
 }) {
   const { t } = useLingui();
   const id = useId();
@@ -820,17 +848,19 @@ function WatchTriggerCard({
         <span className="flex-1 text-[14.5px] text-foreground">
           <Trans>When something changes</Trans>
         </span>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-label={t`Remove change trigger`}
-          onClick={onRemove}
-          className="text-muted-foreground"
-        >
-          <X />
-        </Button>
+        {!readOnly ? (
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={t`Remove change trigger`}
+            onClick={onRemove}
+            className="text-muted-foreground"
+          >
+            <X />
+          </Button>
+        ) : null}
       </div>
-      <div className="mt-3 space-y-3">
+      <fieldset disabled={readOnly} className="mt-3 space-y-3">
         <NativeSelect
           size="sm"
           aria-label={t`What to watch`}
@@ -965,12 +995,20 @@ function WatchTriggerCard({
             {status}
           </p>
         ) : null}
-      </div>
+      </fieldset>
     </div>
   );
 }
 
-function MessageTriggerCard({ provider, onRemove }: { provider: string; onRemove: () => void }) {
+function MessageTriggerCard({
+  provider,
+  onRemove,
+  readOnly = false,
+}: {
+  provider: string;
+  onRemove: () => void;
+  readOnly?: boolean;
+}) {
   const { t } = useLingui();
   const label =
     provider === "slack"
@@ -983,15 +1021,17 @@ function MessageTriggerCard({ provider, onRemove }: { provider: string; onRemove
       <div className="flex items-center gap-2.5 px-0.5">
         <MessageSquare size={16} strokeWidth={1.6} className="text-muted-foreground" aria-hidden />
         <span className="flex-1 text-[14.5px] text-foreground">{label}</span>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-label={t`Remove message trigger`}
-          onClick={onRemove}
-          className="text-muted-foreground"
-        >
-          <X />
-        </Button>
+        {!readOnly ? (
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={t`Remove message trigger`}
+            onClick={onRemove}
+            className="text-muted-foreground"
+          >
+            <X />
+          </Button>
+        ) : null}
       </div>
       <p className="mt-2.5 text-[13.5px] text-muted-foreground/70">
         <Trans>Runs when this bot receives a verified message from this provider.</Trans>
@@ -1010,6 +1050,7 @@ function InboundTriggerCard({
   onRotate,
   onReveal,
   busy,
+  readOnly = false,
 }: {
   kind: "webhook" | "github";
   saved: boolean;
@@ -1020,6 +1061,7 @@ function InboundTriggerCard({
   onRotate: () => void;
   onReveal: () => void;
   busy?: boolean;
+  readOnly?: boolean;
 }) {
   const { t } = useLingui();
   const pending = !saved;
@@ -1054,15 +1096,17 @@ function InboundTriggerCard({
         <span className="flex-1 text-[14.5px] text-foreground">
           {kind === "github" ? <Trans>Git event</Trans> : <Trans>When a webhook fires</Trans>}
         </span>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-label={kind === "github" ? t`Remove Git event` : t`Remove webhook`}
-          onClick={onRemove}
-          className="text-muted-foreground"
-        >
-          <X />
-        </Button>
+        {!readOnly ? (
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={kind === "github" ? t`Remove Git event` : t`Remove webhook`}
+            onClick={onRemove}
+            className="text-muted-foreground"
+          >
+            <X />
+          </Button>
+        ) : null}
       </div>
       <div className="mt-2.5 space-y-2.5 text-[13.5px]">
         <div className="block text-muted-foreground/70">
@@ -1079,7 +1123,7 @@ function InboundTriggerCard({
           <Trans>header</Trans>
           <div className={`mt-1 ${cellClass}`}>{headerValue}</div>
         </div>
-        {saved && configured && !secret ? (
+        {!readOnly && saved && configured && !secret ? (
           <Button
             type="button"
             variant="link"
@@ -1092,7 +1136,7 @@ function InboundTriggerCard({
             <Trans>Reveal key</Trans>
           </Button>
         ) : null}
-        {saved && configured ? (
+        {!readOnly && saved && configured ? (
           <Button
             type="button"
             disabled={busy}

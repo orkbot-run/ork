@@ -56,6 +56,7 @@ export function ShellSidePanel({
   setAgentSkills,
   onClearBot,
   discardChatAttachments,
+  canManageWorkspace = true,
 }: {
   rpc: ReturnType<typeof createSpaceRpc>;
   panel: Panel;
@@ -85,6 +86,7 @@ export function ShellSidePanel({
   onClearBot: (bot: Bot) => void;
   /** Drops a deleted chat's pending attachments with their previews. */
   discardChatAttachments: (threadKey: string) => void;
+  canManageWorkspace?: boolean;
 }) {
   const { t } = useLingui();
   const open = Boolean(panel && (active || activeGroup || panel === "import-agent"));
@@ -109,7 +111,8 @@ export function ShellSidePanel({
 
   const panelActions = (
     <>
-      {active &&
+      {canManageWorkspace &&
+      active &&
       panel === "computer" &&
       !computerOpen &&
       computerPanelNeedsMaintenance(computer?.state, booting) ? (
@@ -166,7 +169,8 @@ export function ShellSidePanel({
               key={activeGroup.id}
               group={activeGroup}
               bots={bots}
-              pages={<PagesList groupId={activeGroup.id} />}
+              canManageWorkspace={canManageWorkspace}
+              pages={<PagesList groupId={activeGroup.id} canManageWorkspace={canManageWorkspace} />}
               onSave={async (input) => {
                 const updated = await rpc.groups.update({ groupId: activeGroup.id, ...input });
                 setGroups((current) =>
@@ -204,6 +208,7 @@ export function ShellSidePanel({
               key={active.id}
               bot={active}
               tab={botTab}
+              canManageWorkspace={canManageWorkspace}
               onTabChange={(tab: BotPanelTab) => {
                 setPanel(tab);
                 if (tab === "computer") void refreshThread(active.id).catch(() => undefined);
@@ -243,7 +248,7 @@ export function ShellSidePanel({
             />
           ) : null}
           {panel === "routine" && routineEditorProps ? (
-            <RoutineEditor {...routineEditorProps} />
+            <RoutineEditor {...routineEditorProps} canManageWorkspace={canManageWorkspace} />
           ) : null}
         </div>
       ) : null}

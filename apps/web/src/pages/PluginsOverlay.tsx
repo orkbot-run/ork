@@ -280,12 +280,16 @@ export function PluginsOverlay({
   onOpenMcp,
   onOpenMail,
   activeBotId,
+  canManageWorkspace = true,
+  sharedWorkspace = false,
 }: {
   onConnectedAppsChange?: (apps: ReturnType<typeof connectedAppMarks>) => void;
   onClose: () => void;
   onOpenMcp?: (serverId?: string) => void;
   onOpenMail?: () => void;
   activeBotId?: string;
+  canManageWorkspace?: boolean;
+  sharedWorkspace?: boolean;
 }) {
   const { t } = useLingui();
   const [query, setQuery] = useState("");
@@ -796,7 +800,7 @@ export function PluginsOverlay({
       logo: item.logo,
       connected: itemConnected(item),
       connecting: pending === catalogItemKey(item),
-      canManage: canManageOrganization,
+      canManage: canManageWorkspace && canManageOrganization,
       onConnect: () => void connect(item),
       onManage: () => {
         setPlugin(null);
@@ -1137,7 +1141,7 @@ export function PluginsOverlay({
     const connected = itemConnected(item);
     const connecting = pending === key;
     const managed = item.connectorId === "managed-integration" || pluginForApp.has(key);
-    if (managed && !canManageOrganization && !connected) {
+    if ((!canManageWorkspace || (managed && !canManageOrganization)) && !connected) {
       return (
         <span className="text-right text-xs text-muted-foreground" role="status">
           <Trans>Admin only</Trans>
@@ -1249,15 +1253,17 @@ export function PluginsOverlay({
             <ConnectorIcon name={item.name} logo={item.logo} />
             <div className="truncate text-[17px] font-medium text-foreground">{item.name}</div>
           </div>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={uninstalling || connecting}
-            onClick={() => void uninstall(item)}
-          >
-            {uninstalling ? <Trans>Removing…</Trans> : <Trans>Uninstall</Trans>}
-          </Button>
+          {canManageWorkspace ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={uninstalling || connecting}
+              onClick={() => void uninstall(item)}
+            >
+              {uninstalling ? <Trans>Removing…</Trans> : <Trans>Uninstall</Trans>}
+            </Button>
+          ) : null}
         </div>
 
         <section data-testid="connection-accounts" className="space-y-1">
@@ -1267,6 +1273,7 @@ export function PluginsOverlay({
                 value={labelDrafts[row.id] ?? row.displayName}
                 aria-label={t`Account label`}
                 maxLength={CONNECTION_LABEL_MAX_LENGTH}
+                readOnly={!canManageWorkspace}
                 className="h-9 rounded-lg border-transparent bg-transparent px-2 text-[14px] shadow-none hover:bg-accent/60 focus-visible:bg-background dark:bg-transparent"
                 onChange={(event) =>
                   setLabelDrafts((current) => ({
@@ -1274,7 +1281,9 @@ export function PluginsOverlay({
                     [row.id]: event.target.value,
                   }))
                 }
-                onBlur={() => void renameAccount(row)}
+                onBlur={() => {
+                  if (canManageWorkspace) void renameAccount(row);
+                }}
                 onKeyDown={(event) => {
                   if (event.nativeEvent.isComposing || event.keyCode === 229) {
                     if (event.key === "Escape") event.stopPropagation();
@@ -1285,29 +1294,33 @@ export function PluginsOverlay({
                   }
                 }}
               />
-              <Button
-                type="button"
-                variant="ghost"
-                className="h-8 shrink-0 px-2.5 text-[12px] text-muted-foreground pointer-fine:opacity-0 pointer-fine:group-focus-within/account:opacity-100 pointer-fine:group-hover/account:opacity-100"
-                size="sm"
-                disabled={pending === row.id || uninstalling}
-                onClick={() => void revokeAccount(row, item)}
-              >
-                {pending === row.id ? <Trans>Removing…</Trans> : <Trans>Remove</Trans>}
-              </Button>
+              {canManageWorkspace ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="h-8 shrink-0 px-2.5 text-[12px] text-muted-foreground pointer-fine:opacity-0 pointer-fine:group-focus-within/account:opacity-100 pointer-fine:group-hover/account:opacity-100"
+                  size="sm"
+                  disabled={pending === row.id || uninstalling}
+                  onClick={() => void revokeAccount(row, item)}
+                >
+                  {pending === row.id ? <Trans>Removing…</Trans> : <Trans>Remove</Trans>}
+                </Button>
+              ) : null}
             </div>
           ))}
-          <Button
-            type="button"
-            variant="ghost"
-            className="h-9 px-2 text-[14px] text-muted-foreground"
-            size="sm"
-            disabled={connecting || uninstalling}
-            onClick={() => void connect(item)}
-          >
-            <Plus />
-            {connecting ? <Trans>Adding…</Trans> : <Trans>Add another</Trans>}
-          </Button>
+          {canManageWorkspace ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-9 px-2 text-[14px] text-muted-foreground"
+              size="sm"
+              disabled={connecting || uninstalling}
+              onClick={() => void connect(item)}
+            >
+              <Plus />
+              {connecting ? <Trans>Adding…</Trans> : <Trans>Add another</Trans>}
+            </Button>
+          ) : null}
         </section>
 
         {toolsLoading || tools.length > 0 ? (
@@ -1776,106 +1789,108 @@ export function PluginsOverlay({
               ) : null}
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 pt-1.5">
-            {!connected ? (
-              preset ? (
-                <Button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handleConnectCuratedMcp(preset)}
-                >
-                  {connectLabel}
-                </Button>
-              ) : server &&
-                (server.transport !== "stdio" || Boolean(server.oauthClientId)) &&
-                server.enabled ? (
-                <Button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void connectServerInDetail(server)}
-                >
-                  {connectLabel}
-                </Button>
-              ) : null
-            ) : null}
-            {server ? (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={busy}
-                onClick={() => void testMcpServerInDetail(server)}
-              >
-                {mcpDetailBusy === "test" ? <Trans>Checking…</Trans> : <Trans>Test</Trans>}
-              </Button>
-            ) : null}
-            {server && onOpenMcp ? (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={busy}
-                onClick={() => onOpenMcp(server.id)}
-              >
-                <Trans>Configure</Trans>
-              </Button>
-            ) : null}
-            {server && server.oauthStatus === "connected" ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={busy}
-                onClick={() => void disconnectMcpServerInDetail(server)}
-              >
-                {mcpDetailBusy === "disconnect" ? (
-                  <Trans>Disconnecting…</Trans>
-                ) : (
-                  <Trans>Disconnect</Trans>
-                )}
-              </Button>
-            ) : null}
-            {server ? (
-              confirmRemoveMcp ? (
-                <>
+          {canManageWorkspace ? (
+            <div className="flex flex-wrap items-center gap-2 pt-1.5">
+              {!connected ? (
+                preset ? (
                   <Button
                     type="button"
-                    variant="ghost"
-                    size="sm"
                     disabled={busy}
-                    onClick={() => setConfirmRemoveMcp(false)}
+                    onClick={() => void handleConnectCuratedMcp(preset)}
                   >
-                    <Trans>Cancel</Trans>
+                    {connectLabel}
                   </Button>
+                ) : server &&
+                  (server.transport !== "stdio" || Boolean(server.oauthClientId)) &&
+                  server.enabled ? (
                   <Button
                     type="button"
-                    variant="destructive"
-                    size="sm"
                     disabled={busy}
-                    onClick={() => void removeMcpServerInDetail(server, target.returnTo)}
+                    onClick={() => void connectServerInDetail(server)}
                   >
-                    {mcpDetailBusy === "remove" ? (
-                      <Trans>Removing…</Trans>
-                    ) : everywhere ? (
-                      <Trans>Remove from every space?</Trans>
-                    ) : (
-                      <Trans>Confirm removal</Trans>
-                    )}
+                    {connectLabel}
                   </Button>
-                </>
-              ) : (
+                ) : null
+              ) : null}
+              {server ? (
                 <Button
                   type="button"
                   variant="secondary"
                   size="sm"
                   disabled={busy}
-                  onClick={() => setConfirmRemoveMcp(true)}
+                  onClick={() => void testMcpServerInDetail(server)}
                 >
-                  <Trans>Remove</Trans>
+                  {mcpDetailBusy === "test" ? <Trans>Checking…</Trans> : <Trans>Test</Trans>}
                 </Button>
-              )
-            ) : null}
-          </div>
+              ) : null}
+              {server && onOpenMcp ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => onOpenMcp(server.id)}
+                >
+                  <Trans>Configure</Trans>
+                </Button>
+              ) : null}
+              {server && server.oauthStatus === "connected" ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => void disconnectMcpServerInDetail(server)}
+                >
+                  {mcpDetailBusy === "disconnect" ? (
+                    <Trans>Disconnecting…</Trans>
+                  ) : (
+                    <Trans>Disconnect</Trans>
+                  )}
+                </Button>
+              ) : null}
+              {server ? (
+                confirmRemoveMcp ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => setConfirmRemoveMcp(false)}
+                    >
+                      <Trans>Cancel</Trans>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => void removeMcpServerInDetail(server, target.returnTo)}
+                    >
+                      {mcpDetailBusy === "remove" ? (
+                        <Trans>Removing…</Trans>
+                      ) : everywhere ? (
+                        <Trans>Remove from every space?</Trans>
+                      ) : (
+                        <Trans>Confirm removal</Trans>
+                      )}
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => setConfirmRemoveMcp(true)}
+                  >
+                    <Trans>Remove</Trans>
+                  </Button>
+                )
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         <section className="space-y-3">
@@ -1888,20 +1903,24 @@ export function PluginsOverlay({
                 </div>
                 <McpServerHealthLine health={server.health} checking={mcpDetailBusy === "test"} />
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <AgentAccessControl
-                  bots={bots}
-                  access={accessOf(server)}
-                  disabled={!allAssignmentsReady || busy}
-                  onChange={(next) => void setServerAgents(server, next)}
-                />
-                <AvailabilityControl
-                  kind="mcpServer"
-                  id={server.id}
-                  availability={server.availability}
-                  onChanged={refresh}
-                />
-              </div>
+              {canManageWorkspace ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <AgentAccessControl
+                    bots={bots}
+                    access={accessOf(server)}
+                    disabled={!allAssignmentsReady || busy}
+                    onChange={(next) => void setServerAgents(server, next)}
+                  />
+                  {!sharedWorkspace ? (
+                    <AvailabilityControl
+                      kind="mcpServer"
+                      id={server.id}
+                      availability={server.availability}
+                      onChanged={refresh}
+                    />
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           ) : null}
         </section>
@@ -2037,7 +2056,11 @@ export function PluginsOverlay({
               </p>
             </div>
           </button>
-          {connected && existing ? (
+          {!canManageWorkspace ? (
+            <span className="shrink-0 text-xs text-muted-foreground">
+              {connected ? <Trans>Connected</Trans> : <Trans>Admin only</Trans>}
+            </span>
+          ) : connected && existing ? (
             <div className="flex shrink-0 items-center gap-1.5">
               <AgentAccessControl
                 bots={bots}
@@ -2564,7 +2587,7 @@ export function PluginsOverlay({
           </span>
         </button>
         <AvailabilityLabel availability={install.availability} />
-        {signInNeeded ? (
+        {canManageWorkspace && signInNeeded ? (
           <Button variant="secondary" size="sm" onClick={() => openPlugin(selection)}>
             <Trans>Sign in</Trans>
           </Button>
@@ -2688,7 +2711,7 @@ export function PluginsOverlay({
               <SectionHeading className="px-2.5">
                 <Trans>Apps</Trans>
               </SectionHeading>
-              {onOpenMcp && standaloneServers.length ? (
+              {canManageWorkspace && onOpenMcp && standaloneServers.length ? (
                 <Button variant="link" size="xs" onClick={() => onOpenMcp()}>
                   <Trans>Manage MCP servers</Trans>
                 </Button>
@@ -2741,7 +2764,8 @@ export function PluginsOverlay({
                       </div>
                     </button>
                     <div className="flex shrink-0 items-center gap-1.5">
-                      {onOpenMcp &&
+                      {canManageWorkspace &&
+                      onOpenMcp &&
                       server.health.code === MCP_OAUTH_CLIENT_REQUIRED &&
                       !server.oauthClientId ? (
                         <Button
@@ -2753,12 +2777,14 @@ export function PluginsOverlay({
                           <Trans>Configure</Trans>
                         </Button>
                       ) : null}
-                      <AgentAccessControl
-                        bots={bots}
-                        access={accessOf(server)}
-                        disabled={!allAssignmentsReady}
-                        onChange={(access) => void setServerAgents(server, access)}
-                      />
+                      {canManageWorkspace ? (
+                        <AgentAccessControl
+                          bots={bots}
+                          access={accessOf(server)}
+                          disabled={!allAssignmentsReady}
+                          onChange={(access) => void setServerAgents(server, access)}
+                        />
+                      ) : null}
                       <AvailabilityLabel availability={server.availability} />
                     </div>
                   </div>
@@ -2782,30 +2808,34 @@ export function PluginsOverlay({
                             : "MCP"}{" "}
                         {source.source}
                       </span>
-                      <span className="mt-1 block">
-                        <AvailabilityControl
-                          kind="install"
-                          id={source.id}
-                          availability={source.availability}
-                          onChanged={refresh}
-                        />
-                      </span>
+                      {canManageWorkspace && !sharedWorkspace ? (
+                        <span className="mt-1 block">
+                          <AvailabilityControl
+                            kind="install"
+                            id={source.id}
+                            availability={source.availability}
+                            onChanged={refresh}
+                          />
+                        </span>
+                      ) : null}
                     </span>
-                    <Button
-                      type="button"
-                      variant={confirmingSource === source.id ? "destructive" : "secondary"}
-                      size="sm"
-                      disabled={pending === source.id}
-                      onClick={() => void removeSource(source)}
-                    >
-                      {pending === source.id ? (
-                        <Trans>Removing…</Trans>
-                      ) : confirmingSource === source.id ? (
-                        <Trans>Remove from every space?</Trans>
-                      ) : (
-                        <Trans>Remove</Trans>
-                      )}
-                    </Button>
+                    {canManageWorkspace ? (
+                      <Button
+                        type="button"
+                        variant={confirmingSource === source.id ? "destructive" : "secondary"}
+                        size="sm"
+                        disabled={pending === source.id}
+                        onClick={() => void removeSource(source)}
+                      >
+                        {pending === source.id ? (
+                          <Trans>Removing…</Trans>
+                        ) : confirmingSource === source.id ? (
+                          <Trans>Remove from every space?</Trans>
+                        ) : (
+                          <Trans>Remove</Trans>
+                        )}
+                      </Button>
+                    ) : null}
                   </div>
                 ))}
               </div>
@@ -2854,7 +2884,7 @@ export function PluginsOverlay({
                 <ChevronRight />
               </Button>
             ) : null}
-            {browsing || view === "manage" ? renderAddMenu() : null}
+            {canManageWorkspace && (browsing || view === "manage") ? renderAddMenu() : null}
             <DialogClose
               render={<Button variant="ghost" size="icon-sm" aria-label={t`Close integrations`} />}
             >
@@ -2951,6 +2981,11 @@ export function PluginsOverlay({
           hidden={loading}
           className="rk-scroll flex-1 overflow-y-auto px-8 py-6"
         >
+          {!canManageWorkspace && !plugin && !detailItem && !mcpDetail ? (
+            <p className="mb-4 rounded-xl bg-muted/50 px-4 py-3 text-[13px] text-muted-foreground">
+              <Trans>Integrations in this workspace are managed by workspace admins.</Trans>
+            </p>
+          ) : null}
           {catalogError || loadError ? (
             <div className="mb-4 flex items-center gap-3">
               <p className="text-sm text-destructive">{catalogError ?? loadError}</p>
@@ -2971,6 +3006,8 @@ export function PluginsOverlay({
               assigned={assigned}
               activeBotId={activeBotId}
               managed={managedLink(plugin)}
+              canManageWorkspace={canManageWorkspace}
+              sharedWorkspace={sharedWorkspace}
               serversLoading={mcpQuery.isFetching}
               serversError={mcpError}
               onRetryServers={() => void mcpQuery.refetch()}
@@ -3057,7 +3094,7 @@ export function PluginsOverlay({
                                         )}
                                       </p>
                                     </div>
-                                    {canConnectDirectly ? (
+                                    {!canManageWorkspace ? null : canConnectDirectly ? (
                                       <div className="flex shrink-0 items-center gap-1.5">
                                         <Button
                                           type="button"
@@ -3120,7 +3157,8 @@ export function PluginsOverlay({
                                       {gmailError}
                                     </p>
                                   ) : null}
-                                  {canConnectDirectly &&
+                                  {canManageWorkspace &&
+                                  canConnectDirectly &&
                                   gmailOverview &&
                                   gmailConnections.length > 0 ? (
                                     <div className="mt-3 space-y-2 border-t border-border/60 pt-2.5">
@@ -3209,7 +3247,7 @@ export function PluginsOverlay({
                                 )}
                               </p>
                             </div>
-                            {onOpenMail ? (
+                            {canManageWorkspace && onOpenMail ? (
                               <Button
                                 type="button"
                                 variant="secondary"
@@ -3244,45 +3282,47 @@ export function PluginsOverlay({
                       <Trans>Build or request</Trans>
                     </SectionHeading>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div className="flex flex-col justify-between gap-3 rounded-xl border border-border/70 bg-background/40 p-4">
-                        <div className="space-y-1">
-                          <div className="text-[15px] font-medium text-foreground">
-                            <Trans>Add your own</Trans>
+                      {canManageWorkspace ? (
+                        <div className="flex flex-col justify-between gap-3 rounded-xl border border-border/70 bg-background/40 p-4">
+                          <div className="space-y-1">
+                            <div className="text-[15px] font-medium text-foreground">
+                              <Trans>Add your own</Trans>
+                            </div>
+                            <p className="text-[13px] text-muted-foreground">
+                              <Trans>
+                                Connect an MCP server, OpenAPI spec, or GraphQL endpoint with your
+                                own key.
+                              </Trans>
+                            </p>
                           </div>
-                          <p className="text-[13px] text-muted-foreground">
-                            <Trans>
-                              Connect an MCP server, OpenAPI spec, or GraphQL endpoint with your own
-                              key.
-                            </Trans>
-                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => beginSource("mcp")}
+                            >
+                              <Trans>MCP server</Trans>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => beginSource("api")}
+                            >
+                              OpenAPI
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => beginSource("graphql")}
+                            >
+                              GraphQL
+                            </Button>
+                          </div>
                         </div>
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => beginSource("mcp")}
-                          >
-                            <Trans>MCP server</Trans>
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => beginSource("api")}
-                          >
-                            OpenAPI
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => beginSource("graphql")}
-                          >
-                            GraphQL
-                          </Button>
-                        </div>
-                      </div>
+                      ) : null}
                       <div className="flex flex-col justify-between gap-3 rounded-xl border border-border/70 bg-background/40 p-4">
                         <div className="space-y-1">
                           <div className="text-[15px] font-medium text-foreground">

@@ -7,7 +7,16 @@ import { currentDbContext } from "./row-security.js";
  * (`allSpaces`, which includes spaces created later), or also in chosen further spaces
  * (`availableIn`). Nobody but the owner ever sees them.
  */
-export function availableInSpace(scope: { spaceId: string; userId: string }) {
+export function availableInSpace(scope: {
+  spaceId: string;
+  userId: string;
+  sharedWorkspace?: boolean;
+}) {
+  if (scope.sharedWorkspace) {
+    return {
+      OR: [{ spaceId: scope.spaceId }, { availableIn: { some: { spaceId: scope.spaceId } } }],
+    };
+  }
   return {
     userId: scope.userId,
     OR: [
@@ -19,7 +28,14 @@ export function availableInSpace(scope: { spaceId: string; userId: string }) {
 }
 
 /** An item's secret is this space's or, once the item reaches further spaces, the account's. */
-export function itemSecretIn(scope: { spaceId: string; userId: string }) {
+export function itemSecretIn(scope: {
+  spaceId: string;
+  userId: string;
+  sharedWorkspace?: boolean;
+}) {
+  if (scope.sharedWorkspace) {
+    return { spaceId: scope.spaceId };
+  }
   return { userId: scope.userId, OR: [{ spaceId: scope.spaceId }, { spaceId: null }] };
 }
 

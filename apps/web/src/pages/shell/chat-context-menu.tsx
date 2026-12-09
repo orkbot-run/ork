@@ -26,6 +26,7 @@ export function ChatContextMenu({
   openChatSettings,
   navigate,
   onError,
+  canManageWorkspace = true,
 }: {
   rpc: ReturnType<typeof createSpaceRpc>;
   bot: Bot | undefined;
@@ -39,6 +40,7 @@ export function ChatContextMenu({
   openChatSettings: (kind: "bot" | "group", id: string) => void;
   navigate: (path: string) => void;
   onError: (error: string) => void;
+  canManageWorkspace?: boolean;
 }) {
   const chat = bot ?? group;
   if (!chat) return null;
@@ -48,6 +50,7 @@ export function ChatContextMenu({
   return (
     <BotContextMenu
       bot={chat}
+      canManageWorkspace={canManageWorkspace}
       onClose={onClose}
       sections={sections}
       onTogglePinned={() => {

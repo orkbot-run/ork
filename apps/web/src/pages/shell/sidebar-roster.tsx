@@ -65,6 +65,7 @@ export function SidebarRoster({
   activeSnapshot,
   botMenuContent,
   mini = false,
+  canManageWorkspace = true,
 }: {
   sidebarGroups: ReturnType<
     typeof sidebarGroupsForSpaces<Space["bots"][number], Space["groups"][number]>
@@ -97,6 +98,7 @@ export function SidebarRoster({
   activeSnapshot: ThreadSnapshot | null;
   botMenuContent: ReactNode;
   mini?: boolean;
+  canManageWorkspace?: boolean;
 }) {
   useRedrawAtMidnight();
   const { t } = useLingui();
@@ -113,6 +115,7 @@ export function SidebarRoster({
         );
         const hasSpaceActions = group.canOpenSpaceSettings;
         const headerDropTarget: RosterDropTarget | null =
+          canManageWorkspace &&
           group.spaceId === currentSpaceId &&
           !group.emptySpaceId &&
           (group.sectionId || group.key.endsWith("unassigned"))
@@ -163,7 +166,7 @@ export function SidebarRoster({
                 {group.title ? (
                   // Prefer the section menu over the space menu when both apply;
                   // the dedicated space-actions button still opens the space menu.
-                  <ContextMenu disabled={!section}>
+                  <ContextMenu disabled={!section || !canManageWorkspace}>
                     <ContextMenuTrigger
                       render={
                         group.emptySpaceId ? <button type="button" /> : <CollapsibleTrigger />
@@ -175,7 +178,7 @@ export function SidebarRoster({
                         }
                       }}
                       onContextMenu={
-                        section
+                        section && canManageWorkspace
                           ? (event) => event.currentTarget.focus()
                           : hasSpaceActions
                             ? (event) => {
@@ -326,7 +329,7 @@ export function SidebarRoster({
                         : item.chat.preview ||
                           item.chat.members.map((member) => member.name).join(", ")));
                   const rowDropTarget: RosterDropTarget | null =
-                    item.chat.spaceId !== currentSpaceId
+                    !canManageWorkspace || item.chat.spaceId !== currentSpaceId
                       ? null
                       : item.kind === "bot"
                         ? { kind: "bot", chat: item.chat }
@@ -363,7 +366,7 @@ export function SidebarRoster({
                   const chatTrigger = (
                     <ContextMenuTrigger
                       render={<button type="button" />}
-                      draggable={item.kind === "bot"}
+                      draggable={canManageWorkspace && item.kind === "bot"}
                       data-roster-bot-id={item.kind === "bot" ? item.chat.id : undefined}
                       data-roster-unread={item.chat.unread ? "true" : undefined}
                       data-roster-error={rowError && (compact || mini) ? "true" : undefined}
@@ -387,10 +390,12 @@ export function SidebarRoster({
                           : undefined
                       }
                       aria-keyshortcuts={
-                        item.kind === "bot" ? "Alt+ArrowUp Alt+ArrowDown" : undefined
+                        canManageWorkspace && item.kind === "bot"
+                          ? "Alt+ArrowUp Alt+ArrowDown"
+                          : undefined
                       }
                       onDragStart={(event) => {
-                        if (item.kind !== "bot") return;
+                        if (!canManageWorkspace || item.kind !== "bot") return;
                         setDraggedBotId(item.chat.id);
                         event.dataTransfer.effectAllowed = "move";
                         event.dataTransfer.setData("text/plain", item.chat.id);
@@ -416,6 +421,7 @@ export function SidebarRoster({
                       data-roster-drop={rosterDropKey === rowDropKey ? "true" : undefined}
                       onKeyDown={(event) => {
                         if (
+                          !canManageWorkspace ||
                           item.kind !== "bot" ||
                           !event.altKey ||
                           (event.key !== "ArrowUp" && event.key !== "ArrowDown")
@@ -446,7 +452,7 @@ export function SidebarRoster({
                         quickAccess
                           ? "md:h-full md:min-h-24 md:flex-col md:justify-start md:gap-2 md:rounded-2xl md:px-1.5 md:py-3 md:text-center"
                           : ""
-                      } ${item.kind === "bot" ? "cursor-grab active:cursor-grabbing" : ""} ${
+                      } ${canManageWorkspace && item.kind === "bot" ? "cursor-grab active:cursor-grabbing" : ""} ${
                         selected || rosterDropKey === rowDropKey
                           ? `bg-sidebar-accent ${quickAccess ? "md:ring-1 md:ring-inset md:ring-sidebar-border" : ""}`
                           : `group-hover/row:bg-accent ${quickAccess ? "md:bg-card/60 md:hover:bg-sidebar-accent" : ""}`

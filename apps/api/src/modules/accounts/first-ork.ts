@@ -34,7 +34,7 @@ export async function ensureFirstOrk(
   actor: Actor,
   ready: boolean,
 ): Promise<Bot | null> {
-  if (!ready) return null;
+  if (!ready || actor.sharedWorkspace) return null;
   const space = await prisma.space.findFirst({
     where: {
       id: actor.spaceId,
@@ -115,7 +115,7 @@ export async function syncPrimaryOrk(
   actor: Actor,
   seed: unknown,
 ): Promise<void> {
-  if (!isPersonalOrkId(seed)) return;
+  if (actor.sharedWorkspace || !isPersonalOrkId(seed)) return;
   const bot = await prisma.bot.findFirst({
     where: { ...primaryWhere(actor), avatarSeed: null },
     select: { id: true, avatarSeed: true, color: true, fleetManagement: true },

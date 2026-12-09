@@ -37,13 +37,34 @@ export interface ThreadSpeakers {
   botId: string;
   /** Current names of the other bots, archived ones included. A renamed bot has one name everywhere. */
   names: Map<string, string>;
+  /** Shared organization workspaces attribute human messages by sender across direct & group chats. */
+  sharedWorkspace?: boolean;
 }
 
 type SpeakerRow = {
   role: string;
   botId?: string | null;
+  senderUserId?: string | null;
+  senderUser?: { name?: string | null; email?: string | null } | null;
   blocks?: unknown;
 };
+
+function sanitizeHumanLabel(raw: string): string {
+  return raw
+    .replace(/[\r\n[\]]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function humanSpeakerLabel(row: SpeakerRow, speakers: ThreadSpeakers): string {
+  const raw = row.senderUser?.name?.trim() || row.senderUser?.email?.trim() || "";
+  const cleaned = raw ? sanitizeHumanLabel(raw) : "";
+  if (!cleaned) return USER_SPEAKER;
+  for (const botName of speakers.names.values()) {
+    if (botName === cleaned) return `${cleaned} (user)`;
+  }
+  return cleaned;
+}
 
 /** Names for bot ids in the space, deleted bots simply absent. No archived filter on purpose. */
 export async function loadBotNames(
@@ -59,14 +80,16 @@ export async function loadBotNames(
   return new Map(bots.map((bot) => [bot.id, speakerName(bot.name)]));
 }
 
-/** Null for a direct chat, which needs neither labels nor a lookup. */
+/** Null for a personal direct chat, which needs neither labels nor a lookup. */
 export async function loadThreadSpeakers(
   prisma: Pick<PrismaClient, "bot">,
   thread: { groupId?: string | null },
   run: { spaceId: string; bot: { id: string } },
   rows: SpeakerRow[],
+  options?: { sharedWorkspace?: boolean },
 ): Promise<ThreadSpeakers | null> {
-  if (!thread.groupId) return null;
+  const sharedWorkspace = Boolean(options?.sharedWorkspace);
+  if (!thread.groupId && !sharedWorkspace) return null;
   const others = new Set(
     rows.flatMap((row) =>
       row.role === "bot" && row.botId && row.botId !== run.bot.id ? [row.botId] : [],
@@ -74,7 +97,11 @@ export async function loadThreadSpeakers(
   );
   return {
     botId: run.bot.id,
-    names: await loadBotNames(prisma, run.spaceId, [...others]),
+    names:
+      thread.groupId || others.size > 0
+        ? await loadBotNames(prisma, run.spaceId, [...others])
+        : new Map(),
+    ...(sharedWorkspace ? { sharedWorkspace: true } : {}),
   };
 }
 
@@ -93,7 +120,10 @@ export function historySpeaker(
   row: SpeakerRow,
 ): string | undefined {
   if (!speakers) return undefined;
-  if (row.role === "user") return isRelay(row.blocks) ? undefined : USER_SPEAKER;
+  if (row.role === "user") {
+    if (isRelay(row.blocks)) return undefined;
+    return speakers.sharedWorkspace ? humanSpeakerLabel(row, speakers) : USER_SPEAKER;
+  }
   if (row.role !== "bot" || !row.botId || row.botId === speakers.botId) return undefined;
   return speakers.names.get(row.botId) ?? UNKNOWN_BOT_SPEAKER;
 }

@@ -799,6 +799,10 @@ msgstr "全部 {credit} 都用於模型用量。"
 msgid "All bots"
 msgstr "所有機器人"
 
+#: src/pages/shell/bot-panel.tsx
+msgid "All built-in tools enabled"
+msgstr ""
+
 #: src/pages/UsageSettingsPanel.tsx
 msgid "All models"
 msgstr ""
@@ -1098,6 +1102,10 @@ msgstr "成品"
 #: src/components/ApprovalRulesSettings.tsx
 msgid "Ask"
 msgstr "詢問"
+
+#: src/pages/Shell.tsx
+msgid "Ask a workspace admin to set up a model and bots."
+msgstr ""
 
 #: src/components/BillingRecovery.tsx
 msgid "Ask an owner to resume your plan."
@@ -3464,6 +3472,7 @@ msgstr ""
 msgid "Desktop update"
 msgstr "桌面版更新"
 
+#: src/pages/BotContextMenu.tsx
 #: src/pages/RoutineRunHistory.tsx
 #: src/pages/shell/composer-error.tsx
 msgid "Details"
@@ -4547,6 +4556,10 @@ msgstr "整合工具"
 msgid "Integrations"
 msgstr "整合"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Integrations in this workspace are managed by workspace admins."
+msgstr ""
+
 #: src/pages/RoutineEditor.tsx
 #: src/pages/RoutineSchedule.tsx
 msgid "Interval"
@@ -5577,6 +5590,10 @@ msgstr "無驗證"
 msgid "No bots"
 msgstr ""
 
+#: src/pages/Shell.tsx
+msgid "No bots in this workspace yet. Ask a workspace admin to create one."
+msgstr ""
+
 #: src/pages/GroupPanel.tsx
 #: src/pages/shell/bot-picker.tsx
 msgid "No bots match"
@@ -5854,6 +5871,14 @@ msgstr ""
 
 #: src/components/integrations/plugin-marketplace.tsx
 msgid "Only organization administrators can connect integrations."
+msgstr ""
+
+#: src/pages/shell/message-cards.tsx
+msgid "Only workspace admins can approve integrations."
+msgstr ""
+
+#: src/components/integrations/plugin-marketplace.tsx
+msgid "Only workspace admins can manage integrations."
 msgstr ""
 
 #: src/components/markdown-link-prompt.tsx
@@ -8045,6 +8070,11 @@ msgstr "團隊"
 msgid "Team Computer"
 msgstr "團隊電腦"
 
+#: src/pages/Shell.tsx
+#: src/pages/shell/message-view.tsx
+msgid "Teammate"
+msgstr ""
+
 #: src/pages/RoutineEditor.tsx
 msgid "Teams message"
 msgstr "Teams 訊息"
@@ -9109,6 +9139,10 @@ msgstr ""
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Workspace settings"
+msgstr ""
+
+#: src/pages/shell/bot-panel.tsx
+msgid "Workspace settings for this bot are managed by workspace admins."
 msgstr ""
 
 #: src/components/WorkspaceAccessGuard.tsx

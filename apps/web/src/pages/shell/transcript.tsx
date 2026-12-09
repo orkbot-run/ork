@@ -137,6 +137,9 @@ export const Transcript = memo(function Transcript({
   onOpenComputer,
   onOpenImportSetup,
   rpc,
+  sharedWorkspace = false,
+  currentUserId,
+  canManageWorkspace = true,
 }: {
   scrollRef: RefObject<HTMLDivElement | null>;
   scrollRequest: { messageId: string; nonce: number } | null;
@@ -194,6 +197,9 @@ export const Transcript = memo(function Transcript({
   onOpenComputer: (botId?: string) => void;
   onOpenImportSetup?: (target: ImportSetupTarget) => void;
   rpc: ReturnType<typeof createSpaceRpc>;
+  sharedWorkspace?: boolean;
+  currentUserId?: string;
+  canManageWorkspace?: boolean;
 }) {
   const { t } = useLingui();
   const showSkeleton = Boolean(loadingChat) && outgoingMessages.length === 0;
@@ -808,6 +814,14 @@ export const Transcript = memo(function Transcript({
             }
             const message = item.message;
             const peerReceipt = isPeerReceiptBlocks(message.blocks);
+            const isTeammateMessage = Boolean(
+              sharedWorkspace &&
+                message.role === "user" &&
+                currentUserId &&
+                message.senderUserId &&
+                message.senderUserId !== currentUserId,
+            );
+            const alignEnd = message.role === "user" && !isTeammateMessage;
             const messageReactions = reactionView.reactions.get(message.id);
             return (
               <>
@@ -825,7 +839,7 @@ export const Transcript = memo(function Transcript({
                     className={
                       peerReceipt
                         ? undefined
-                        : `relative flex ${message.role === "user" ? "justify-end" : "justify-start"}`
+                        : `relative flex ${alignEnd ? "justify-end" : "justify-start"}`
                     }
                   >
                     <div
@@ -843,6 +857,10 @@ export const Transcript = memo(function Transcript({
                       <MessageView
                         artifactTarget={artifactTarget}
                         message={message}
+                        sharedWorkspace={sharedWorkspace}
+                        currentUserId={currentUserId}
+                        isTeammate={isTeammateMessage}
+                        canManageWorkspace={canManageWorkspace}
                         markedUnread={message.id === markedUnreadMessageId}
                         mentions={mentionView.mentions.get(message.id)}
                         pages={pageView.pages.get(message.id)}
@@ -888,10 +906,7 @@ export const Transcript = memo(function Transcript({
                   {!peerReceipt && messageReactions ? (
                     <div
                       data-testid="message-reactions"
-                      className={cn(
-                        "mt-1 flex flex-wrap gap-1",
-                        message.role === "user" && "justify-end",
-                      )}
+                      className={cn("mt-1 flex flex-wrap gap-1", alignEnd && "justify-end")}
                     >
                       {[...messageReactions].map(([emoji, count]) => (
                         <span

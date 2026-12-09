@@ -239,6 +239,9 @@ function SpaceShell() {
   const agentSkillsQuery = useQuery(queries.agentSkills.list.queryOptions());
   const modelPolicy = useQuery(queries.models.workspacePolicy.queryOptions());
   const managedWorkspace = modelPolicy.data?.managed === true;
+  const sharedWorkspace = bootstrapMe?.sharedWorkspace === true;
+  const canManageWorkspace = bootstrapMe?.canManageWorkspace !== false;
+  const currentUserId = bootstrapMe?.userId ?? userId;
   const createWorkspaceAllowed = canCreateSpace ?? modelPolicy.data?.managed === false;
   const agentSkills = agentSkillsQuery.data ?? NO_AGENT_SKILLS;
   const setAgentSkills = useCallback(
@@ -825,7 +828,13 @@ function SpaceShell() {
 
   const replyTargetName = composer.replyTarget
     ? composer.replyTarget.role === "user"
-      ? (channelMessageSender(composer.replyTarget.blocks) ?? t`You`)
+      ? (channelMessageSender(composer.replyTarget.blocks) ??
+        (sharedWorkspace &&
+        composer.replyTarget.senderUserId &&
+        currentUserId &&
+        composer.replyTarget.senderUserId !== currentUserId
+          ? composer.replyTarget.senderName?.trim() || t`Teammate`
+          : t`You`))
       : (resolveTranscriptMemberName(composer.replyTarget.botId) ?? active?.name ?? t`Bot`)
     : undefined;
   useRightPanelRestore({
@@ -964,18 +973,22 @@ function SpaceShell() {
     organizationModels: modelPolicy.data?.managed === true,
   });
   const paletteActions: CommandPaletteAction[] = [
-    {
-      id: "new-bot",
-      label: t`New bot`,
-      icon: Plus,
-      onSelect: () => dialogs.setCreateBotOpen(true),
-    },
-    {
-      id: "new-group",
-      label: t`New group chat`,
-      icon: Users,
-      onSelect: () => setPanel("create-group"),
-    },
+    ...(canManageWorkspace
+      ? [
+          {
+            id: "new-bot",
+            label: t`New bot`,
+            icon: Plus,
+            onSelect: () => dialogs.setCreateBotOpen(true),
+          },
+          {
+            id: "new-group",
+            label: t`New group chat`,
+            icon: Users,
+            onSelect: () => setPanel("create-group"),
+          },
+        ]
+      : []),
     ...(createWorkspaceAllowed
       ? [
           {
@@ -1088,6 +1101,7 @@ function SpaceShell() {
         openChatSettings={openChatSettings}
         navigate={navigate}
         onError={composer.setSendError}
+        canManageWorkspace={canManageWorkspace}
       />
     ) : null;
   const shell = (
@@ -1118,6 +1132,7 @@ function SpaceShell() {
         density={botsSidebarDensity}
         collapsed={botsSidebarCollapsed}
         mini={miniSidebar}
+        canManageWorkspace={canManageWorkspace}
         setCollapsedPref={setBotsSidebarCollapsedPref}
         createMenuOpen={createMenuOpen}
         setCreateMenuOpen={setCreateMenuOpen}
@@ -1196,6 +1211,7 @@ function SpaceShell() {
             reorderRosterBot={roster.reorderRosterBot}
             activeSnapshot={activeSnapshot}
             botMenuContent={botMenuContent}
+            canManageWorkspace={canManageWorkspace}
           />
         }
         archived={
@@ -1207,6 +1223,7 @@ function SpaceShell() {
             refreshBots={refreshBots}
             setDeleteTarget={dialogs.setDeleteTarget}
             setDeleteGroupTarget={dialogs.setDeleteGroupTarget}
+            canManageWorkspace={canManageWorkspace}
           />
         }
         snoozed={<SnoozedChats chats={snoozedChats} refresh={refreshBots} />}
@@ -1282,27 +1299,40 @@ function SpaceShell() {
           {!active && !activeGroup && initialBotsLoaded ? (
             <div className="grid flex-1 place-items-center">
               {bootstrapMe?.needsModel && managedWorkspace ? (
-                <Button
-                  onClick={() =>
-                    openSettings(
-                      modelPolicy.data?.modelSetupMode === "personal"
-                        ? "models"
-                        : "organization-models",
-                    )
-                  }
-                >
-                  <Trans>Connect a model</Trans>
-                </Button>
-              ) : (
+                canManageWorkspace || modelPolicy.data?.modelSetupMode === "personal" ? (
+                  <Button
+                    onClick={() =>
+                      openSettings(
+                        modelPolicy.data?.modelSetupMode === "personal"
+                          ? "models"
+                          : "organization-models",
+                      )
+                    }
+                  >
+                    <Trans>Connect a model</Trans>
+                  </Button>
+                ) : (
+                  <p className="px-6 text-center text-sm text-muted-foreground">
+                    <Trans>Ask a workspace admin to set up a model and bots.</Trans>
+                  </p>
+                )
+              ) : canManageWorkspace ? (
                 <Button onClick={() => dialogs.setCreateBotOpen(true)}>
                   <Plus size={16} aria-hidden="true" />
                   <Trans>New bot</Trans>
                 </Button>
+              ) : (
+                <p className="px-6 text-center text-sm text-muted-foreground">
+                  <Trans>No bots in this workspace yet. Ask a workspace admin to create one.</Trans>
+                </p>
               )}
             </div>
           ) : (
             <Transcript
               key={activeSnapshot?.threadId}
+              sharedWorkspace={sharedWorkspace}
+              currentUserId={currentUserId}
+              canManageWorkspace={canManageWorkspace}
               scrollRef={thread.messageScroll}
               scrollRequest={scrollRequest}
               onScrollRequestHandled={clearScrollRequest}
@@ -1435,6 +1465,7 @@ function SpaceShell() {
 
       <ShellSidePanel
         rpc={rpc}
+        canManageWorkspace={canManageWorkspace}
         panel={panel}
         setPanel={setPanel}
         active={active}
@@ -1480,30 +1511,37 @@ function SpaceShell() {
               }
               onOpen={() => void openComputer()}
               cleaningUpDisk={cleaningUpDisk}
-              onCleanUpDisk={() => {
-                const botId = active.id;
-                setCleaningUpDisk(true);
-                void rpc.threads
-                  .send({
-                    botId,
-                    clientNonce: newClientId(),
-                    text: t`Your computer's disk is nearly full. Free up space by removing build output and caches you no longer need.`,
-                  })
-                  .then(async () => {
-                    // The refresh must read the dismissal, or it would paint the warning again.
-                    await dismissDiskWarning(botId);
-                    void refreshThread(botId);
-                  })
-                  .catch((error: unknown) => composer.setSendError(errorText(error)))
-                  .finally(() => setCleaningUpDisk(false));
-              }}
-              onDismissDiskWarning={() => void dismissDiskWarning(active.id)}
+              onCleanUpDisk={
+                canManageWorkspace
+                  ? () => {
+                      const botId = active.id;
+                      setCleaningUpDisk(true);
+                      void rpc.threads
+                        .send({
+                          botId,
+                          clientNonce: newClientId(),
+                          text: t`Your computer's disk is nearly full. Free up space by removing build output and caches you no longer need.`,
+                        })
+                        .then(async () => {
+                          // The refresh must read the dismissal, or it would paint the warning again.
+                          await dismissDiskWarning(botId);
+                          void refreshThread(botId);
+                        })
+                        .catch((error: unknown) => composer.setSendError(errorText(error)))
+                        .finally(() => setCleaningUpDisk(false));
+                    }
+                  : undefined
+              }
+              onDismissDiskWarning={
+                canManageWorkspace ? () => void dismissDiskWarning(active.id) : undefined
+              }
             />
           ) : null
         }
         routinesPanel={
           <RoutineList
             routines={activeRoutines}
+            canManageWorkspace={canManageWorkspace}
             stopAll={currentRuns.length > 1}
             runningRoutineId={
               snapshot?.run && isActive(snapshot.run.status)
@@ -1561,6 +1599,8 @@ function SpaceShell() {
           setOverlay={setOverlay}
           activeBotId={activeBotId.current}
           stdioEnabled={bootstrapMe?.mcpStdioEnabled === true}
+          canManageWorkspace={canManageWorkspace}
+          sharedWorkspace={sharedWorkspace}
           onConnectedAppsChange={setFooterLogos}
         />
       </Suspense>

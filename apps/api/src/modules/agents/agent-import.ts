@@ -48,6 +48,7 @@ import {
   availableInSpace,
   createThreadMessageInTransaction,
   isUniqueViolation,
+  workspaceOwnerWhere,
 } from "@orkbot/db";
 import { getLogger } from "@orkbot/logging";
 import { ORPCError } from "@orpc/server";
@@ -146,7 +147,7 @@ function parsePlan(files: AgentImportFile[], skillFiles: SkillFiles): AgentImpor
 }
 
 async function takenNames(db: Reader, actor: Actor) {
-  const owner = { spaceId: actor.spaceId, userId: actor.userId };
+  const owner = workspaceOwnerWhere(actor);
   const documents = await db.memoryDocument.findMany({
     where: { ...owner, scope: "user", botId: null },
     select: { path: true },
@@ -315,12 +316,13 @@ export async function createImportedBot<PreparedKey>(
   signal?: AbortSignal,
 ): Promise<Bot> {
   const owner = { spaceId: actor.spaceId, userId: actor.userId };
+  const ownerWhere = workspaceOwnerWhere(actor);
   const { importKey, ...request } = input;
   const digest = requestDigest(request);
   const already = async () => {
     if (!importKey) return null;
     const found = await services.prisma.agentImport.findFirst({
-      where: { ...owner, importKey },
+      where: { ...ownerWhere, importKey },
       select: { botId: true, requestDigest: true },
     });
     if (!found) return null;
@@ -476,7 +478,7 @@ export async function createImportedBot<PreparedKey>(
       const seeded =
         toBot && path === MEMORY_INDEX_PATH
           ? await tx.memoryDocument.findFirst({
-              where: { ...owner, scope: "bot", botId, path },
+              where: { ...ownerWhere, scope: "bot", botId, path },
               select: { id: true },
             })
           : null;
@@ -508,6 +510,7 @@ export async function createImportedBot<PreparedKey>(
             description: item.description,
             content: item.content,
             source: "user",
+            allSpaces: !actor.sharedWorkspace,
           },
         })
         .catch(conflict("A skill with that name was just added. Try again."));
@@ -517,7 +520,7 @@ export async function createImportedBot<PreparedKey>(
     }
     // Imported servers are not given to the bot; an approval card lets the user grant them.
     const thread = await tx.thread.findFirstOrThrow({
-      where: { ...owner, botId },
+      where: { ...ownerWhere, botId },
       select: { id: true },
     });
     const slugs = new Set(
@@ -669,7 +672,7 @@ export async function agentImportSetupState(
   actor: Actor,
   input: { botId: string; providers: string[]; serverIds: string[]; routineIds: string[] },
 ): Promise<AgentImportSetupState> {
-  const owner = { spaceId: actor.spaceId, userId: actor.userId };
+  const owner = workspaceOwnerWhere(actor);
   const db = services.prisma;
   const [servers, assigned, routines, imports] = await Promise.all([
     db.mcpServer.findMany({

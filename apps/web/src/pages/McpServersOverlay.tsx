@@ -100,6 +100,8 @@ export function McpServersOverlay({
   editServerId,
   stdioEnabled,
   serverOrigin,
+  canManageWorkspace = true,
+  sharedWorkspace = false,
 }: {
   onClose: () => void;
   /** Opens with this server's form, as an import's setup checklist does. */
@@ -107,6 +109,8 @@ export function McpServersOverlay({
   /** Whether this deployment runs stdio servers. */
   stdioEnabled: boolean;
   serverOrigin?: string;
+  canManageWorkspace?: boolean;
+  sharedWorkspace?: boolean;
 }) {
   const { t } = useLingui();
   const [editing, setEditing] = useState<McpServer | null>(null);
@@ -877,65 +881,76 @@ export function McpServersOverlay({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          {server.installId ? null : (
+          {canManageWorkspace && !sharedWorkspace && !server.installId ? (
             <AvailabilityControl
               kind="mcpServer"
               id={server.id}
               availability={server.availability}
               onChanged={() => serversQuery.refetch()}
             />
-          )}
-          <AgentAccessControl
-            bots={bots}
-            access={accessOf(server)}
-            disabled={!assignmentsReady}
-            onChange={(access) => void setServerAgents(server, access)}
-          />
-          {signInFirst ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={pending}
-              onClick={() => void connectOAuth(server)}
-            >
-              {oauthActionLabel(server, pending)}
-            </Button>
           ) : null}
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button variant="ghost" size="icon-sm" aria-label={t`Actions for ${server.name}`} />
-              }
-            >
-              <Ellipsis />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuItem onClick={() => startEditing(server)}>
-                <Trans>Edit</Trans>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={testing || server.health.status === "installing"}
-                onClick={() => void testServer(server)}
-              >
-                <Trans>Test connection</Trans>
-              </DropdownMenuItem>
-              {oauth && !signInFirst ? (
-                <DropdownMenuItem disabled={pending} onClick={() => void connectOAuth(server)}>
+          {canManageWorkspace ? (
+            <>
+              <AgentAccessControl
+                bots={bots}
+                access={accessOf(server)}
+                disabled={!assignmentsReady}
+                onChange={(access) => void setServerAgents(server, access)}
+              />
+              {signInFirst ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={pending}
+                  onClick={() => void connectOAuth(server)}
+                >
                   {oauthActionLabel(server, pending)}
-                </DropdownMenuItem>
+                </Button>
               ) : null}
-              {oauth && server.oauthStatus !== "none" ? (
-                <DropdownMenuItem disabled={pending} onClick={() => void disconnectOAuth(server)}>
-                  <Trans>Disconnect</Trans>
-                </DropdownMenuItem>
-              ) : null}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onClick={() => setDeleting(server)}>
-                <Trans>Delete</Trans>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={t`Actions for ${server.name}`}
+                    />
+                  }
+                >
+                  <Ellipsis />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                  <DropdownMenuItem onClick={() => startEditing(server)}>
+                    <Trans>Edit</Trans>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={testing || server.health.status === "installing"}
+                    onClick={() => void testServer(server)}
+                  >
+                    <Trans>Test connection</Trans>
+                  </DropdownMenuItem>
+                  {oauth && !signInFirst ? (
+                    <DropdownMenuItem disabled={pending} onClick={() => void connectOAuth(server)}>
+                      {oauthActionLabel(server, pending)}
+                    </DropdownMenuItem>
+                  ) : null}
+                  {oauth && server.oauthStatus !== "none" ? (
+                    <DropdownMenuItem
+                      disabled={pending}
+                      onClick={() => void disconnectOAuth(server)}
+                    >
+                      <Trans>Disconnect</Trans>
+                    </DropdownMenuItem>
+                  ) : null}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem variant="destructive" onClick={() => setDeleting(server)}>
+                    <Trans>Delete</Trans>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          ) : null}
         </div>
       </li>
     );
@@ -957,7 +972,7 @@ export function McpServersOverlay({
             <Trans>MCP servers</Trans>
           </DialogTitle>
           <div className="flex items-center gap-1">
-            {formOpen ? null : (
+            {formOpen || !canManageWorkspace ? null : (
               <Button type="button" size="sm" onClick={() => setAdding(true)}>
                 <Plus />
                 <Trans>Add server</Trans>
@@ -976,7 +991,7 @@ export function McpServersOverlay({
           </div>
         ) : null}
         <div className="rk-scroll min-h-0 overflow-y-auto px-6 py-5">
-          {formOpen ? (
+          {canManageWorkspace && formOpen ? (
             renderForm()
           ) : (
             <ul className="-my-3 divide-y divide-border">{servers.map(renderServer)}</ul>

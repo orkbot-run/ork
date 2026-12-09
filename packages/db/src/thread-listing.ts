@@ -2,10 +2,27 @@
 // SPDX-FileCopyrightText: 2026 Ork contributors (modifications)
 // Inherited Apache-2.0 listing logic is preserved; live activity run identity follows LICENSE.md.
 
+import type { Actor } from "@orkbot/contracts";
 import { ACTIVE_RUN_STATUSES, BACKGROUND_RUN_TRIGGERS, plainTextFromMarkdown } from "@orkbot/core";
 
 import type { PrismaClient } from "./client.js";
 import { Prisma } from "./client.js";
+
+/** Load per-user unread overrides for threads in a shared workspace. */
+export async function loadThreadUnreadMap(
+  prisma: PrismaClient,
+  actor: Pick<Actor, "userId" | "sharedWorkspace">,
+  threadIds: readonly string[],
+): Promise<Map<string, boolean>> {
+  if (!actor.sharedWorkspace || threadIds.length === 0 || !prisma.threadReadState?.findMany) {
+    return new Map();
+  }
+  const rows = await prisma.threadReadState.findMany({
+    where: { userId: actor.userId, threadId: { in: [...threadIds] } },
+    select: { threadId: true, unread: true },
+  });
+  return new Map(rows.map((row) => [row.threadId, row.unread]));
+}
 
 export const activeRunStatuses = [...ACTIVE_RUN_STATUSES];
 const backgroundRunTriggers = [...BACKGROUND_RUN_TRIGGERS];

@@ -11,9 +11,10 @@ import {
   readAgentMemory,
 } from "@orkbot/adapters";
 import { isDeletableMemoryDocument } from "@orkbot/contracts";
-import { findSpaceMemoryConfig, IsolationError } from "@orkbot/db";
+import { findSpaceMemoryConfig, IsolationError, workspaceOwnerWhere } from "@orkbot/db";
 import { ORPCError } from "@orpc/server";
 import type { RouterContext } from "#modules/platform/routes/context";
+import { requireWorkspaceAdmin } from "#modules/platform/routes/shared";
 import {
   disconnectMemoryProvider,
   persistMemoryProviderConfig,
@@ -28,8 +29,7 @@ export function memoryRoutes(ctx: RouterContext) {
       list: authed.memory.list.handler(async ({ context, input }) => {
         const docs = await deps.prisma.memoryDocument.findMany({
           where: {
-            spaceId: context.actor.spaceId,
-            userId: context.actor.userId,
+            ...workspaceOwnerWhere(context.actor),
             ...(input.botId ? { botId: input.botId } : {}),
             ...(input.scope ? { scope: input.scope } : {}),
           },
@@ -52,17 +52,18 @@ export function memoryRoutes(ctx: RouterContext) {
           traceId: "mem",
           spaceId: context.actor.spaceId,
           userId: context.actor.userId,
+          ...(context.actor.sharedWorkspace ? { sharedWorkspace: true } : {}),
           botId: input.botId,
           signal: context.signal ?? new AbortController().signal,
         });
         return buildAgentMemoryPrompt(documents).plan;
       }),
       update: authed.memory.update.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         const doc = await deps.prisma.memoryDocument.findFirst({
           where: {
             id: input.documentId,
-            spaceId: context.actor.spaceId,
-            userId: context.actor.userId,
+            ...workspaceOwnerWhere(context.actor),
           },
         });
         if (!doc) throw new IsolationError();
@@ -80,6 +81,7 @@ export function memoryRoutes(ctx: RouterContext) {
               traceId: "mem",
               spaceId: context.actor.spaceId,
               userId: context.actor.userId,
+              ...(context.actor.sharedWorkspace ? { sharedWorkspace: true } : {}),
               signal: new AbortController().signal,
             },
           )
@@ -100,11 +102,11 @@ export function memoryRoutes(ctx: RouterContext) {
         };
       }),
       remove: authed.memory.remove.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         const doc = await deps.prisma.memoryDocument.findFirst({
           where: {
             id: input.documentId,
-            spaceId: context.actor.spaceId,
-            userId: context.actor.userId,
+            ...workspaceOwnerWhere(context.actor),
           },
         });
         if (!doc) throw new IsolationError();
@@ -125,6 +127,7 @@ export function memoryRoutes(ctx: RouterContext) {
             traceId: "mem",
             spaceId: context.actor.spaceId,
             userId: context.actor.userId,
+            ...(context.actor.sharedWorkspace ? { sharedWorkspace: true } : {}),
             signal: new AbortController().signal,
           },
         );
@@ -133,8 +136,7 @@ export function memoryRoutes(ctx: RouterContext) {
       exportMarkdown: authed.memory.exportMarkdown.handler(async ({ context, input }) => {
         const docs = await deps.prisma.memoryDocument.findMany({
           where: {
-            spaceId: context.actor.spaceId,
-            userId: context.actor.userId,
+            ...workspaceOwnerWhere(context.actor),
             ...(input.botId ? { botId: input.botId } : {}),
           },
         });
@@ -144,15 +146,18 @@ export function memoryRoutes(ctx: RouterContext) {
         const config = await findSpaceMemoryConfig(deps.prisma, context.actor.spaceId);
         return config ? serializeSpaceMemoryConfig(config) : null;
       }),
-      connectProvider: authed.memory.connectProvider.handler(async ({ context, input }) =>
-        persistMemoryProviderConfig(deps, context.actor, input),
-      ),
-      setDefaultScope: authed.memory.setDefaultScope.handler(async ({ context, input }) =>
-        updateMemoryProviderDefaultScope(deps, context.actor, input.defaultMemoryScope),
-      ),
-      disconnectProvider: authed.memory.disconnectProvider.handler(async ({ context }) =>
-        disconnectMemoryProvider(deps, context.actor),
-      ),
+      connectProvider: authed.memory.connectProvider.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
+        return persistMemoryProviderConfig(deps, context.actor, input);
+      }),
+      setDefaultScope: authed.memory.setDefaultScope.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
+        return updateMemoryProviderDefaultScope(deps, context.actor, input.defaultMemoryScope);
+      }),
+      disconnectProvider: authed.memory.disconnectProvider.handler(async ({ context }) => {
+        requireWorkspaceAdmin(context.actor);
+        return disconnectMemoryProvider(deps, context.actor);
+      }),
     },
     scratchpad: {
       list: authed.scratchpad.list.handler(async ({ context, input }) => {
@@ -185,8 +190,7 @@ export function memoryRoutes(ctx: RouterContext) {
         const existing = await deps.prisma.scratchpadItem.findFirst({
           where: {
             id: input.itemId,
-            spaceId: context.actor.spaceId,
-            userId: context.actor.userId,
+            ...workspaceOwnerWhere(context.actor),
           },
         });
         if (!existing) throw new IsolationError();
@@ -207,8 +211,7 @@ export function memoryRoutes(ctx: RouterContext) {
         const existing = await deps.prisma.scratchpadItem.findFirst({
           where: {
             id: input.itemId,
-            spaceId: context.actor.spaceId,
-            userId: context.actor.userId,
+            ...workspaceOwnerWhere(context.actor),
           },
         });
         if (!existing) throw new IsolationError();
@@ -225,48 +228,57 @@ export function memoryRoutes(ctx: RouterContext) {
         taughtSkills.get(context.actor, input.skillId),
       ),
       start: authed.skills.start.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         await repos.getBot(context.actor, input.botId);
         return taughtSkills.start(context.actor, input.botId, input.goal);
       }),
-      appendEvent: authed.skills.appendEvent.handler(async ({ context, input }) =>
-        taughtSkills.appendEvent(context.actor, input.skillId, input.event),
-      ),
+      appendEvent: authed.skills.appendEvent.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
+        return taughtSkills.appendEvent(context.actor, input.skillId, input.event);
+      }),
       snapshot: authed.skills.snapshot.handler(async ({ context, input }) =>
         taughtSkills.snapshot(context.actor, input.skillId),
       ),
-      stop: authed.skills.stop.handler(async ({ context, input }) =>
-        taughtSkills.stop(context.actor, input.skillId),
-      ),
-      updateDraft: authed.skills.updateDraft.handler(async ({ context, input }) =>
-        taughtSkills.updateDraft(context.actor, input.skillId, {
+      stop: authed.skills.stop.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
+        return taughtSkills.stop(context.actor, input.skillId);
+      }),
+      updateDraft: authed.skills.updateDraft.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
+        return taughtSkills.updateDraft(context.actor, input.skillId, {
           name: input.name,
           playbook: input.playbook,
-        }),
-      ),
-      save: authed.skills.save.handler(async ({ context, input }) =>
-        taughtSkills.save(context.actor, input.skillId, input.name),
-      ),
+        });
+      }),
+      save: authed.skills.save.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
+        return taughtSkills.save(context.actor, input.skillId, input.name);
+      }),
       testRun: authed.skills.testRun.handler(async ({ context, input }) =>
         taughtSkills.testRun(context.actor, input.skillId, input.prompt),
       ),
-      remove: authed.skills.remove.handler(async ({ context, input }) =>
-        taughtSkills.remove(context.actor, input.skillId),
-      ),
+      remove: authed.skills.remove.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
+        return taughtSkills.remove(context.actor, input.skillId);
+      }),
     },
     agentSkills: {
       list: authed.agentSkills.list.handler(async ({ context }) => agentSkills.list(context.actor)),
       get: authed.agentSkills.get.handler(async ({ context, input }) =>
         agentSkills.get(context.actor, input),
       ),
-      create: authed.agentSkills.create.handler(async ({ context, input }) =>
-        agentSkills.create(context.actor, input),
-      ),
-      update: authed.agentSkills.update.handler(async ({ context, input }) =>
-        agentSkills.update(context.actor, input),
-      ),
-      remove: authed.agentSkills.remove.handler(async ({ context, input }) =>
-        agentSkills.remove(context.actor, input.skillId),
-      ),
+      create: authed.agentSkills.create.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
+        return agentSkills.create(context.actor, input);
+      }),
+      update: authed.agentSkills.update.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
+        return agentSkills.update(context.actor, input);
+      }),
+      remove: authed.agentSkills.remove.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
+        return agentSkills.remove(context.actor, input.skillId);
+      }),
     },
   };
 }

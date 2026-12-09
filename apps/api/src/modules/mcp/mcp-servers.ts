@@ -244,7 +244,11 @@ export function createMcpServers(
     if (!deps.mcp) return;
     try {
       // The connector records the outcome itself.
-      await deps.mcp.probe(server, { spaceId: actor.spaceId, userId: actor.userId });
+      await deps.mcp.probe(server, {
+        spaceId: actor.spaceId,
+        userId: actor.userId,
+        sharedWorkspace: actor.sharedWorkspace,
+      });
     } catch {
       getLogger().error("mcp server probe failed", { "mcp.server.id": server.id });
       await recordMcpServerHealth(deps.prisma, server.id, {
@@ -313,6 +317,7 @@ export function createMcpServers(
     // What the user adds reaches all their spaces and agents; an import stays with its agent.
     options: { everywhere?: boolean } = {},
   ) => {
+    const sharedEverywhere = actor.sharedWorkspace ? false : Boolean(options.everywhere);
     if (options.everywhere)
       await assertNameFreeWhereAvailable(
         tx,
@@ -326,7 +331,7 @@ export function createMcpServers(
         data: {
           id: stored.id,
           userId: actor.userId,
-          spaceId: await itemSecretSpace(tx, actor.spaceId, Boolean(options.everywhere)),
+          spaceId: await itemSecretSpace(tx, actor.spaceId, sharedEverywhere),
           kind: "mcp",
           ciphertext: stored.ciphertext,
         },
@@ -336,7 +341,7 @@ export function createMcpServers(
       data: {
         spaceId: actor.spaceId,
         userId: actor.userId,
-        allSpaces: options.everywhere ?? false,
+        allSpaces: sharedEverywhere,
         allBots: options.everywhere ?? false,
         slug: input.slug,
         name: input.name,

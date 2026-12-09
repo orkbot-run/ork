@@ -12,6 +12,7 @@ import {
   IsolationError,
   lockSpaceForWork,
   withTransactionRetry,
+  workspaceOwnerWhere,
 } from "@orkbot/db";
 import { requireBotThread } from "#modules/threads/bot-thread";
 
@@ -59,8 +60,7 @@ async function threadsForDecision(
   const member = await deps.prisma.thread.findMany({
     where: {
       id: input.threadId,
-      spaceId: actor.spaceId,
-      userId: actor.userId,
+      ...workspaceOwnerWhere(actor),
       OR: [{ botId: input.botId }, { group: { members: { some: { botId: input.botId } } } }],
     },
     select: { id: true, botId: true },
@@ -77,8 +77,7 @@ async function threadsForDecision(
   return deps.prisma.thread.findMany({
     where: {
       id: input.threadId,
-      spaceId: actor.spaceId,
-      userId: actor.userId,
+      ...workspaceOwnerWhere(actor),
       groupId: { not: null },
     },
     select: { id: true, botId: true },
@@ -94,8 +93,7 @@ async function threadsForBot(
 ): Promise<ApprovalThread[]> {
   return db.thread.findMany({
     where: {
-      spaceId: actor.spaceId,
-      userId: actor.userId,
+      ...workspaceOwnerWhere(actor),
       OR: [{ botId }, { groupId: { not: null }, messages: { some: { botId } } }],
     },
     select: { id: true, botId: true },
@@ -225,7 +223,7 @@ async function closeServerCards(
 ): Promise<ThreadSeq[]> {
   const messages = await client.message.findMany({
     where: {
-      thread: { spaceId: actor.spaceId, userId: actor.userId },
+      thread: workspaceOwnerWhere(actor),
       blocks: { array_contains: [{ kind: "mcp_approval", serverId }] },
     },
     select: {
@@ -296,8 +294,7 @@ export async function queueMcpConnectedRun(
   const thread = await tx.thread.findFirst({
     where: {
       id: input.threadId,
-      spaceId: actor.spaceId,
-      userId: actor.userId,
+      ...workspaceOwnerWhere(actor),
       OR: [
         { botId: input.botId },
         { group: { archivedAt: null, members: { some: { botId: input.botId } } } },
@@ -308,7 +305,7 @@ export async function queueMcpConnectedRun(
   if (!thread) return null;
   const [bot, busy, server] = await Promise.all([
     tx.bot.findFirst({
-      where: { id: input.botId, spaceId: actor.spaceId, userId: actor.userId, archivedAt: null },
+      where: { id: input.botId, ...workspaceOwnerWhere(actor), archivedAt: null },
       select: { id: true },
     }),
     tx.run.findFirst({

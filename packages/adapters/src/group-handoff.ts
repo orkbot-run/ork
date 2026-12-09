@@ -41,6 +41,7 @@ export async function handoffToGroupBot(
     threadId: string;
     botId: string;
     userId: string;
+    sharedWorkspace?: boolean;
   },
   groupId: string,
   input: {
@@ -67,7 +68,12 @@ export async function handoffToGroupBot(
   if (filePaths.length) {
     try {
       const group = await deps.prisma.chatGroup.findFirst({
-        where: { id: groupId, spaceId: run.spaceId, userId: run.userId, archivedAt: null },
+        where: {
+          id: groupId,
+          spaceId: run.spaceId,
+          ...(run.sharedWorkspace ? {} : { userId: run.userId }),
+          archivedAt: null,
+        },
         include: {
           thread: { select: { id: true } },
           members: {
@@ -80,7 +86,7 @@ export async function handoffToGroupBot(
         where: {
           id: run.id,
           spaceId: run.spaceId,
-          userId: run.userId,
+          ...(run.sharedWorkspace ? {} : { userId: run.userId }),
           botId: run.botId,
           threadId: run.threadId,
           status: "running",
@@ -134,7 +140,12 @@ export async function handoffToGroupBot(
         throw error;
       }
       const group = await tx.chatGroup.findFirst({
-        where: { id: groupId, spaceId: run.spaceId, userId: run.userId, archivedAt: null },
+        where: {
+          id: groupId,
+          spaceId: run.spaceId,
+          ...(run.sharedWorkspace ? {} : { userId: run.userId }),
+          archivedAt: null,
+        },
         include: {
           thread: { select: { id: true } },
           members: {
@@ -156,7 +167,7 @@ export async function handoffToGroupBot(
           spaceId: run.spaceId,
           threadId: run.threadId,
           botId: run.botId,
-          userId: run.userId,
+          ...(run.sharedWorkspace ? {} : { userId: run.userId }),
           status: "running",
         },
         select: {
@@ -391,12 +402,12 @@ export async function loadGroupContext(
 /** Only the current bot's active groups in the same owner/space are discoverable. */
 export async function loadBotGroupDirectory(
   prisma: PrismaClient,
-  actor: { botId: string; userId: string; spaceId: string },
+  actor: { botId: string; userId: string; spaceId: string; sharedWorkspace?: boolean },
   options?: { currentGroupId: string | null; canPost: boolean },
 ): Promise<string | undefined> {
   const groups = await prisma.chatGroup.findMany({
     where: {
-      userId: actor.userId,
+      ...(actor.sharedWorkspace ? {} : { userId: actor.userId }),
       spaceId: actor.spaceId,
       archivedAt: null,
       ...(options?.currentGroupId ? { id: { not: options.currentGroupId } } : {}),

@@ -139,6 +139,7 @@ export const ROW_SECURITY_MODELS: ReadonlySet<string> = new Set([
   "EmailSend",
   "Thread",
   "ThreadSnooze",
+  "ThreadReadState",
   "Message",
   "Event",
   "MemoryDocument",

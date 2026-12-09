@@ -390,6 +390,9 @@ export interface SendUserMessageInput {
     modelId: string;
     thinkingLevel: string | null;
   };
+  /** Actual human author id in a shared workspace and optional label for live events. */
+  senderUserId?: string | null;
+  senderName?: string | null;
 }
 
 export interface SendUserMessageResult {
@@ -500,6 +503,9 @@ export async function clearThread(
     await expireComputerExecutionLeases(tx, { runId: { in: runIds } });
     await tx.message.deleteMany({ where: { threadId: input.threadId } });
     await tx.event.deleteMany({ where: { threadId: input.threadId } });
+    if (tx.threadReadState) {
+      await tx.threadReadState.deleteMany({ where: { threadId: input.threadId } });
+    }
     if (children.length) {
       await tx.thread.deleteMany({ where: { id: { in: children.map((child) => child.id) } } });
     }
@@ -617,10 +623,17 @@ export async function sendUserMessage(
       // transaction. Created in separate transactions, the run could land inside the clear's
       // window and later repopulate the cleared conversation, and a clear could strand the
       // message without its event.
+      const senderUserId =
+        input.senderUserId !== undefined
+          ? input.senderUserId
+          : input.trigger === "user" || input.trigger === "follow_up"
+            ? input.userId
+            : null;
       const message = await createThreadMessageInTransaction(tx, {
         threadId: input.threadId,
         role: "user",
         blocks: input.blocks,
+        ...(senderUserId ? { senderUserId } : {}),
         clientNonce: input.clientNonce,
       });
       if (
@@ -742,6 +755,8 @@ export async function sendUserMessage(
           seq: message.seq,
           role: "user",
           blocks: input.blocks,
+          ...(senderUserId ? { senderUserId } : {}),
+          ...(input.senderName ? { senderName: input.senderName } : {}),
           // Carries the call id on the live event so a spoken turn groups into the
           // call card immediately, instead of after a refetch reads the nonce.
           callId: callIdFromClientNonce(message.clientNonce),

@@ -65,13 +65,19 @@ function timeline(
 
 export async function loadUsageBreakdown(
   prisma: PrismaClient,
-  actor: Pick<Actor, "spaceId" | "userId">,
+  actor: Pick<Actor, "spaceId" | "userId" | "sharedWorkspace">,
   input: UsageBreakdownInput,
   now = new Date(),
 ): Promise<UsageBreakdown> {
   // The range options deliberately ignore the selected bot/model. This keeps alternatives
   // available when another filter returns no data. Sticky predicates still constrain every
-  // scan to the acting user and Space. The existing summary counts distinct top-level runs.
+  // scan to the acting user (or shared workspace) and Space. The existing summary counts distinct top-level runs.
+  const userFilter = actor.sharedWorkspace
+    ? Prisma.empty
+    : Prisma.sql`AND u."userId" = ${actor.userId}`;
+  const botUserFilter = actor.sharedWorkspace
+    ? Prisma.empty
+    : Prisma.sql`AND b."userId" = ${actor.userId}`;
   const rows = await prisma.$queryRaw<BreakdownRows[]>`
     WITH zone AS MATERIALIZED (
       SELECT COALESCE(
@@ -94,7 +100,7 @@ export async function loadUsageBreakdown(
       SELECT u.*
       FROM usage_records u CROSS JOIN bounds b
       WHERE u."spaceId" = ${actor.spaceId}
-        AND u."userId" = ${actor.userId}
+        ${userFilter}
         AND u."createdAt" <= b.through_utc
         AND (
           b.start_day IS NULL OR
@@ -154,7 +160,7 @@ export async function loadUsageBreakdown(
         ) ORDER BY COALESCE(b.name, d.name), o."botId")
         FROM available o
         LEFT JOIN bots b
-          ON b.id = o."botId" AND b."spaceId" = ${actor.spaceId} AND b."userId" = ${actor.userId}
+          ON b.id = o."botId" AND b."spaceId" = ${actor.spaceId} ${botUserFilter}
         LEFT JOIN bot_deletions d ON d.id = o."botId" AND d."spaceId" = ${actor.spaceId}
         WHERE o.is_bot AND o."botId" IS NOT NULL
       ), '[]'::jsonb) AS "botOptions",

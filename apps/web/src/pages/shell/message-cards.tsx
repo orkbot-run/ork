@@ -366,10 +366,12 @@ export function McpApprovalCard({
   botId,
   threadId,
   block,
+  canManageWorkspace = true,
 }: {
   botId: string | undefined;
   threadId: string | undefined;
   block: Extract<MessageBlock, { kind: "mcp_approval" }>;
+  canManageWorkspace?: boolean;
 }) {
   const { t } = useLingui();
   const { name, serverId, transport, endpoint, needsOAuth, status: savedStatus } = block;
@@ -456,17 +458,25 @@ export function McpApprovalCard({
             </div>
           ) : null}
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button disabled={state !== "pending" || busy} onClick={() => void authorize()}>
+            <Button
+              disabled={state !== "pending" || busy || !canManageWorkspace}
+              onClick={() => void authorize()}
+            >
               {state === "connecting" ? t`Connecting…` : needsOAuth ? t`Authorize` : t`Approve`}
             </Button>
             <Button
               variant="secondary"
-              disabled={state !== "pending" || busy}
+              disabled={state !== "pending" || busy || !canManageWorkspace}
               onClick={() => void dismiss()}
             >
               <Trans>Not now</Trans>
             </Button>
           </div>
+          {!canManageWorkspace ? (
+            <p className="mt-2 text-[12px] text-muted-foreground">
+              <Trans>Only workspace admins can approve integrations.</Trans>
+            </p>
+          ) : null}
         </>
       ) : null}
       {state === "connected" ? (

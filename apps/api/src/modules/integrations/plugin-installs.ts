@@ -236,7 +236,7 @@ export function lockPluginInstalls(tx: Prisma.TransactionClient, actor: Actor) {
   // Serialize installs for this actor, including same-source duplicates. A
   // transaction-scoped advisory lock avoids an extra global uniqueness policy
   // on capability_installs (other kinds deliberately allow multiple sources).
-  return lockOwner(tx, actor.userId, "plugin");
+  return lockOwner(tx, actor.sharedWorkspace ? `space:${actor.spaceId}` : actor.userId, "plugin");
 }
 
 function installDto(row: {
@@ -304,19 +304,24 @@ export async function installPlugin(
         await lockPluginInstalls(tx, actor);
         const scope = await installVisibility(tx, actor);
         // Managed workspaces keep separate installs; unmanaged spaces retain account sharing.
-        const installed = await runAsSystemInTransaction(
-          tx,
-          "owner's plugin installs across their spaces",
-          () =>
-            tx.capabilityInstall.findFirst({
+        const installed = actor.sharedWorkspace
+          ? await tx.capabilityInstall.findFirst({
               where: {
-                userId: actor.userId,
+                spaceId: actor.spaceId,
                 kind: "plugin",
                 source,
-                ...(scope.isolated ? { spaceId: actor.spaceId } : {}),
               },
-            }),
-        );
+            })
+          : await runAsSystemInTransaction(tx, "owner's plugin installs across their spaces", () =>
+              tx.capabilityInstall.findFirst({
+                where: {
+                  userId: actor.userId,
+                  kind: "plugin",
+                  source,
+                  ...(scope.isolated ? { spaceId: actor.spaceId } : {}),
+                },
+              }),
+            );
         if (installed) {
           throw new ORPCError("CONFLICT", { message: "This plugin is already installed" });
         }
@@ -405,7 +410,10 @@ export async function setPluginParts(
           include: { availableIn: AVAILABILITY_SELECT },
         });
         if (!install) throw new ORPCError("NOT_FOUND", { message: "Plugin is not installed" });
-        const owned = { userId: actor.userId, installId: install.id };
+        const owned = {
+          ...(actor.sharedWorkspace ? {} : { userId: actor.userId }),
+          installId: install.id,
+        };
         // The plan above was made from an unlocked read; another change since then invalidates it.
         const locked = installedPluginParts(install.config as Record<string, unknown>);
         if (locked.length !== current.length || locked.some((part) => !current.includes(part)))

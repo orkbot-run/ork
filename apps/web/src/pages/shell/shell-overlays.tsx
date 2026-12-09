@@ -48,6 +48,8 @@ export function AppOverlays({
   stdioEnabled,
   serverOrigin,
   onConnectedAppsChange,
+  canManageWorkspace = true,
+  sharedWorkspace = false,
 }: {
   overlay: ShellOverlay;
   setOverlay: (next: ShellOverlay) => void;
@@ -55,6 +57,8 @@ export function AppOverlays({
   stdioEnabled: boolean;
   serverOrigin?: string;
   onConnectedAppsChange: (apps: ReturnType<typeof connectedAppMarks>) => void;
+  canManageWorkspace?: boolean;
+  sharedWorkspace?: boolean;
 }) {
   return (
     <>
@@ -62,6 +66,8 @@ export function AppOverlays({
         <PluginsOverlay
           onConnectedAppsChange={onConnectedAppsChange}
           activeBotId={activeBotId}
+          canManageWorkspace={canManageWorkspace}
+          sharedWorkspace={sharedWorkspace}
           onClose={() => setOverlay(null)}
           onOpenMcp={(serverId) =>
             setOverlay(serverId ? { kind: "mcp", serverId } : { kind: "mcp" })
@@ -69,12 +75,20 @@ export function AppOverlays({
           onOpenMail={() => setOverlay({ kind: "settings", section: "mail", spaceId: null })}
         />
       ) : null}
-      {overlay?.kind === "skills" ? <SkillsDialog onClose={() => setOverlay(null)} /> : null}
+      {overlay?.kind === "skills" ? (
+        <SkillsDialog
+          canManageWorkspace={canManageWorkspace}
+          sharedWorkspace={sharedWorkspace}
+          onClose={() => setOverlay(null)}
+        />
+      ) : null}
       {overlay?.kind === "mcp" ? (
         <McpServersOverlay
           editServerId={overlay.serverId}
           stdioEnabled={stdioEnabled}
           serverOrigin={serverOrigin}
+          canManageWorkspace={canManageWorkspace}
+          sharedWorkspace={sharedWorkspace}
           onClose={() => setOverlay(null)}
         />
       ) : null}

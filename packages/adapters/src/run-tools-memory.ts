@@ -50,6 +50,7 @@ async function readHistoryTool(ctx: RunContext, call: ToolCall) {
   const scope = {
     spaceId: run.spaceId,
     userId: run.userId,
+    sharedWorkspace: ctx.context?.sharedWorkspace,
     threadId: run.threadId,
     botId: run.botId,
     channelId: ctx.source.channelId,

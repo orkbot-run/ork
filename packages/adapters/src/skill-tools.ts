@@ -26,6 +26,7 @@ const MAX_SKILL_DESCRIPTION_CHARS = 2000;
 type SkillOwner = {
   spaceId: string;
   userId: string;
+  sharedWorkspace?: boolean;
 };
 
 type AgentSkillRow = {
@@ -140,7 +141,7 @@ function rejectInvalidSkillFields(name: string, description: string): string | u
 function onlyInSpace(owner: SkillOwner) {
   return {
     spaceId: owner.spaceId,
-    userId: owner.userId,
+    ...(owner.sharedWorkspace ? {} : { userId: owner.userId }),
     allSpaces: false,
     availableIn: { none: {} },
   };
