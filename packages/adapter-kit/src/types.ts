@@ -21,6 +21,7 @@ export interface AdapterContext {
   traceId: string;
   spaceId: string;
   userId: string;
+  sharedWorkspace?: boolean;
   botId?: string;
   runId?: string;
   /** Opaque fence for releasing a graphical screen without tearing down its replacement. */

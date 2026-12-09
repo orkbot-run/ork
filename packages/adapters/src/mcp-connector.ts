@@ -472,7 +472,7 @@ export class McpConnector implements ConnectorProvider {
         where: {
           botId: context.botId,
           spaceId: context.spaceId,
-          userId: context.userId,
+          ...(context.sharedWorkspace ? {} : { userId: context.userId }),
           // A server no longer available in this space stays assigned but unused until it is again.
           server: usable,
         },
@@ -686,7 +686,7 @@ export class McpConnector implements ConnectorProvider {
           botId: context.botId,
           serverId: call.route.resourceId,
           spaceId: context.spaceId,
-          userId: context.userId,
+          ...(context.sharedWorkspace ? {} : { userId: context.userId }),
           server: usable,
         },
         include: { server: true },
@@ -790,7 +790,7 @@ export class McpConnector implements ConnectorProvider {
    */
   probe(
     server: McpServer,
-    context: { spaceId: string; userId: string; signal?: AbortSignal },
+    context: { spaceId: string; userId: string; sharedWorkspace?: boolean; signal?: AbortSignal },
   ): Promise<McpServerHealthUpdate> {
     const timeoutMs =
       (this.options.installTimeoutMs ?? DEFAULT_MCP_INSTALL_TIMEOUT_MS) +
@@ -801,6 +801,7 @@ export class McpConnector implements ConnectorProvider {
       traceId: `mcp-probe-${server.id}`,
       spaceId: context.spaceId,
       userId: context.userId,
+      ...(context.sharedWorkspace ? { sharedWorkspace: true } : {}),
       signal: combineSignals(context.signal, AbortSignal.timeout(timeoutMs)),
     };
     const key = this.sessionKey(server, adapterContext);
@@ -888,7 +889,7 @@ export class McpConnector implements ConnectorProvider {
   /** Return tool names and descriptions for the integration detail view without keeping a new session open. */
   async listServerTools(
     server: McpServer,
-    context: { spaceId: string; userId: string; signal?: AbortSignal },
+    context: { spaceId: string; userId: string; sharedWorkspace?: boolean; signal?: AbortSignal },
   ): Promise<Array<{ name: string; description: string; readOnly?: boolean }>> {
     const timeoutMs =
       this.options.discoveryTimeoutMs && this.options.discoveryTimeoutMs > 0
@@ -899,6 +900,7 @@ export class McpConnector implements ConnectorProvider {
       traceId: `mcp-tools-${server.id}`,
       spaceId: context.spaceId,
       userId: context.userId,
+      ...(context.sharedWorkspace ? { sharedWorkspace: true } : {}),
       signal: combineSignals(context.signal, AbortSignal.timeout(timeoutMs)),
     };
     const key = this.sessionKey(server, adapterContext);

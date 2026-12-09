@@ -23,7 +23,15 @@ import {
   validateAttachmentMimeType,
 } from "@orkbot/core";
 import type { PrismaClient } from "@orkbot/db";
-import { IsolationError, isRecordNotFound, Prisma, withResolvedArtifactVersion } from "@orkbot/db";
+import {
+  canManageWorkspace,
+  IsolationError,
+  isRecordNotFound,
+  Prisma,
+  withResolvedArtifactVersion,
+  workspaceOwnerWhere,
+} from "@orkbot/db";
+import { ORPCError } from "@orpc/server";
 
 export async function createOwnedArtifact(
   deps: {
@@ -117,7 +125,7 @@ export async function storeInboundAttachment(
   return { ...stored, bytes };
 }
 
-type ArtifactOwner = Pick<Actor, "spaceId" | "userId">;
+type ArtifactOwner = Pick<Actor, "spaceId" | "userId" | "sharedWorkspace">;
 
 async function storeOwnedArtifact(
   deps: { prisma: PrismaClient; artifacts: ArtifactStore },
@@ -223,8 +231,7 @@ export async function getOwnedArtifact(
       id: input.artifactId,
       botId: input.botId,
       groupId: null,
-      spaceId: actor.spaceId,
-      userId: actor.userId,
+      ...workspaceOwnerWhere(actor),
     },
   });
   if (!row) throw new IsolationError();
@@ -243,8 +250,7 @@ export async function getSpaceArtifact(
     where: {
       id: input.artifactId,
       groupId: input.groupId,
-      spaceId: actor.spaceId,
-      userId: actor.userId,
+      ...workspaceOwnerWhere(actor),
     },
   });
   if (!row) throw new IsolationError();
@@ -263,8 +269,7 @@ export async function getSpaceArtifactById(
   const row = await deps.prisma.artifact.findFirst({
     where: {
       id: input.artifactId,
-      spaceId: actor.spaceId,
-      userId: actor.userId,
+      ...workspaceOwnerWhere(actor),
     },
   });
   if (!row) throw new IsolationError();
@@ -402,7 +407,7 @@ export async function listSpaceArtifacts(
   const rows = await deps.prisma.$queryRaw<ListSpaceRow[]>(Prisma.sql`
     WITH scoped AS (
       SELECT * FROM "artifacts"
-      WHERE "spaceId" = ${actor.spaceId} AND "userId" = ${actor.userId} ${botFilter}
+      WHERE "spaceId" = ${actor.spaceId} ${actor.sharedWorkspace ? Prisma.empty : Prisma.sql`AND "userId" = ${actor.userId}`} ${botFilter}
         AND "createdAt" <= ${asOf}
     ),
     latest AS (
@@ -464,15 +469,14 @@ export async function listArtifactVersions(
   input: { familyId: string },
 ) {
   const anchor = await deps.prisma.artifact.findFirst({
-    where: { id: input.familyId, spaceId: actor.spaceId, userId: actor.userId },
+    where: { id: input.familyId, ...workspaceOwnerWhere(actor) },
     select: { id: true, rootArtifactId: true },
   });
   if (!anchor) throw new IsolationError();
   const rootId = anchor.rootArtifactId ?? anchor.id;
   const rows = await deps.prisma.artifact.findMany({
     where: {
-      spaceId: actor.spaceId,
-      userId: actor.userId,
+      ...workspaceOwnerWhere(actor),
       OR: [{ id: rootId }, { rootArtifactId: rootId }],
     },
     orderBy: { version: "desc" },
@@ -494,17 +498,21 @@ export async function deleteArtifactFamily(
   input: { familyId: string },
 ) {
   const anchor = await deps.prisma.artifact.findFirst({
-    where: { id: input.familyId, spaceId: actor.spaceId, userId: actor.userId },
-    select: { id: true, rootArtifactId: true, botId: true },
+    where: { id: input.familyId, ...workspaceOwnerWhere(actor) },
+    select: { id: true, rootArtifactId: true, botId: true, userId: true },
   });
   if (!anchor) throw new IsolationError();
+  if (actor.sharedWorkspace && !canManageWorkspace(actor) && anchor.userId !== actor.userId) {
+    throw new ORPCError("FORBIDDEN", {
+      message: "Only workspace admins or the uploader can delete this file.",
+    });
+  }
   const rootId = anchor.rootArtifactId ?? anchor.id;
 
   for (;;) {
     const members = await deps.prisma.artifact.findMany({
       where: {
-        spaceId: actor.spaceId,
-        userId: actor.userId,
+        ...workspaceOwnerWhere(actor),
         OR: [{ id: rootId }, { rootArtifactId: rootId }],
       },
       select: { id: true, storageKey: true, botId: true },
@@ -647,8 +655,7 @@ export async function resolveSendAttachments(
       id: { in: ids },
       botId,
       groupId: null,
-      spaceId: actor.spaceId,
-      userId: actor.userId,
+      ...workspaceOwnerWhere(actor),
     },
   });
   return toAttachmentResolution(ids, rows);
@@ -667,8 +674,7 @@ export async function resolveGroupSendAttachments(
   const rows = await deps.prisma.artifact.findMany({
     where: {
       id: { in: ids },
-      spaceId: actor.spaceId,
-      userId: actor.userId,
+      ...workspaceOwnerWhere(actor),
       OR: [
         { groupId },
         // Uploads from before group ownership was stored, still tied to a current member.

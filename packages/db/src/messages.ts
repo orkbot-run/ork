@@ -41,6 +41,8 @@ export function loadRunHistoryMessages(
       threadId: true,
       seq: true,
       role: true,
+      senderUserId: true,
+      senderUser: { select: { name: true, email: true } },
       botId: true,
       runId: true,
       blocks: true,
@@ -66,6 +68,7 @@ export function isPartialReplyClientNonce(clientNonce: string | null | undefined
 export interface CreateThreadMessageInput {
   threadId: string;
   role: "user" | "bot" | "system";
+  senderUserId?: string;
   blocks: MessageBlock[];
   botId?: string;
   replyToMessageId?: string;
@@ -104,11 +107,12 @@ export async function createThreadMessageInTransaction(
     allowCancelled: input.allowCancelledRun,
     lease: input.lease,
   });
-  return tx.message.create({
+  const message = await tx.message.create({
     data: {
       threadId: input.threadId,
       seq: thread.nextMessageSeq - 1,
       role: input.role,
+      ...(input.senderUserId ? { senderUserId: input.senderUserId } : {}),
       blocks: input.blocks as Prisma.InputJsonValue,
       botId: input.botId,
       replyToMessageId: input.replyToMessageId,
@@ -117,6 +121,32 @@ export async function createThreadMessageInTransaction(
       clientNonce: input.clientNonce,
     },
   });
+  if (tx.threadReadState) {
+    if (input.role === "user" && input.senderUserId) {
+      await tx.threadReadState.upsert({
+        where: { threadId_userId: { threadId: input.threadId, userId: input.senderUserId } },
+        create: {
+          threadId: input.threadId,
+          userId: input.senderUserId,
+          unread: false,
+          lastReadSeq: message.seq,
+        },
+        update: { unread: false, lastReadSeq: message.seq },
+      });
+      if (input.markUnread !== false) {
+        await tx.threadReadState.updateMany({
+          where: { threadId: input.threadId, userId: { not: input.senderUserId } },
+          data: { unread: true },
+        });
+      }
+    } else if (input.markUnread ?? input.role === "bot") {
+      await tx.threadReadState.updateMany({
+        where: { threadId: input.threadId },
+        data: { unread: true },
+      });
+    }
+  }
+  return message;
 }
 
 export class RunHistoryWriteError extends Error {

@@ -21,7 +21,14 @@ import { BotFileTransferError, botFilePaths, prepareBotFiles } from "./bot-messa
 import type { ExecutorDeps } from "./executor-deps.js";
 import { runLeaseFor } from "./run-messages.js";
 
-type SourceRun = { id: string; spaceId: string; userId: string; botId: string; threadId: string };
+type SourceRun = {
+  id: string;
+  spaceId: string;
+  userId: string;
+  sharedWorkspace?: boolean;
+  botId: string;
+  threadId: string;
+};
 const normalizeName = (value: string) =>
   value.normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
 
@@ -50,7 +57,7 @@ export async function postToGroup(
     db.chatGroup.findMany({
       where: {
         spaceId: run.spaceId,
-        userId: run.userId,
+        ...(run.sharedWorkspace ? {} : { userId: run.userId }),
         archivedAt: null,
         members: { some: { botId: run.botId, bot: { archivedAt: null } } },
         thread: { isNot: null },
@@ -62,7 +69,7 @@ export async function postToGroup(
       where: {
         clientNonce: nonce,
         botId: run.botId,
-        thread: { spaceId: run.spaceId, userId: run.userId },
+        thread: { spaceId: run.spaceId, ...(run.sharedWorkspace ? {} : { userId: run.userId }) },
       },
       select: { id: true, threadId: true, thread: { select: { groupId: true } } },
     });
@@ -99,7 +106,12 @@ export async function postToGroup(
     if ("error" in target) return target;
     if (!target.previous) {
       const bot = await deps.prisma.bot.findFirst({
-        where: { id: run.botId, spaceId: run.spaceId, userId: run.userId, archivedAt: null },
+        where: {
+          id: run.botId,
+          spaceId: run.spaceId,
+          ...(run.sharedWorkspace ? {} : { userId: run.userId }),
+          archivedAt: null,
+        },
         select: { computerId: true },
       });
       if (!bot) return { error: "source bot is no longer available" } as const;

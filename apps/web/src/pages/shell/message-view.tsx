@@ -92,6 +92,10 @@ export const MessageView = memo(function MessageView({
   onMarkUnread,
   markedUnread = false,
   onReact,
+  sharedWorkspace = false,
+  currentUserId,
+  isTeammate = false,
+  canManageWorkspace = true,
 }: {
   artifactTarget: ArtifactTarget;
   canAnswer: boolean;
@@ -143,6 +147,10 @@ export const MessageView = memo(function MessageView({
   onMarkUnread: (message: ThreadMessage) => void;
   markedUnread?: boolean;
   onReact: (message: ThreadMessage, reaction: MessageReaction) => Promise<void>;
+  sharedWorkspace?: boolean;
+  currentUserId?: string;
+  isTeammate?: boolean;
+  canManageWorkspace?: boolean;
 }) {
   const { i18n, t } = useLingui();
   const isNarration =
@@ -199,8 +207,25 @@ export const MessageView = memo(function MessageView({
     () => resolvePersonaColorDef(message.botId ?? "bot", speakerBot?.color),
     [message.botId, speakerBot?.color],
   );
+  const alignEnd = message.role === "user" && !isTeammate;
+  const replyUserAuthor =
+    sharedWorkspace &&
+    ((replyParent?.senderUserId && currentUserId && replyParent.senderUserId !== currentUserId) ||
+      (!replyParent && message.replyPreview?.senderName))
+      ? replyParent?.senderName?.trim() || message.replyPreview?.senderName?.trim() || t`Teammate`
+      : t`You`;
   const messageContext = (
     <>
+      {isTeammate ? (
+        <div
+          data-testid="message-sender-name"
+          className="mb-1 flex items-center gap-1.5 text-[12.5px] font-medium text-muted-foreground"
+          dir="auto"
+        >
+          <UserRound size={13} aria-hidden="true" className="shrink-0" />
+          <span>{message.senderName?.trim() || t`Teammate`}</span>
+        </div>
+      ) : null}
       {speakerName ? (
         <div
           className="mb-1.5 flex items-center gap-2 text-[13px] font-semibold tracking-tight"
@@ -223,7 +248,7 @@ export const MessageView = memo(function MessageView({
         fallbackText={replyParent ? previewMessageText(replyParent) : undefined}
         author={
           (message.replyPreview?.role ?? replyParent?.role) === "user"
-            ? t`You`
+            ? replyUserAuthor
             : ((replyBotId ? peerBot(replyBotId)?.name : undefined) ??
               memberName?.(replyBotId) ??
               t`Bot`)
@@ -243,7 +268,7 @@ export const MessageView = memo(function MessageView({
   const hoverActions = peerReceipt ? null : (
     <MessageHoverActions
       message={message}
-      side={message.role === "user" ? "start" : "end"}
+      side={alignEnd ? "start" : "end"}
       onReply={onReply}
       onMarkUnread={onMarkUnread}
       markedUnread={markedUnread}
@@ -331,12 +356,7 @@ export const MessageView = memo(function MessageView({
   return (
     <>
       {messageContext}
-      <div
-        className={cn(
-          "relative flex flex-col gap-2",
-          message.role === "user" && !peerReceipt && "items-end",
-        )}
-      >
+      <div className={cn("relative flex flex-col gap-2", alignEnd && !peerReceipt && "items-end")}>
         {blocks.map((block, i) => {
           if (block.kind === "steps" && shouldRenderToolCard(block, showToolActivity)) {
             return (
@@ -530,16 +550,18 @@ export const MessageView = memo(function MessageView({
             if (!botId) return null;
             return (
               <div key={i} className="flex justify-start">
-                <McpApprovalCard botId={botId} threadId={message.threadId} block={block} />
+                <McpApprovalCard
+                  botId={botId}
+                  threadId={message.threadId}
+                  block={block}
+                  canManageWorkspace={canManageWorkspace}
+                />
               </div>
             );
           }
           if (block.kind === "image") {
             return (
-              <div
-                key={i}
-                className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
-              >
+              <div key={i} className={`flex ${alignEnd ? "justify-end" : "justify-start"}`}>
                 <ArtifactImage
                   target={artifactTarget}
                   artifactId={block.artifactId}
@@ -550,10 +572,7 @@ export const MessageView = memo(function MessageView({
           }
           if (block.kind === "file") {
             return (
-              <div
-                key={i}
-                className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
-              >
+              <div key={i} className={`flex ${alignEnd ? "justify-end" : "justify-start"}`}>
                 <ArtifactFileCard
                   target={artifactTarget}
                   artifactId={block.artifactId}
@@ -571,12 +590,20 @@ export const MessageView = memo(function MessageView({
             return (
               <div
                 key={i}
-                className="relative flex w-fit max-w-full justify-end @max-[30rem]/transcript:flex-wrap [@media(hover:none)]:w-full [@media(hover:none)]:flex-wrap"
+                className={cn(
+                  "relative flex w-fit max-w-full @max-[30rem]/transcript:flex-wrap [@media(hover:none)]:w-full [@media(hover:none)]:flex-wrap",
+                  alignEnd ? "justify-end" : "justify-start",
+                )}
               >
                 <div
                   data-testid="message-user-bubble"
+                  data-sender={isTeammate ? "teammate" : "self"}
                   data-quote-message-id={quoteMessageId}
-                  className={cn(CHAT_USER_TEXT_SURFACE, "whitespace-pre-wrap wrap-anywhere")}
+                  className={cn(
+                    isTeammate
+                      ? "max-w-full rounded-[20px] border border-border/70 bg-card px-[18px] py-3 text-body1 text-foreground whitespace-pre-wrap wrap-anywhere"
+                      : cn(CHAT_USER_TEXT_SURFACE, "whitespace-pre-wrap wrap-anywhere"),
+                  )}
                   dir="auto"
                 >
                   <LinkifiedText onOpenPage={openPage}>{block.text}</LinkifiedText>

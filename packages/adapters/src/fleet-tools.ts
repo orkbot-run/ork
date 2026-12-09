@@ -79,6 +79,7 @@ export function isFleetApprovalTool(name: string): name is FleetApprovalToolName
 export type FleetRun = {
   spaceId: string;
   userId: string;
+  sharedWorkspace?: boolean;
   botId: string;
   groupId: string | null;
   /** The thread the run is in; fleet events for the caller land here. */
@@ -596,7 +597,7 @@ export async function listFleet(
     }),
     visibleGroups(prisma, run),
     prisma.botSection.findMany({
-      where: { spaceId: run.spaceId, userId: run.userId },
+      where: { spaceId: run.spaceId, ...(run.sharedWorkspace ? {} : { userId: run.userId }) },
       select: { name: true },
       orderBy: { position: "asc" },
       take: FLEET_SECTION_LIMIT + 1,
@@ -607,7 +608,12 @@ export async function listFleet(
   // Only the listed bots need the creator flag, so this read is bounded by the bot cap.
   const children = await prisma.bot.findMany({
     where: {
-      ...createdByWhere({ botId: run.botId, userId: run.userId, spaceId: run.spaceId }),
+      ...createdByWhere({
+        botId: run.botId,
+        userId: run.userId,
+        spaceId: run.spaceId,
+        sharedWorkspace: run.sharedWorkspace,
+      }),
       archivedAt: null,
       id: { in: listedBots.map((bot) => bot.id) },
     },
@@ -742,7 +748,11 @@ async function visibleGroups(prisma: PrismaClient, run: FleetRun): Promise<Fleet
   let cursor: string | undefined;
   for (;;) {
     const page = await prisma.chatGroup.findMany({
-      where: { spaceId: run.spaceId, userId: run.userId, archivedAt: null },
+      where: {
+        spaceId: run.spaceId,
+        ...(run.sharedWorkspace ? {} : { userId: run.userId }),
+        archivedAt: null,
+      },
       select: {
         id: true,
         name: true,
@@ -870,7 +880,12 @@ export async function createFleetGroup(
   const { name, botIds } = parsed.data;
   const wanted = new Set(botIds);
   const sameName = await deps.prisma.chatGroup.findMany({
-    where: { spaceId: run.spaceId, userId: run.userId, archivedAt: null, name },
+    where: {
+      spaceId: run.spaceId,
+      ...(run.sharedWorkspace ? {} : { userId: run.userId }),
+      archivedAt: null,
+      name,
+    },
     select: {
       id: true,
       name: true,
@@ -1195,7 +1210,7 @@ export async function createChildRoutine(
   const existing = await deps.prisma.routine.findFirst({
     where: {
       spaceId: run.spaceId,
-      userId: run.userId,
+      ...(run.sharedWorkspace ? {} : { userId: run.userId }),
       botId: child.id,
       threadId: child.thread.id,
       name,
@@ -1234,6 +1249,7 @@ export async function createChildRoutine(
     spaceId: run.spaceId,
     botId: run.botId,
     userId: run.userId,
+    sharedWorkspace: run.sharedWorkspace,
     threadId: run.threadId,
     target: { botId: child.id, threadId: child.thread.id },
     name,
@@ -1245,7 +1261,13 @@ export async function createChildRoutine(
 }
 
 function actorOf(run: FleetRun): Actor {
-  return { spaceId: run.spaceId, userId: run.userId, email: "", isDeploymentOwner: false };
+  return {
+    spaceId: run.spaceId,
+    userId: run.userId,
+    email: "",
+    isDeploymentOwner: false,
+    ...(run.sharedWorkspace ? { sharedWorkspace: true } : {}),
+  };
 }
 
 const DEFAULT_ISOLATION_MESSAGE = new IsolationError().message;
@@ -1361,7 +1383,7 @@ async function resolveGroup(prisma: PrismaClient, run: FleetRun, args: Record<st
   const groups = await prisma.chatGroup.findMany({
     where: {
       spaceId: run.spaceId,
-      userId: run.userId,
+      ...(run.sharedWorkspace ? {} : { userId: run.userId }),
       archivedAt: null,
       ...(id ? { id } : { name }),
     },
@@ -1511,7 +1533,11 @@ export async function updateOwnBotFromTool(
     loadArtifact: async (id) => {
       if (!deps.artifacts) return null;
       const row = await deps.prisma.artifact.findFirst({
-        where: { id, spaceId: run.spaceId, userId: run.userId },
+        where: {
+          id,
+          spaceId: run.spaceId,
+          ...(context?.sharedWorkspace ? {} : { userId: run.userId }),
+        },
         select: { mimeType: true, storageKey: true },
       });
       if (!row || !isAttachmentImageMimeType(row.mimeType)) return null;

@@ -35,11 +35,34 @@ const SEARCH_FROM = 8;
  * The pages a bot or group built, pinned ones in their own group on top, then the newest. Each
  * bot or group gets its own list, so one's pages never stand in while another's load.
  */
-export function PagesList({ botId, groupId }: { botId?: string; groupId?: string }) {
-  return <OwnerPages key={botId ?? groupId} botId={botId} groupId={groupId} />;
+export function PagesList({
+  botId,
+  groupId,
+  canManageWorkspace = true,
+}: {
+  botId?: string;
+  groupId?: string;
+  canManageWorkspace?: boolean;
+}) {
+  return (
+    <OwnerPages
+      key={botId ?? groupId}
+      botId={botId}
+      groupId={groupId}
+      canManageWorkspace={canManageWorkspace}
+    />
+  );
 }
 
-function OwnerPages({ botId, groupId }: { botId?: string; groupId?: string }) {
+function OwnerPages({
+  botId,
+  groupId,
+  canManageWorkspace = true,
+}: {
+  botId?: string;
+  groupId?: string;
+  canManageWorkspace?: boolean;
+}) {
   const { t } = useLingui();
   const queries = useSpaceQueries();
   const queryClient = useQueryClient();
@@ -181,29 +204,33 @@ function OwnerPages({ botId, groupId }: { botId?: string; groupId?: string }) {
           <DropdownMenuItem onClick={() => openPage(page.id)}>
             <Trans>Open</Trans>
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setRenaming({ id: page.id, draft: page.title })}>
-            <Trans>Rename</Trans>
-          </DropdownMenuItem>
-          {page.visibility === "link" ? (
-            <DropdownMenuItem
-              disabled={visibility.isPending && visibility.variables?.pageId === page.id}
-              onClick={() => visibility.mutate({ pageId: page.id, visibility: "private" })}
-            >
-              <Trans>Stop sharing</Trans>
-            </DropdownMenuItem>
+          {canManageWorkspace ? (
+            <>
+              <DropdownMenuItem onClick={() => setRenaming({ id: page.id, draft: page.title })}>
+                <Trans>Rename</Trans>
+              </DropdownMenuItem>
+              {page.visibility === "link" ? (
+                <DropdownMenuItem
+                  disabled={visibility.isPending && visibility.variables?.pageId === page.id}
+                  onClick={() => visibility.mutate({ pageId: page.id, visibility: "private" })}
+                >
+                  <Trans>Stop sharing</Trans>
+                </DropdownMenuItem>
+              ) : null}
+              <DropdownMenuItem
+                disabled={pin.isPending}
+                onClick={() => {
+                  rename.reset();
+                  pin.mutate({ pageId: page.id, pinned: !page.pinned });
+                }}
+              >
+                {page.pinned ? <Trans>Unpin</Trans> : <Trans>Pin</Trans>}
+              </DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" onClick={() => setDeleting(page)}>
+                <Trans>Delete</Trans>
+              </DropdownMenuItem>
+            </>
           ) : null}
-          <DropdownMenuItem
-            disabled={pin.isPending}
-            onClick={() => {
-              rename.reset();
-              pin.mutate({ pageId: page.id, pinned: !page.pinned });
-            }}
-          >
-            {page.pinned ? <Trans>Unpin</Trans> : <Trans>Pin</Trans>}
-          </DropdownMenuItem>
-          <DropdownMenuItem variant="destructive" onClick={() => setDeleting(page)}>
-            <Trans>Delete</Trans>
-          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </li>

@@ -4,7 +4,7 @@
 
 import type { Actor } from "@orkbot/contracts";
 import type { PrismaClient } from "@orkbot/db";
-import { IsolationError } from "@orkbot/db";
+import { IsolationError, workspaceOwnerWhere } from "@orkbot/db";
 
 export type BotThreadDeps = {
   prisma: PrismaClient;
@@ -12,7 +12,7 @@ export type BotThreadDeps = {
 
 export async function requireBotThread(deps: BotThreadDeps, actor: Actor, botId: string) {
   const bot = await deps.prisma.bot.findFirst({
-    where: { id: botId, spaceId: actor.spaceId, userId: actor.userId },
+    where: { id: botId, ...workspaceOwnerWhere(actor) },
     include: { thread: true },
   });
   if (!bot?.thread) throw new IsolationError();

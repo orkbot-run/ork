@@ -386,7 +386,12 @@ export function useThreadSync({
           if (blocks.some((block) => block.kind === "child_bot")) {
             void sidebarRefresh.invalidate().catch(() => undefined);
           }
-          if (event.payload.role === "bot") markBotReadIfVisible(active.id);
+          if (
+            event.payload.role === "bot" ||
+            (event.payload.role === "user" && typeof event.payload.senderUserId === "string")
+          ) {
+            markBotReadIfVisible(active.id);
+          }
         }
         if (
           isRunTerminalEvent(event) ||
@@ -470,7 +475,11 @@ export function useThreadSync({
           true,
           groupId,
         );
-        if (event.type === "thread.message.created" && event.payload.role === "bot") {
+        if (
+          event.type === "thread.message.created" &&
+          (event.payload.role === "bot" ||
+            (event.payload.role === "user" && typeof event.payload.senderUserId === "string"))
+        ) {
           markGroupReadOnReply(groupId);
         }
         if (event.type === "thread.message.created") {

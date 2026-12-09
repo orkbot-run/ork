@@ -62,6 +62,7 @@ export async function scheduleCreateRefusal(
       spaceId: run.spaceId,
       botId: bot.id,
       userId: run.userId,
+      sharedWorkspace: ctx.context?.sharedWorkspace,
       threadId: thread.id,
       ...scheduleCreateFields(args),
     }));
@@ -76,6 +77,7 @@ export const taskTools: ToolHandlers = {
       spaceId: run.spaceId,
       botId: bot.id,
       userId: run.userId,
+      sharedWorkspace: ctx.context?.sharedWorkspace,
       ...(thread.groupId ? { threadId: thread.id } : {}),
       tools: ctx.tools.offered,
       skillQuery: typeof call.args.skillQuery === "string" ? call.args.skillQuery : undefined,
@@ -111,6 +113,7 @@ export const taskTools: ToolHandlers = {
       spaceId: run.spaceId,
       botId: bot.id,
       userId: run.userId,
+      sharedWorkspace: ctx.context?.sharedWorkspace,
       itemId: String(args.itemId ?? ""),
       title: args.title !== undefined ? String(args.title) : undefined,
       status: args.status !== undefined ? String(args.status) : undefined,
@@ -125,6 +128,7 @@ export const taskTools: ToolHandlers = {
       spaceId: run.spaceId,
       botId: bot.id,
       userId: run.userId,
+      sharedWorkspace: ctx.context?.sharedWorkspace,
       itemId: String(args.itemId ?? ""),
     });
     return call.finish(completed);
@@ -136,6 +140,7 @@ export const taskTools: ToolHandlers = {
       spaceId: run.spaceId,
       botId: bot.id,
       userId: run.userId,
+      sharedWorkspace: ctx.context?.sharedWorkspace,
       itemId: String(args.itemId ?? ""),
     });
     return call.finish(removed);
@@ -216,6 +221,7 @@ export const taskTools: ToolHandlers = {
       spaceId: run.spaceId,
       botId: bot.id,
       userId: run.userId,
+      sharedWorkspace: ctx.context?.sharedWorkspace,
       threadId: thread.id,
       ...scheduleCreateFields(args),
     });
@@ -229,6 +235,7 @@ export const taskTools: ToolHandlers = {
         spaceId: run.spaceId,
         botId: bot.id,
         userId: run.userId,
+        sharedWorkspace: ctx.context?.sharedWorkspace,
         threadId: thread.id,
         ...(thread.groupId ? { scopeThreadId: thread.id } : {}),
         routineId: String(args.routineId ?? ""),
@@ -255,6 +262,7 @@ export const taskTools: ToolHandlers = {
       spaceId: run.spaceId,
       botId: bot.id,
       userId: run.userId,
+      sharedWorkspace: ctx.context?.sharedWorkspace,
       ...(thread.groupId ? { threadId: thread.id } : {}),
     });
   },
@@ -265,6 +273,7 @@ export const taskTools: ToolHandlers = {
       spaceId: run.spaceId,
       botId: bot.id,
       userId: run.userId,
+      sharedWorkspace: ctx.context?.sharedWorkspace,
       ...(thread.groupId ? { threadId: thread.id } : {}),
       routineId: args.routineId ? String(args.routineId) : undefined,
       name: args.name ? String(args.name) : undefined,
@@ -279,6 +288,7 @@ export const taskTools: ToolHandlers = {
       {
         spaceId: run.spaceId,
         userId: run.userId,
+        sharedWorkspace: ctx.context?.sharedWorkspace,
       },
       {
         name: args.name ? String(args.name) : undefined,
@@ -296,6 +306,7 @@ export const taskTools: ToolHandlers = {
         {
           spaceId: run.spaceId,
           userId: run.userId,
+          sharedWorkspace: ctx.context?.sharedWorkspace,
         },
         {
           name: args.name ? String(args.name) : undefined,
@@ -315,6 +326,7 @@ export const taskTools: ToolHandlers = {
         {
           spaceId: run.spaceId,
           userId: run.userId,
+          sharedWorkspace: ctx.context?.sharedWorkspace,
         },
         {
           name: args.name ? String(args.name) : undefined,
@@ -336,6 +348,7 @@ export const taskTools: ToolHandlers = {
         {
           spaceId: run.spaceId,
           userId: run.userId,
+          sharedWorkspace: ctx.context?.sharedWorkspace,
         },
         {
           name: args.name ? String(args.name) : undefined,

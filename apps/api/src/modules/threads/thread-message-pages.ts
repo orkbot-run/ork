@@ -17,12 +17,36 @@ import type { Prisma, PrismaClient } from "@orkbot/db";
 
 type MessageDb = PrismaClient | Prisma.TransactionClient;
 
+const personalReplyInclude = {
+  replyTo: {
+    select: {
+      threadId: true,
+      role: true,
+      botId: true,
+      blocks: true,
+    },
+  },
+} as const;
+
 const replySelection = {
   threadId: true,
   role: true,
   botId: true,
+  senderUserId: true,
+  senderUser: { select: { name: true, email: true } },
   blocks: true,
 } as const;
+
+const sharedMessageInclude = {
+  senderUser: { select: { name: true, email: true } },
+  replyTo: { select: replySelection },
+} as const;
+
+function senderDisplayName(
+  senderUser?: { name?: string | null; email?: string | null } | null,
+): string | null {
+  return senderUser?.name?.trim() || senderUser?.email?.trim() || null;
+}
 
 export async function loadMessagePage(
   prisma: MessageDb,
@@ -32,7 +56,9 @@ export async function loadMessagePage(
   around?: { messageId?: string; seq?: number },
   includePeerRuns = false,
   includePeerReceipts = false,
+  includeSenders = false,
 ): Promise<ThreadMessagePage> {
+  const messageInclude = includeSenders ? sharedMessageInclude : personalReplyInclude;
   if (around) {
     let targetSeq = around.seq;
     if (targetSeq === undefined && around.messageId) {
@@ -50,7 +76,7 @@ export async function loadMessagePage(
         where: { threadId, seq: { gte: minSeq, lte: maxSeq } },
         orderBy: { seq: "asc" },
         take: pageSize,
-        include: { replyTo: { select: replySelection } },
+        include: messageInclude,
       });
       const truncated = rows.length >= pageSize;
       const coveredThroughSeq = truncated ? (rows[rows.length - 1]?.seq ?? maxSeq) : maxSeq;
@@ -64,7 +90,7 @@ export async function loadMessagePage(
       const messages = includePeerRuns ? rows : await withoutPeerRunMessages(prisma, rows);
       return {
         threadId,
-        messages: messages.map(toThreadMessage),
+        messages: messages.map((row) => toThreadMessage(row, includeSenders)),
         olderCursor: hasOlder ? (first?.seq ?? null) : null,
         coveredThroughSeq,
       };
@@ -80,7 +106,7 @@ export async function loadMessagePage(
       },
       orderBy: { seq: "desc" },
       take: pageSize + 1,
-      include: { replyTo: { select: replySelection } },
+      include: messageInclude,
     });
     const hasOlder = rows.length > pageSize;
     const pageRows = rows.slice(0, pageSize).reverse();
@@ -93,7 +119,7 @@ export async function loadMessagePage(
     if (hasSubstantive || includePeerReceipts || !hasOlder || includePeerRuns) {
       return {
         threadId,
-        messages: visibleRows.map(toThreadMessage),
+        messages: visibleRows.map((row) => toThreadMessage(row, includeSenders)),
         olderCursor: hasOlder ? (pageRows[0]?.seq ?? null) : null,
       };
     }
@@ -107,11 +133,21 @@ export async function loadAllMessages(
   prisma: PrismaClient,
   threadId: string,
   pageSize: number,
+  includeSenders = false,
 ): Promise<ThreadMessage[]> {
   const pages: ThreadMessage[][] = [];
   let before: number | undefined;
   do {
-    const page = await loadMessagePage(prisma, threadId, before, pageSize, undefined, true);
+    const page = await loadMessagePage(
+      prisma,
+      threadId,
+      before,
+      pageSize,
+      undefined,
+      true,
+      false,
+      includeSenders,
+    );
     pages.push(page.messages);
     before = page.olderCursor ?? undefined;
   } while (before !== undefined);
@@ -257,39 +293,53 @@ export function shouldForwardBackgroundThreadEvent(event: {
   return Array.isArray(blocks) && blocks.some(isBackgroundInputBlock);
 }
 
-function toThreadMessage(row: {
-  id: string;
-  threadId: string;
-  seq: number;
-  role: string;
-  blocks: Prisma.JsonValue;
-  botId: string | null;
-  replyToMessageId: string | null;
-  replyQuote: string | null;
-  replyTo?: {
+function toThreadMessage(
+  row: {
+    id: string;
     threadId: string;
+    seq: number;
     role: string;
-    botId: string | null;
     blocks: Prisma.JsonValue;
-  } | null;
-  runId: string | null;
-  clientNonce?: string | null;
-  createdAt: Date;
-}): ThreadMessage {
+    botId: string | null;
+    senderUserId?: string | null;
+    senderUser?: { name?: string | null; email?: string | null } | null;
+    replyToMessageId: string | null;
+    replyQuote: string | null;
+    replyTo?: {
+      threadId: string;
+      role: string;
+      botId: string | null;
+      senderUserId?: string | null;
+      senderUser?: { name?: string | null; email?: string | null } | null;
+      blocks: Prisma.JsonValue;
+    } | null;
+    runId: string | null;
+    clientNonce?: string | null;
+    createdAt: Date;
+  },
+  includeSenders = false,
+): ThreadMessage {
   const parent = row.replyTo?.threadId === row.threadId ? row.replyTo : null;
   const clientNonce =
     row.role === "user" ? ThreadMessageClientNonce.safeParse(row.clientNonce).data : undefined;
   const parsed = parent ? MessageBlockSchema.array().safeParse(parent.blocks) : undefined;
+  const parentSenderName =
+    includeSenders && parent?.role === "user"
+      ? (senderDisplayName(parent.senderUser) ?? undefined)
+      : undefined;
   const replyPreview =
     parent && parsed?.success
       ? messageReplyPreview(
           parsed.data,
           parent.role as ThreadMessage["role"],
           parent.botId ?? undefined,
+          parentSenderName,
         )
       : row.replyToMessageId || row.replyQuote != null
         ? null
         : undefined;
+  const senderName =
+    includeSenders && row.role === "user" ? senderDisplayName(row.senderUser) : null;
   return {
     id: row.id,
     threadId: row.threadId,
@@ -297,6 +347,8 @@ function toThreadMessage(row: {
     role: row.role as ThreadMessage["role"],
     blocks: row.blocks as ThreadMessage["blocks"],
     botId: row.botId ?? undefined,
+    ...(includeSenders && row.senderUserId ? { senderUserId: row.senderUserId } : {}),
+    ...(senderName ? { senderName } : {}),
     replyToMessageId: row.replyToMessageId ?? undefined,
     replyQuote: row.replyQuote ?? undefined,
     replyPreview,

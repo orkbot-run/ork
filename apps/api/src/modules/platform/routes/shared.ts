@@ -22,7 +22,8 @@ import {
   canonicalPiProviderId,
   resolveBotAvatarSet,
 } from "@orkbot/contracts";
-import { computerHomeKey } from "@orkbot/db";
+import { canManageWorkspace, computerHomeKey, workspaceOwnerWhere } from "@orkbot/db";
+import { ORPCError } from "@orpc/server";
 import { isAdmin } from "#modules/accounts/admins";
 import { syncPrimaryOrk } from "#modules/accounts/first-ork";
 import { computerCapabilities } from "#modules/computers/computer-capabilities";
@@ -33,6 +34,14 @@ import {
 import type { RouterDeps } from "../router.js";
 
 export { createAdapterContext as computerContext } from "@orkbot/adapter-kit";
+
+export function requireWorkspaceAdmin(actor: Actor): void {
+  if (!canManageWorkspace(actor)) {
+    throw new ORPCError("FORBIDDEN", {
+      message: "Only workspace admins can perform this action.",
+    });
+  }
+}
 
 function hostCredentials(active: boolean, provider: string) {
   return active
@@ -99,6 +108,8 @@ async function buildMeDto(
     spaceId: actor.spaceId,
     isDeploymentOwner: false,
     isAdmin: admin,
+    sharedWorkspace: Boolean(actor.sharedWorkspace),
+    canManageWorkspace: canManageWorkspace(actor),
     needsModel: setup.needsModel,
     managedModelSetupRequired: setup.managed && setup.needsModel,
     defaultProvider: canonicalPiProviderId(setup.model?.provider ?? deps.env.defaultProvider),
@@ -234,7 +245,7 @@ export async function modelSetup(deps: RouterDeps, actor: Actor) {
 /** Whether every bot runs its own model on one of the member's connections, as a run selects it. */
 export async function botsRunOwnModels(deps: RouterDeps, actor: Actor, botIds: string[]) {
   const bots = await deps.prisma.bot.findMany({
-    where: { id: { in: botIds }, userId: actor.userId, spaceId: actor.spaceId },
+    where: { id: { in: botIds }, ...workspaceOwnerWhere(actor) },
     select: { modelProvider: true, modelId: true, thinkingLevel: true },
   });
   const credentials = await Promise.all(

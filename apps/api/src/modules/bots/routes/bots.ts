@@ -50,6 +50,7 @@ import {
   SpaceDeletionInProgressError,
   settingsTarget,
   THREAD_LOCK_TRANSACTION_OPTIONS,
+  workspaceOwnerWhere,
 } from "@orkbot/db";
 import { getLogger } from "@orkbot/logging";
 import { ORPCError } from "@orpc/server";
@@ -67,6 +68,7 @@ import type { RouterContext } from "#modules/platform/routes/context";
 import {
   computerContext,
   modelSetup,
+  requireWorkspaceAdmin,
   THREAD_MESSAGE_PAGE_SIZE,
 } from "#modules/platform/routes/shared";
 import { loadMessagePage } from "#modules/threads/thread-message-pages";
@@ -336,6 +338,7 @@ export function botsRoutes(ctx: RouterContext) {
         return found;
       }),
       create: authed.bots.create.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         let bot: Bot;
         try {
           // Older apps always send Original, which would pin every new bot to it.
@@ -353,6 +356,7 @@ export function botsRoutes(ctx: RouterContext) {
         previewAgentImport(agentImportServices as AgentImportServices, context.actor, input),
       ),
       importCreate: authed.bots.importCreate.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         let bot: Bot;
         try {
           bot = await createImportedBot(agentImportServices, context.actor, input, context.signal);
@@ -366,6 +370,7 @@ export function botsRoutes(ctx: RouterContext) {
         agentImportSetupState(agentImportServices as AgentImportServices, context.actor, input),
       ),
       duplicate: authed.bots.duplicate.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         const source = await repos.getBot(context.actor, input.botId);
         const keepModel = await canCopyModelPin(deps, context.actor, source);
         const duplicate = await repos
@@ -396,8 +401,7 @@ export function botsRoutes(ctx: RouterContext) {
         const assignments = await deps.prisma.botMcpServer.findMany({
           where: {
             botId: source.id,
-            spaceId: context.actor.spaceId,
-            userId: context.actor.userId,
+            ...workspaceOwnerWhere(context.actor),
           },
         });
         if (assignments.length) {
@@ -415,17 +419,18 @@ export function botsRoutes(ctx: RouterContext) {
         return duplicate;
       }),
       reorder: authed.bots.reorder.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         await repos.reorderBots(context.actor, input.botIds);
         return { ok: true as const };
       }),
       update: authed.bots.update.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         const existing = await repos.getBot(context.actor, input.botId);
         if (input.sectionId) {
           const section = await deps.prisma.botSection.findFirst({
             where: {
               id: input.sectionId,
-              spaceId: context.actor.spaceId,
-              userId: context.actor.userId,
+              ...workspaceOwnerWhere(context.actor),
             },
             select: { id: true },
           });
@@ -524,6 +529,7 @@ export function botsRoutes(ctx: RouterContext) {
         return bot;
       }),
       restoreInstructions: authed.bots.restoreInstructions.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         const bot = await repos.getBot(context.actor, input.botId);
         if (!bot.thread) throw new IsolationError();
         try {
@@ -545,6 +551,7 @@ export function botsRoutes(ctx: RouterContext) {
         return (await repos.listBots(context.actor)).find((bot) => bot.id === input.botId)!;
       }),
       setComputer: authed.bots.setComputer.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         const bot = await repos.getBot(context.actor, input.botId);
         if (!bot.computer) throw new IsolationError();
         const currentMode = bot.computer.scope === "dedicated" ? "dedicated" : "team";
@@ -616,6 +623,7 @@ export function botsRoutes(ctx: RouterContext) {
         }
       }),
       archive: authed.bots.archive.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         const bot = await repos.getBot(context.actor, input.botId, { includeArchived: true });
         await archiveBot(
           {
@@ -632,8 +640,13 @@ export function botsRoutes(ctx: RouterContext) {
         return { ok: true as const };
       }),
       restore: authed.bots.restore.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         const bot = await repos.getBot(context.actor, input.botId, { includeArchived: true });
-        const scope = { spaceId: context.actor.spaceId, userId: context.actor.userId };
+        const scope = {
+          spaceId: context.actor.spaceId,
+          userId: context.actor.userId,
+          sharedWorkspace: context.actor.sharedWorkspace,
+        };
         try {
           const wakeups = await restoreBotWithRoutines(deps.prisma, { ...scope, botId: bot.id });
           await enqueueRestoredRoutines(deps.jobs, wakeups);
@@ -643,17 +656,18 @@ export function botsRoutes(ctx: RouterContext) {
         return { ok: true as const };
       }),
       remove: authed.bots.remove.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         await removeBot(context.actor, input.botId, { deleteMemories: input.deleteMemories });
         return { ok: true as const };
       }),
       getWebhookConfig: authed.bots.getWebhookConfig.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         const bot = await repos.getBot(context.actor, input.botId);
         if (!bot.webhookSecretId) return null;
         const secret = await deps.prisma.secret.findFirst({
           where: {
             id: bot.webhookSecretId,
-            userId: context.actor.userId,
-            spaceId: context.actor.spaceId,
+            ...workspaceOwnerWhere(context.actor),
             kind: "webhook",
           },
         });
@@ -665,6 +679,7 @@ export function botsRoutes(ctx: RouterContext) {
         };
       }),
       rotateWebhookSecret: authed.bots.rotateWebhookSecret.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         const bot = await repos.getBot(context.actor, input.botId);
         const plaintext = randomBytes(32).toString("base64url");
         const stored = await deps.secrets.put(plaintext, {
@@ -675,17 +690,20 @@ export function botsRoutes(ctx: RouterContext) {
           signal: context.signal ?? new AbortController().signal,
         });
         const current = await deps.prisma.$transaction(async (tx) => {
-          const [locked] = await tx.$queryRaw<Array<{ webhookSecretId: string | null }>>`
-            SELECT "webhookSecretId" FROM bots WHERE id = ${bot.id} AND "spaceId" = ${context.actor.spaceId}
-            AND "userId" = ${context.actor.userId} AND "archivedAt" IS NULL FOR UPDATE`;
+          const [locked] = context.actor.sharedWorkspace
+            ? await tx.$queryRaw<Array<{ webhookSecretId: string | null }>>`
+                SELECT "webhookSecretId" FROM bots WHERE id = ${bot.id} AND "spaceId" = ${context.actor.spaceId}
+                AND "archivedAt" IS NULL FOR UPDATE`
+            : await tx.$queryRaw<Array<{ webhookSecretId: string | null }>>`
+                SELECT "webhookSecretId" FROM bots WHERE id = ${bot.id} AND "spaceId" = ${context.actor.spaceId}
+                AND "userId" = ${context.actor.userId} AND "archivedAt" IS NULL FOR UPDATE`;
           if (!locked) throw new ORPCError("NOT_FOUND");
           const previousSecretId = locked.webhookSecretId;
           if (input.onlyIfMissing && previousSecretId) {
             const existing = await tx.secret.findFirst({
               where: {
                 id: previousSecretId,
-                spaceId: context.actor.spaceId,
-                userId: context.actor.userId,
+                ...workspaceOwnerWhere(context.actor),
                 kind: "webhook",
               },
               select: { id: true, ciphertext: true },
@@ -709,8 +727,7 @@ export function botsRoutes(ctx: RouterContext) {
             await tx.secret.deleteMany({
               where: {
                 id: previousSecretId,
-                spaceId: context.actor.spaceId,
-                userId: context.actor.userId,
+                ...workspaceOwnerWhere(context.actor),
                 kind: "webhook",
               },
             });
@@ -725,6 +742,7 @@ export function botsRoutes(ctx: RouterContext) {
     },
     groups: {
       create: authed.groups.create.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         try {
           return await groupRepos.createGroup(context.actor, input);
         } catch (error) {
@@ -745,11 +763,16 @@ export function botsRoutes(ctx: RouterContext) {
               group.thread!.id,
               undefined,
               THREAD_MESSAGE_PAGE_SIZE,
+              undefined,
+              false,
+              false,
+              Boolean(context.actor.sharedWorkspace),
             )
           ).messages,
         };
       }),
       duplicate: authed.groups.duplicate.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         const source = await groupRepos.getGroup(context.actor, input.groupId);
         try {
           return await groupRepos.createGroup(context.actor, {
@@ -761,12 +784,12 @@ export function botsRoutes(ctx: RouterContext) {
         }
       }),
       update: authed.groups.update.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         if (input.sectionId) {
           const section = await deps.prisma.botSection.findFirst({
             where: {
               id: input.sectionId,
-              spaceId: context.actor.spaceId,
-              userId: context.actor.userId,
+              ...workspaceOwnerWhere(context.actor),
             },
             select: { id: true },
           });
@@ -777,11 +800,13 @@ export function botsRoutes(ctx: RouterContext) {
         return updated.group;
       }),
       archive: authed.groups.archive.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         const archived = await groupRepos.archiveGroup(context.actor, input.groupId);
         await stopCancelledGroupRuns(deps, context.actor, archived);
         return { ok: true as const };
       }),
       restore: authed.groups.restore.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         try {
           const wakeups = await groupRepos.restoreGroup(context.actor, input.groupId);
           await enqueueRestoredRoutines(deps.jobs, wakeups);
@@ -791,6 +816,7 @@ export function botsRoutes(ctx: RouterContext) {
         return { ok: true as const };
       }),
       remove: authed.groups.remove.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         const removed = await groupRepos.removeGroup(context.actor, input.groupId);
         try {
           await stopCancelledGroupRuns(deps, context.actor, removed);
@@ -821,10 +847,12 @@ export function botsRoutes(ctx: RouterContext) {
       list: authed.botSections.list.handler(async ({ context }) =>
         repos.listBotSections(context.actor),
       ),
-      create: authed.botSections.create.handler(async ({ context, input }) =>
-        repos.createBotSection(context.actor, input),
-      ),
+      create: authed.botSections.create.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
+        return repos.createBotSection(context.actor, input);
+      }),
       update: authed.botSections.update.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         try {
           return await repos.updateBotSection(context.actor, input);
         } catch (error) {
@@ -834,9 +862,10 @@ export function botsRoutes(ctx: RouterContext) {
           throw error;
         }
       }),
-      remove: authed.botSections.remove.handler(async ({ context, input }) =>
-        repos.deleteBotSection(context.actor, input),
-      ),
+      remove: authed.botSections.remove.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
+        return repos.deleteBotSection(context.actor, input);
+      }),
     },
     agentSecrets: {
       list: authed.agentSecrets.list.handler(async ({ context }) =>
@@ -897,10 +926,12 @@ export function botsRoutes(ctx: RouterContext) {
         return rows.map(botSecretMetadataDto);
       }),
       put: authed.botSecrets.put.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         await repos.getBot(context.actor, input.botId);
         return saveVaultCredential(deps, vaultScope(context.actor), input);
       }),
       remove: authed.botSecrets.remove.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         await repos.getBot(context.actor, input.botId);
         await forgetBotSecret(deps.prisma, vaultScope(context.actor), input.name);
         return { ok: true as const };

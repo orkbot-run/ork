@@ -7,7 +7,7 @@ import { resolveBotWorkspacePath } from "@orkbot/adapters";
 import type { ExportManifest } from "@orkbot/contracts";
 import { attachmentMaxBytes, resolveBotAvatarSet } from "@orkbot/contracts";
 import { AttachmentValidationError } from "@orkbot/core";
-import { IsolationError, parseComputerMode } from "@orkbot/db";
+import { IsolationError, parseComputerMode, workspaceOwnerWhere } from "@orkbot/db";
 import { ORPCError } from "@orpc/server";
 import { requireIdentityConfirmation } from "#modules/accounts/identity-confirmation";
 import { listSpaceRuns } from "#modules/agents/runs";
@@ -38,8 +38,7 @@ export function contentRoutes(ctx: RouterContext) {
           where: {
             botId: input.botId,
             groupId: null,
-            spaceId: context.actor.spaceId,
-            userId: context.actor.userId,
+            ...workspaceOwnerWhere(context.actor),
           },
         });
         return rows.map((row) => ({
@@ -122,7 +121,7 @@ export function contentRoutes(ctx: RouterContext) {
       ),
       list: authed.usage.list.handler(async ({ context }) => {
         const rows = await deps.prisma.usageRecord.findMany({
-          where: { spaceId: context.actor.spaceId, userId: context.actor.userId },
+          where: workspaceOwnerWhere(context.actor),
           orderBy: { createdAt: "desc" },
           take: 100,
         });
@@ -152,7 +151,7 @@ export function contentRoutes(ctx: RouterContext) {
         }));
       }),
       summary: authed.usage.summary.handler(async ({ context }) => {
-        const where = { spaceId: context.actor.spaceId, userId: context.actor.userId };
+        const where = workspaceOwnerWhere(context.actor);
         const sums = {
           inputTokens: true,
           outputTokens: true,
@@ -213,6 +212,7 @@ export function contentRoutes(ctx: RouterContext) {
           traceId: "export",
           spaceId: context.actor.spaceId,
           userId: context.actor.userId,
+          ...(context.actor.sharedWorkspace ? { sharedWorkspace: true } : {}),
           signal: new AbortController().signal,
         };
         const [memory, routines, files, history] = await Promise.all([
@@ -234,7 +234,12 @@ export function contentRoutes(ctx: RouterContext) {
             }
             return exported;
           })(),
-          loadAllMessages(deps.prisma, bot.thread.id, EXPORT_MESSAGE_PAGE_SIZE),
+          loadAllMessages(
+            deps.prisma,
+            bot.thread.id,
+            EXPORT_MESSAGE_PAGE_SIZE,
+            Boolean(context.actor.sharedWorkspace),
+          ),
         ]);
         return {
           version: 1 as const,

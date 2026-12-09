@@ -59,6 +59,7 @@ import {
   THREAD_LOCK_TRANSACTION_OPTIONS,
   touchGroupUpdatedAt,
   transientRunEventsWhere,
+  workspaceOwnerWhere,
 } from "@orkbot/db";
 import { getLogger } from "@orkbot/logging";
 import { ORPCError } from "@orpc/server";
@@ -81,6 +82,7 @@ export type ThreadTarget =
       botId: string;
       threadId: string;
       bot: Awaited<ReturnType<ReturnType<typeof createRepos>["getBot"]>>;
+      sharedWorkspace?: boolean;
     }
   | {
       kind: "group";
@@ -89,6 +91,7 @@ export type ThreadTarget =
       groupName: string;
       members: GroupMember[];
       memberBotIds: string[];
+      sharedWorkspace?: boolean;
     };
 
 const THREAD_MESSAGE_PAGE_SIZE = 100;
@@ -316,8 +319,7 @@ async function lockAndLoadGroupMembers(
   const group = await tx.chatGroup.findFirst({
     where: {
       id: target.groupId,
-      spaceId: actor.spaceId,
-      userId: actor.userId,
+      ...workspaceOwnerWhere(actor),
       archivedAt: null,
       thread: { id: target.threadId },
     },
@@ -418,6 +420,7 @@ export async function resolveThreadTarget(
       botId: bot.id,
       threadId: bot.thread.id,
       bot,
+      ...(actor.sharedWorkspace ? { sharedWorkspace: true } : {}),
     };
   }
   if (input.groupId) {
@@ -438,6 +441,7 @@ export async function resolveThreadTarget(
       groupName: group.name,
       members,
       memberBotIds: members.map((member) => member.botId),
+      ...(actor.sharedWorkspace ? { sharedWorkspace: true } : {}),
     };
   }
   throw new IsolationError();
@@ -477,7 +481,16 @@ export async function threadSnapshot(
         async (tx) => {
           await tx.$queryRaw`SELECT id FROM threads WHERE id = ${target.threadId} FOR SHARE`;
           const [messagePage, last, activeRuns, busyOrFailed] = await Promise.all([
-            loadMessagePage(tx, target.threadId, undefined, THREAD_MESSAGE_PAGE_SIZE),
+            loadMessagePage(
+              tx,
+              target.threadId,
+              undefined,
+              THREAD_MESSAGE_PAGE_SIZE,
+              undefined,
+              false,
+              false,
+              target.sharedWorkspace,
+            ),
             tx.event.findFirst({
               where: { threadId: target.threadId },
               orderBy: { seq: "desc" },
@@ -570,7 +583,16 @@ export async function threadSnapshot(
     async (tx) => {
       await tx.$queryRaw`SELECT id FROM threads WHERE id = ${target.threadId} FOR SHARE`;
       const [messagePage, last, activeRuns, recentTerminals] = await Promise.all([
-        loadMessagePage(tx, target.threadId, undefined, THREAD_MESSAGE_PAGE_SIZE),
+        loadMessagePage(
+          tx,
+          target.threadId,
+          undefined,
+          THREAD_MESSAGE_PAGE_SIZE,
+          undefined,
+          false,
+          false,
+          target.sharedWorkspace,
+        ),
         tx.event.findFirst({
           where: { threadId: target.threadId },
           orderBy: { seq: "desc" },
@@ -860,6 +882,14 @@ export async function sendThreadMessage(
   if (requestedReplyQuote && !input.replyToMessageId) {
     throw new ORPCError("BAD_REQUEST", { message: "replyQuote requires replyToMessageId." });
   }
+  const senderName =
+    actor.sharedWorkspace && typeof deps.prisma.user?.findUnique === "function"
+      ? await deps.prisma.user
+          .findUnique({ where: { id: actor.userId }, select: { name: true, email: true } })
+          .then((user) => user?.name?.trim() || user?.email?.trim() || actor.email || null)
+      : actor.sharedWorkspace
+        ? actor.email || null
+        : null;
 
   const transactionOptions = {
     ...THREAD_LOCK_TRANSACTION_OPTIONS,
@@ -881,7 +911,15 @@ export async function sendThreadMessage(
       if (input.replyToMessageId) {
         const reply = await tx.message.findFirst({
           where: { id: input.replyToMessageId, threadId: target.threadId },
-          select: { id: true, blocks: true, role: true, botId: true },
+          select: {
+            id: true,
+            blocks: true,
+            role: true,
+            botId: true,
+            ...(actor.sharedWorkspace
+              ? { senderUser: { select: { name: true, email: true } } }
+              : {}),
+          },
         });
         // A missing target must not lose the send or retain an unverified id.
         // The empty server-owned quote preserves the unavailable state after reload.
@@ -894,10 +932,18 @@ export async function sendThreadMessage(
           const parsed = MessageBlockSchema.array().safeParse(reply.blocks);
           replyPreview = null;
           if (parsed.success) {
+            const replySenderUser = (
+              reply as { senderUser?: { name?: string | null; email?: string | null } | null }
+            ).senderUser;
+            const replySenderName =
+              reply.role === "user"
+                ? replySenderUser?.name?.trim() || replySenderUser?.email?.trim() || undefined
+                : undefined;
             replyPreview = messageReplyPreview(
               parsed.data,
               reply.role as ReplyPreview["role"],
               reply.botId ?? undefined,
+              replySenderName,
             );
             // Attachment labels stay in the preview; only selected text is persisted as a quote.
             if (
@@ -972,6 +1018,7 @@ export async function sendThreadMessage(
           threadId: target.threadId,
           role: "user",
           blocks,
+          senderUserId: actor.userId,
           replyToMessageId,
           replyQuote,
           clientNonce: input.clientNonce,
@@ -1031,6 +1078,8 @@ export async function sendThreadMessage(
               seq: message.seq,
               role: "user",
               blocks,
+              ...(actor.sharedWorkspace ? { senderUserId: actor.userId } : {}),
+              ...(senderName ? { senderName } : {}),
               callId,
               clientNonce: messageClientNonce,
               runIds: answered.map((run) => run.id),
@@ -1072,6 +1121,8 @@ export async function sendThreadMessage(
               seq: message.seq,
               role: "user",
               blocks,
+              ...(actor.sharedWorkspace ? { senderUserId: actor.userId } : {}),
+              ...(senderName ? { senderName } : {}),
               callId,
               clientNonce: messageClientNonce,
               replyRunIds,
@@ -1126,6 +1177,8 @@ export async function sendThreadMessage(
             seq: message.seq,
             role: "user",
             blocks,
+            ...(actor.sharedWorkspace ? { senderUserId: actor.userId } : {}),
+            ...(senderName ? { senderName } : {}),
             callId,
             clientNonce: messageClientNonce,
             runIds: [run.id],
@@ -1220,6 +1273,7 @@ export async function sendThreadMessage(
         threadId: target.threadId,
         role: "user",
         blocks,
+        senderUserId: actor.userId,
         replyToMessageId,
         replyQuote,
         clientNonce: input.clientNonce,
@@ -1357,6 +1411,8 @@ export async function sendThreadMessage(
           seq: message.seq,
           role: "user",
           blocks,
+          ...(actor.sharedWorkspace ? { senderUserId: actor.userId } : {}),
+          ...(senderName ? { senderName } : {}),
           callId,
           clientNonce: messageClientNonce,
           runIds: runs.map((run) => run.id),
@@ -1835,7 +1891,7 @@ export async function finishThreadStop(
     events: Pick<ThreadEvents, "notify">;
     jobs?: Pick<JobPublisher, "enqueue"> & Partial<Pick<JobPublisher, "cancel">>;
   },
-  actor: Pick<Actor, "spaceId" | "userId">,
+  actor: Pick<Actor, "spaceId" | "userId" | "sharedWorkspace">,
   target: { threadId: string },
   {
     runIds,
@@ -1920,6 +1976,7 @@ export async function finishThreadStop(
         traceId: "stop",
         spaceId: actor.spaceId,
         userId: actor.userId,
+        ...(actor.sharedWorkspace ? { sharedWorkspace: true } : {}),
         botId,
         runId,
         screenLeaseId: screenLeaseIdForRun(lease, runId),
@@ -1954,6 +2011,34 @@ export async function markThreadRead(
   actor: Actor,
   target: ThreadTarget,
 ): Promise<number | null> {
+  if (actor.sharedWorkspace && prisma.threadReadState) {
+    return prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM threads WHERE id = ${target.threadId} FOR UPDATE`;
+      const thread = await tx.thread.findFirst({
+        where: { id: target.threadId, spaceId: actor.spaceId },
+        select: { nextMessageSeq: true },
+      });
+      if (!thread) return null;
+      const latestSeq = thread.nextMessageSeq - 1;
+      const state = await tx.threadReadState.findUnique({
+        where: { threadId_userId: { threadId: target.threadId, userId: actor.userId } },
+        select: { unread: true, lastReadSeq: true },
+      });
+      if (state && !state.unread && state.lastReadSeq >= latestSeq) return null;
+      if (!state && latestSeq < 0) return null;
+      await tx.threadReadState.upsert({
+        where: { threadId_userId: { threadId: target.threadId, userId: actor.userId } },
+        create: {
+          threadId: target.threadId,
+          userId: actor.userId,
+          unread: false,
+          lastReadSeq: latestSeq,
+        },
+        update: { unread: false, lastReadSeq: latestSeq },
+      });
+      return state ? dividerSeq(state, latestSeq) : null;
+    }, THREAD_LOCK_TRANSACTION_OPTIONS);
+  }
   const where = { id: target.threadId, spaceId: actor.spaceId, userId: actor.userId };
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const thread = await prisma.thread.findFirst({
@@ -2009,6 +2094,24 @@ export async function markThreadUnreadFrom(
     select: { seq: true },
   });
   if (!message) throw new ORPCError("NOT_FOUND");
+  if (actor.sharedWorkspace && prisma.threadReadState) {
+    const thread = await prisma.thread.findFirst({
+      where: { id: target.threadId, spaceId: actor.spaceId },
+      select: { id: true },
+    });
+    if (!thread) throw new IsolationError();
+    await prisma.threadReadState.upsert({
+      where: { threadId_userId: { threadId: target.threadId, userId: actor.userId } },
+      create: {
+        threadId: target.threadId,
+        userId: actor.userId,
+        unread: true,
+        lastReadSeq: message.seq - 1,
+      },
+      update: { unread: true, lastReadSeq: message.seq - 1 },
+    });
+    return;
+  }
   const result = await prisma.thread.updateMany({
     where: { id: target.threadId, spaceId: actor.spaceId, userId: actor.userId },
     data: { unread: true, lastReadSeq: message.seq - 1 },
@@ -2022,6 +2125,24 @@ export async function setThreadUnreadState(
   target: ThreadTarget,
   unread: boolean,
 ) {
+  if (actor.sharedWorkspace && prisma.threadReadState) {
+    const thread = await prisma.thread.findFirst({
+      where: { id: target.threadId, spaceId: actor.spaceId },
+      select: { nextMessageSeq: true },
+    });
+    if (!thread) throw new IsolationError();
+    await prisma.threadReadState.upsert({
+      where: { threadId_userId: { threadId: target.threadId, userId: actor.userId } },
+      create: {
+        threadId: target.threadId,
+        userId: actor.userId,
+        unread,
+        lastReadSeq: unread ? Math.max(-1, thread.nextMessageSeq - 2) : thread.nextMessageSeq - 1,
+      },
+      update: { unread },
+    });
+    return;
+  }
   const result = await prisma.thread.updateMany({
     where: {
       id: target.threadId,

@@ -32,16 +32,18 @@ function MemberPicker({
   onChange,
   onOpenBot,
   initiallyExpanded = false,
+  readOnly = false,
 }: {
   bots: Bot[];
   selected: string[];
   onChange: (selected: string[]) => void;
   onOpenBot?: (botId: string) => void;
   initiallyExpanded?: boolean;
+  readOnly?: boolean;
 }) {
   const { t } = useLingui();
   const listId = useId();
-  const [expanded, setExpanded] = useState(initiallyExpanded);
+  const [expanded, setExpanded] = useState(initiallyExpanded && !readOnly);
   const [query, setQuery] = useState("");
   // Every bot ever picked this session stays listed when collapsed, so an
   // unchecked member remains re-checkable until the form is saved.
@@ -71,15 +73,17 @@ function MemberPicker({
         <span className="text-sm text-muted-foreground">
           <Trans>Members ({selected.length})</Trans>
         </span>
-        <Button
-          variant="text"
-          aria-expanded={expanded}
-          aria-controls={listId}
-          onClick={() => setExpanded((value) => !value)}
-          className="font-normal"
-        >
-          {expanded ? <Trans>Show selected</Trans> : <Trans>Show all</Trans>}
-        </Button>
+        {!readOnly ? (
+          <Button
+            variant="text"
+            aria-expanded={expanded}
+            aria-controls={listId}
+            onClick={() => setExpanded((value) => !value)}
+            className="font-normal"
+          >
+            {expanded ? <Trans>Show selected</Trans> : <Trans>Show all</Trans>}
+          </Button>
+        ) : null}
       </div>
       {expanded ? (
         <>
@@ -126,10 +130,13 @@ function MemberPicker({
               </button>
               <Checkbox
                 checked={checked}
+                disabled={readOnly}
                 aria-label={
                   checked ? t`Remove ${bot.name} from the group` : t`Add ${bot.name} to the group`
                 }
-                onCheckedChange={() => toggle(bot.id)}
+                onCheckedChange={() => {
+                  if (!readOnly) toggle(bot.id);
+                }}
               />
             </div>
           );
@@ -234,6 +241,7 @@ export function GroupSettings({
   onOpenBot,
   covered = false,
   pages,
+  canManageWorkspace = true,
 }: {
   group: Group;
   bots: Bot[];
@@ -244,6 +252,7 @@ export function GroupSettings({
   /** A full-screen overlay is on top, so Escape belongs to it. */
   covered?: boolean;
   pages?: ReactNode;
+  canManageWorkspace?: boolean;
 }) {
   const { t } = useLingui();
   const nameId = useId();
@@ -343,19 +352,28 @@ export function GroupSettings({
         <Input
           id={nameId}
           value={name}
+          disabled={!canManageWorkspace}
           onChange={(e) => setName(e.target.value)}
           maxLength={GROUP_NAME_MAX_LENGTH}
           className="mt-2"
         />
       </label>
-      <MemberPicker bots={bots} selected={selected} onChange={setSelected} onOpenBot={onOpenBot} />
-      <Button
-        className="mt-5 w-full"
-        disabled={saving || !validSelection(name, selected)}
-        onClick={() => void save()}
-      >
-        {saving ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
-      </Button>
+      <MemberPicker
+        bots={bots}
+        selected={selected}
+        onChange={setSelected}
+        onOpenBot={onOpenBot}
+        readOnly={!canManageWorkspace}
+      />
+      {canManageWorkspace ? (
+        <Button
+          className="mt-5 w-full"
+          disabled={saving || !validSelection(name, selected)}
+          onClick={() => void save()}
+        >
+          {saving ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
+        </Button>
+      ) : null}
       {pages ? (
         <section className="mt-6">
           <SectionHeading variant="label" className="mb-2">
@@ -364,14 +382,16 @@ export function GroupSettings({
           {pages}
         </section>
       ) : null}
-      <Button
-        variant="destructive"
-        className="mt-4 w-full"
-        disabled={saving}
-        onClick={() => setConfirmingDelete(true)}
-      >
-        <Trans>Delete group</Trans>
-      </Button>
+      {canManageWorkspace ? (
+        <Button
+          variant="destructive"
+          className="mt-4 w-full"
+          disabled={saving}
+          onClick={() => setConfirmingDelete(true)}
+        >
+          <Trans>Delete group</Trans>
+        </Button>
+      ) : null}
       {confirmingDelete ? (
         <DeleteItemDialog
           item={group}

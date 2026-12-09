@@ -34,9 +34,10 @@ const eligibleForRestore = {
 
 export function restoreBotWithRoutines(
   prisma: PrismaClient,
-  input: { botId: string; userId: string; spaceId: string },
+  input: { botId: string; userId: string; spaceId: string; sharedWorkspace?: boolean },
 ) {
-  const { botId, ...scope } = input;
+  const { botId, userId, spaceId, sharedWorkspace } = input;
+  const scope = sharedWorkspace ? { spaceId } : { spaceId, userId };
   return withTransactionRetry(() =>
     prisma.$transaction(async (tx) => {
       const bot = await tx.bot.findFirstOrThrow({
@@ -46,7 +47,7 @@ export function restoreBotWithRoutines(
       if (bot.archivedAt) {
         if (bot.computerId) {
           await restoreBotUnderComputerQuota(tx, {
-            userId: scope.userId,
+            userId,
             botId,
             computerId: bot.computerId,
           });

@@ -9,7 +9,13 @@ import { forgetPageShareSecrets } from "@orkbot/adapters";
 import type { Actor, PageDetail, PageSummary, PageVisibility, SharedPage } from "@orkbot/contracts";
 import { pageShareTokenFromSlug, pageShareUrl } from "@orkbot/contracts";
 import type { PageShareSecret, PrismaClient } from "@orkbot/db";
-import { IsolationError, isRecordNotFound, Prisma, runAsSystem } from "@orkbot/db";
+import {
+  IsolationError,
+  isRecordNotFound,
+  Prisma,
+  runAsSystem,
+  workspaceOwnerWhere,
+} from "@orkbot/db";
 import { getLogger } from "@orkbot/logging";
 
 const PAGE_SHARE_SECRET_KIND = "page_share";
@@ -63,8 +69,8 @@ async function stillThere<T>(write: Promise<T>): Promise<T> {
 
 async function requirePage(prisma: PrismaClient, actor: Actor, pageId: string) {
   const row = await prisma.page.findFirst({
-    where: { id: pageId, spaceId: actor.spaceId, userId: actor.userId },
-    select: { ...summarySelect, shareSecretId: true },
+    where: { id: pageId, ...workspaceOwnerWhere(actor) },
+    select: { ...summarySelect, userId: true, shareSecretId: true },
   });
   if (!row) throw new IsolationError();
   return row;
@@ -119,8 +125,7 @@ export async function listPages(
 ) {
   const limit = input.limit ?? DEFAULT_LIST_LIMIT;
   const where: Prisma.PageWhereInput = {
-    spaceId: actor.spaceId,
-    userId: actor.userId,
+    ...workspaceOwnerWhere(actor),
     ...(input.groupId ? { groupId: input.groupId } : {}),
     ...(input.botId ? { botId: input.botId, ...(input.groupId ? {} : { groupId: null }) } : {}),
     ...(input.cursor ? { AND: [afterCursor(decodeCursor(input.cursor))] } : {}),
@@ -167,7 +172,7 @@ export async function getPage(
       select: { code: true },
     }),
     deps.prisma.user.findUnique({
-      where: { id: actor.userId },
+      where: { id: row.userId },
       select: { name: true, image: true },
     }),
   ]);

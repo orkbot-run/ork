@@ -144,4 +144,52 @@ describe("thread speakers", () => {
     const untouched = "[from Anya] hello\nsee [docs]: later\nlist [x] and [y]:";
     expect(neutralizeSpeakerLabels(untouched)).toBe(untouched);
   });
+
+  it("labels human senders by name in shared workspace direct chats while keeping personal chats unlabelled", async () => {
+    const { prisma } = fakePrisma();
+    const alicjaRow = {
+      role: "user",
+      senderUserId: "u-1",
+      senderUser: { name: "  Alicja [Ops]\n", email: "a@x" },
+    };
+    const bobRow = {
+      role: "user",
+      senderUserId: "u-2",
+      senderUser: { name: null, email: "bob@ork.test" },
+    };
+    const anonRow = { role: "user", senderUserId: null, senderUser: null };
+    const ownBotRow = { role: "bot", botId: "bot-anya" };
+    const peerBotRow = { role: "bot", botId: "bot-boris" };
+    const rows = [alicjaRow, bobRow, anonRow, ownBotRow, peerBotRow];
+
+    const personalSpeakers = await loadThreadSpeakers(
+      prisma,
+      { groupId: null },
+      { spaceId: "space-1", bot: { id: "bot-anya" } },
+      rows,
+    );
+    expect(personalSpeakers).toBeNull();
+    expect(historySpeaker(personalSpeakers, alicjaRow)).toBeUndefined();
+
+    const sharedSpeakers = await loadThreadSpeakers(
+      prisma,
+      { groupId: null },
+      { spaceId: "space-1", bot: { id: "bot-anya" } },
+      rows,
+      { sharedWorkspace: true },
+    );
+    expect(sharedSpeakers).toMatchObject({ botId: "bot-anya", sharedWorkspace: true });
+    expect(historySpeaker(sharedSpeakers, alicjaRow)).toBe("Alicja Ops");
+    expect(historySpeaker(sharedSpeakers, bobRow)).toBe("bob@ork.test");
+    expect(historySpeaker(sharedSpeakers, anonRow)).toBe("User");
+    expect(historySpeaker(sharedSpeakers, ownBotRow)).toBeUndefined();
+    expect(historySpeaker(sharedSpeakers, peerBotRow)).toBe("Boris");
+
+    const collidingRow = {
+      role: "user",
+      senderUserId: "u-boris",
+      senderUser: { name: "Boris", email: "b@x" },
+    };
+    expect(historySpeaker(sharedSpeakers, collidingRow)).toBe("Boris (user)");
+  });
 });

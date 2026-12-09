@@ -12,6 +12,7 @@ export async function resolveNextArtifactVersion(
   params: {
     spaceId: string;
     userId: string;
+    sharedWorkspace?: boolean;
     botId: string;
     groupId?: string | null;
     name: string;
@@ -20,7 +21,7 @@ export async function resolveNextArtifactVersion(
   const previous = await prisma.artifact.findFirst({
     where: {
       spaceId: params.spaceId,
-      userId: params.userId,
+      ...(params.sharedWorkspace ? {} : { userId: params.userId }),
       botId: params.botId,
       groupId: params.groupId ?? null,
       name: { equals: params.name, mode: "insensitive" },
@@ -59,6 +60,7 @@ export async function withResolvedArtifactVersion<T>(
   params: {
     spaceId: string;
     userId: string;
+    sharedWorkspace?: boolean;
     botId: string;
     groupId?: string | null;
     name: string;
@@ -84,13 +86,14 @@ export async function withResolvedArtifactVersion<T>(
 function artifactVersionLockKey(params: {
   spaceId: string;
   userId: string;
+  sharedWorkspace?: boolean;
   botId: string;
   groupId?: string | null;
   name: string;
 }): string {
   return [
     params.spaceId,
-    params.userId,
+    params.sharedWorkspace ? "" : params.userId,
     params.botId,
     params.groupId ?? "",
     params.name.toLowerCase(),

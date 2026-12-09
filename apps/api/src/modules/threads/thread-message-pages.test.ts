@@ -989,3 +989,82 @@ it("derives attachment metadata from a validated parent outside the loaded page"
   const page = await loadMessagePage(prisma, "thread", undefined, 1);
   expect(page.messages[0]?.replyPreview).toEqual({ role: "user", text: "", attachment: image });
 });
+
+it("includes sender attribution only when includeSenders is enabled for shared workspaces", async () => {
+  const row = {
+    id: "reply",
+    threadId: "thread-1",
+    seq: 2,
+    role: "user",
+    senderUserId: "user-alice",
+    senderUser: { name: "Alicja", email: "alicja@ork.test" },
+    blocks: [{ kind: "text", text: "Reply text" }],
+    botId: null,
+    runId: null,
+    createdAt: new Date("2026-10-08T12:00:00Z"),
+    replyToMessageId: "parent",
+    replyQuote: "Parent text",
+    replyTo: {
+      id: "parent",
+      threadId: "thread-1",
+      role: "user",
+      botId: null,
+      senderUserId: "user-bob",
+      senderUser: { name: "Bob", email: "bob@ork.test" },
+      blocks: [{ kind: "text", text: "Parent text" }],
+    },
+  };
+  const findMany = vi.fn().mockResolvedValue([row]);
+  const prisma = {
+    message: { findMany, count: vi.fn().mockResolvedValue(0) },
+  } as unknown as PrismaClient;
+
+  const personal = await loadMessagePage(prisma, "thread-1", undefined, 1);
+  expect(findMany).toHaveBeenNthCalledWith(
+    1,
+    expect.objectContaining({
+      include: {
+        replyTo: { select: { threadId: true, role: true, botId: true, blocks: true } },
+      },
+    }),
+  );
+  expect(personal.messages[0]?.senderUserId).toBeUndefined();
+  expect(personal.messages[0]?.senderName).toBeUndefined();
+  expect(personal.messages[0]?.replyPreview).toEqual({ role: "user", text: "Parent text" });
+
+  const shared = await loadMessagePage(
+    prisma,
+    "thread-1",
+    undefined,
+    1,
+    undefined,
+    false,
+    false,
+    true,
+  );
+  expect(findMany).toHaveBeenNthCalledWith(
+    2,
+    expect.objectContaining({
+      include: {
+        senderUser: { select: { name: true, email: true } },
+        replyTo: {
+          select: {
+            threadId: true,
+            role: true,
+            botId: true,
+            senderUserId: true,
+            senderUser: { select: { name: true, email: true } },
+            blocks: true,
+          },
+        },
+      },
+    }),
+  );
+  expect(shared.messages[0]?.senderUserId).toBe("user-alice");
+  expect(shared.messages[0]?.senderName).toBe("Alicja");
+  expect(shared.messages[0]?.replyPreview).toEqual({
+    role: "user",
+    text: "Parent text",
+    senderName: "Bob",
+  });
+});

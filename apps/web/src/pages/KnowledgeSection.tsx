@@ -32,19 +32,30 @@ function rowClass(open: boolean): string {
  * Bot memory. Skills belong to the person in a space, not to one bot, so they live in
  * the Skills dialog; memory shared across bots lives in the Memory settings overlay.
  */
-export function KnowledgeSection({ botId }: { botId: string }) {
+export function KnowledgeSection({
+  botId,
+  canManageWorkspace = true,
+}: {
+  botId: string;
+  canManageWorkspace?: boolean;
+}) {
   return (
     <MemoryDocumentList
       key={botId}
       input={{ botId, scope: "bot" }}
       testId="bot-knowledge-memory"
       compact
+      canManageWorkspace={canManageWorkspace}
     />
   );
 }
 
 /** The space's shared memory documents, mounted in the Memory settings overlay. */
-export function SpaceMemorySection() {
+export function SpaceMemorySection({
+  canManageWorkspace = true,
+}: {
+  canManageWorkspace?: boolean;
+} = {}) {
   return (
     <section
       className="rounded-xl border border-border px-4 py-4"
@@ -57,7 +68,11 @@ export function SpaceMemorySection() {
         <Trans>Every bot in this space reads these notes and keeps them up to date.</Trans>
       </p>
       <div className="mt-3">
-        <MemoryDocumentList input={{ scope: "user" }} testId="space-memory-list" />
+        <MemoryDocumentList
+          input={{ scope: "user" }}
+          testId="space-memory-list"
+          canManageWorkspace={canManageWorkspace}
+        />
       </div>
     </section>
   );
@@ -67,10 +82,12 @@ function MemoryDocumentList({
   input,
   testId,
   compact = false,
+  canManageWorkspace = true,
 }: {
   input: { botId?: string; scope: "bot" | "user" };
   testId: string;
   compact?: boolean;
+  canManageWorkspace?: boolean;
 }) {
   const rpc = useSpaceRpc();
   const { t } = useLingui();
@@ -259,6 +276,7 @@ function MemoryDocumentList({
                   <Textarea
                     aria-label={doc.path}
                     disabled={busy}
+                    readOnly={!canManageWorkspace}
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
                     rows={Math.min(16, Math.max(4, draft.split("\n").length + 1))}
@@ -266,15 +284,17 @@ function MemoryDocumentList({
                     dir="auto"
                   />
                   <div className="mt-2 flex gap-2">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      type="button"
-                      disabled={busy || conflicted || draft === doc.content}
-                      onClick={() => void save(doc)}
-                    >
-                      <Trans>Save</Trans>
-                    </Button>
+                    {canManageWorkspace ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        type="button"
+                        disabled={busy || conflicted || draft === doc.content}
+                        onClick={() => void save(doc)}
+                      >
+                        <Trans>Save</Trans>
+                      </Button>
+                    ) : null}
                     <Button
                       variant="ghost"
                       type="button"
@@ -282,9 +302,9 @@ function MemoryDocumentList({
                       onClick={closeDoc}
                       size="sm"
                     >
-                      <Trans>Cancel</Trans>
+                      {canManageWorkspace ? <Trans>Cancel</Trans> : <Trans>Close</Trans>}
                     </Button>
-                    {isDeletableMemoryDocument(doc.path) ? (
+                    {canManageWorkspace && isDeletableMemoryDocument(doc.path) ? (
                       <Button
                         variant="ghost"
                         type="button"
@@ -338,7 +358,7 @@ Steps the agent should follow.
 `;
 
 /** Your own skills in this space, plus the built-in ones; plugin skills are listed by plugin. */
-export function AgentSkills() {
+export function AgentSkills({ canManageWorkspace = true }: { canManageWorkspace?: boolean } = {}) {
   const rpc = useSpaceRpc();
   const { t } = useLingui();
   const queries = useSpaceQueries();
@@ -488,7 +508,7 @@ export function AgentSkills() {
                 {open.name}
               </div>
               <SkillSourceBadge source={open.source} />
-              {open.source === "user" ? (
+              {canManageWorkspace && open.source === "user" ? (
                 <div className="ms-auto">
                   <AvailabilityControl
                     kind="skill"
@@ -519,12 +539,12 @@ export function AgentSkills() {
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             rows={Math.min(20, Math.max(8, draft.split("\n").length + 1))}
-            readOnly={Boolean(open?.readOnly)}
+            readOnly={Boolean(open?.readOnly) || !canManageWorkspace}
             className={fieldClass}
             dir="auto"
           />
           <div className="mt-2 flex items-center gap-2">
-            {!open?.readOnly ? (
+            {!open?.readOnly && canManageWorkspace ? (
               <Button
                 variant="ghost"
                 type="button"
@@ -547,9 +567,9 @@ export function AgentSkills() {
               }}
               className="px-3 py-1.5 text-[13px] text-muted-foreground"
             >
-              {open?.readOnly ? <Trans>Close</Trans> : <Trans>Cancel</Trans>}
+              {open?.readOnly || !canManageWorkspace ? <Trans>Close</Trans> : <Trans>Cancel</Trans>}
             </Button>
-            {open && !open.readOnly ? (
+            {open && !open.readOnly && canManageWorkspace ? (
               <Button
                 variant="ghost"
                 type="button"
@@ -572,7 +592,7 @@ export function AgentSkills() {
             ) : null}
           </div>
         </div>
-      ) : (
+      ) : canManageWorkspace ? (
         <Button
           variant="ghost"
           type="button"
@@ -590,7 +610,7 @@ export function AgentSkills() {
           <Trans>New skill</Trans>
           <Plus aria-hidden="true" className="size-4 text-muted-foreground" />
         </Button>
-      )}
+      ) : null}
     </div>
   );
 }

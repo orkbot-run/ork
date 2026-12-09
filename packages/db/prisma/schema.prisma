@@ -29,6 +29,8 @@ model User {
   centralWorkspaceAccess CentralWorkspaceAccess[]
   personalWorkspaceDevices PersonalWorkspaceDevice[]
   threadSnoozes ThreadSnooze[]
+  threadReadStates ThreadReadState[]
+  sentMessages Message[] @relation("MessageSender")
   serverUpdateConsents ServerUpdateControl[]
   aiDataConsents AiDataConsent[]
   pages          Page[]
@@ -983,6 +985,7 @@ model Thread {
   lastReadSeq                 Int        @default(-1)
   messages                    Message[]
   snoozes                     ThreadSnooze[]
+  readStates                  ThreadReadState[]
   events                      Event[]
   tasks                       Task[]
   runs                        Run[]
@@ -1008,12 +1011,28 @@ model ThreadSnooze {
   @@map("thread_snoozes")
 }
 
+model ThreadReadState {
+  threadId    String
+  thread      Thread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unread      Boolean  @default(false)
+  lastReadSeq Int      @default(-1)
+  updatedAt   DateTime @updatedAt
+
+  @@id([threadId, userId])
+  @@index([userId, unread])
+  @@map("thread_read_states")
+}
+
 model Message {
   id               String    @id @default(cuid())
   threadId         String
   thread           Thread    @relation(fields: [threadId], references: [id], onDelete: Cascade)
   seq              Int
   role             String
+  senderUserId     String?
+  senderUser       User?     @relation("MessageSender", fields: [senderUserId], references: [id], onDelete: SetNull)
   blocks           Json
   botId            String?
   replyToMessageId String?
@@ -1031,6 +1050,7 @@ model Message {
 
   @@unique([threadId, seq])
   @@unique([threadId, clientNonce])
+  @@index([senderUserId])
   @@index([replyToMessageId])
   @@index([runId, seq])
   @@index([searchTokens], type: Gin)

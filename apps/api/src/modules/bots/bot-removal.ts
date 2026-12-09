@@ -31,6 +31,7 @@ export function createBotRemoval(deps: RouterDeps, repos: ReturnType<typeof crea
         traceId: "destroy",
         spaceId: actor.spaceId,
         userId: actor.userId,
+        ...(actor.sharedWorkspace ? { sharedWorkspace: true } : {}),
         botId: bot.id,
         signal: new AbortController().signal,
       },

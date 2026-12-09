@@ -12,6 +12,7 @@ type TaskCatalogInput = {
   spaceId: string;
   botId: string;
   userId: string;
+  sharedWorkspace?: boolean;
   threadId?: string;
   skillQuery?: string;
   skillOffset?: number;
@@ -41,6 +42,7 @@ export async function taskCatalogFromTool(deps: TaskCatalogToolDeps, input: Task
       spaceId: input.spaceId,
       botId: input.botId,
       userId: input.userId,
+      sharedWorkspace: input.sharedWorkspace,
       ...(input.threadId ? { threadId: input.threadId } : {}),
     }),
     deps.prisma.taughtSkill.findMany({
@@ -55,6 +57,7 @@ export async function taskCatalogFromTool(deps: TaskCatalogToolDeps, input: Task
     listAgentSkillCatalog(deps.prisma, {
       spaceId: input.spaceId,
       userId: input.userId,
+      sharedWorkspace: input.sharedWorkspace,
     }),
   ]);
 

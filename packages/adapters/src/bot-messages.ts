@@ -22,6 +22,7 @@ import type { PrismaClient } from "@orkbot/db";
 import {
   appendEventInTransaction,
   createThreadMessageInTransaction,
+  isSharedSpace,
   isUniqueViolation,
   lockSpaceForWork,
   RUN_READER_VERSION,
@@ -254,6 +255,7 @@ export async function messageBot(
     threadId: string;
     botId: string;
     userId: string;
+    sharedWorkspace?: boolean;
     sourceMessageId?: string | null;
   },
   sender: { id: string; name: string },
@@ -285,8 +287,13 @@ export async function messageBot(
   const sourceContext = await loadBotMessageContext(deps.prisma, run.sourceMessageId);
   const intent = input.intent ?? "request";
 
+  const sharedWorkspace = run.sharedWorkspace ?? (await isSharedSpace(deps.prisma, run.spaceId));
   const candidates = await deps.prisma.bot.findMany({
-    where: { spaceId: run.spaceId, userId: run.userId, archivedAt: null },
+    where: {
+      spaceId: run.spaceId,
+      ...(sharedWorkspace ? {} : { userId: run.userId }),
+      archivedAt: null,
+    },
     select: { id: true, name: true, computerId: true, thread: { select: { id: true } } },
   });
   const address = {
@@ -332,7 +339,10 @@ export async function messageBot(
       const prior =
         deliveryKey &&
         (await deps.prisma.message.findFirst({
-          where: { clientNonce: deliveryKey, thread: { spaceId: run.spaceId, userId: run.userId } },
+          where: {
+            clientNonce: deliveryKey,
+            thread: { spaceId: run.spaceId, ...(sharedWorkspace ? {} : { userId: run.userId }) },
+          },
           select: { threadId: true },
         }));
       if (prior && prior.threadId !== targetThreadId)
@@ -581,6 +591,7 @@ export async function returnBotMessageOutcome(
     threadId: string;
     botId: string;
     userId: string;
+    sharedWorkspace?: boolean;
     sourceMessageId?: string | null;
   },
   sender: { id: string; name: string },
@@ -619,8 +630,14 @@ export async function returnBotMessageOutcome(
   }
   // messageBot reaches only active bots of this space and user, so an archived or deleted
   // requester can never take the outcome. Handled: nothing is left to deliver.
+  const sharedWorkspace = run.sharedWorkspace ?? (await isSharedSpace(deps.prisma, run.spaceId));
   const requester = await deps.prisma.bot.findFirst({
-    where: { id: source.fromBotId, spaceId: run.spaceId, userId: run.userId, archivedAt: null },
+    where: {
+      id: source.fromBotId,
+      spaceId: run.spaceId,
+      ...(sharedWorkspace ? {} : { userId: run.userId }),
+      archivedAt: null,
+    },
     select: { id: true },
   });
   if (!requester) {
@@ -629,7 +646,7 @@ export async function returnBotMessageOutcome(
   }
   const outcome = await messageBot(
     deps,
-    run,
+    { ...run, sharedWorkspace },
     sender,
     {
       bot_id: source.fromBotId,

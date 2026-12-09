@@ -66,7 +66,7 @@ import { getLogger } from "@orkbot/logging";
 import { ORPCError } from "@orpc/server";
 import type { RouterDeps } from "#modules/platform/router";
 import type { RouterContext } from "#modules/platform/routes/context";
-import { computerContext } from "#modules/platform/routes/shared";
+import { computerContext, requireWorkspaceAdmin } from "#modules/platform/routes/shared";
 import { botComputerCapabilities } from "../computer-capabilities.js";
 import { computerFrame } from "../computer-frame.js";
 import { scrollPoint } from "../computer-input.js";
@@ -265,6 +265,7 @@ export function computerRoutes(ctx: RouterContext) {
         return computerStatus(deps, context.actor, input.botId);
       }),
       stop: authed.computer.stop.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         const bot = await repos.getBot(context.actor, input.botId);
         if (!bot.computer) throw new IsolationError();
         // A repeated Stop must not turn an unsafe guest back into an auto-startable one.
@@ -380,6 +381,7 @@ export function computerRoutes(ctx: RouterContext) {
         return computerStatus(deps, context.actor, input.botId);
       }),
       recover: authed.computer.recover.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         const bot = await repos.getBot(context.actor, input.botId);
         if (!bot.computer) throw new IsolationError();
         if (!computerSupportsUpdate(bot.computer.kind))
@@ -394,10 +396,12 @@ export function computerRoutes(ctx: RouterContext) {
           throw error;
         }
       }),
-      reset: authed.computer.reset.handler(async ({ context, input }) =>
-        runComputerReplace(deps, context, input.botId, "reset", "reset"),
-      ),
+      reset: authed.computer.reset.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
+        return runComputerReplace(deps, context, input.botId, "reset", "reset");
+      }),
       update: authed.computer.update.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         const bot = await repos.getBot(context.actor, input.botId);
         if (!bot.computer) throw new IsolationError();
         if (!computerSupportsUpdate(bot.computer.kind))
@@ -418,14 +422,22 @@ export function computerRoutes(ctx: RouterContext) {
             status: { in: ["queued", "running", "interrupted", "failed"] },
             computer: {
               spaceId: context.actor.spaceId,
-              bots: { some: { userId: context.actor.userId, archivedAt: null } },
+              bots: {
+                some: {
+                  ...(context.actor.sharedWorkspace ? {} : { userId: context.actor.userId }),
+                  archivedAt: null,
+                },
+              },
             },
           },
           include: {
             computer: {
               include: {
                 bots: {
-                  where: { userId: context.actor.userId, archivedAt: null },
+                  where: {
+                    ...(context.actor.sharedWorkspace ? {} : { userId: context.actor.userId }),
+                    archivedAt: null,
+                  },
                   select: { id: true, name: true },
                 },
               },
@@ -439,13 +451,19 @@ export function computerRoutes(ctx: RouterContext) {
         throw new ORPCError("FORBIDDEN");
       }),
       dismissUpdate: authed.computer.dismissUpdate.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         await deps.prisma.computerUpdate.updateMany({
           where: {
             id: input.id,
             status: "failed",
             computer: {
               spaceId: context.actor.spaceId,
-              bots: { some: { userId: context.actor.userId, archivedAt: null } },
+              bots: {
+                some: {
+                  ...(context.actor.sharedWorkspace ? {} : { userId: context.actor.userId }),
+                  archivedAt: null,
+                },
+              },
             },
           },
           data: { status: "dismissed" },
@@ -453,6 +471,7 @@ export function computerRoutes(ctx: RouterContext) {
         return { ok: true as const };
       }),
       dismissDiskWarning: authed.computer.dismissDiskWarning.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         const computer = (await repos.getBot(context.actor, input.botId)).computer;
         const percent = computer ? diskUsedPercent(computer) : null;
         if (computer && percent !== null) {
@@ -1277,7 +1296,7 @@ async function requireWaitingTakeoverRun(
     where: { id: runId, botId, spaceId: actor.spaceId },
     select: { status: true, userId: true, threadId: true },
   });
-  if (run && run.userId !== actor.userId && !holdsControl)
+  if (run && !actor.sharedWorkspace && run.userId !== actor.userId && !holdsControl)
     throw new ORPCError("FORBIDDEN", { message: "This computer request belongs to someone else" });
   if (run?.status !== "waiting_takeover") throw takeoverNoLongerWaiting();
   if (

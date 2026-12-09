@@ -28,6 +28,7 @@ import {
   resolveSelectableModelId,
 } from "@orkbot/core";
 import {
+  BotAvatar,
   Button,
   Input,
   NativeSelect,
@@ -87,9 +88,11 @@ function advancedValues(bot: Bot) {
 export function ComputerModePicker({
   value,
   onChange,
+  disabled = false,
 }: {
   value: ComputerMode;
   onChange: (value: ComputerMode) => void;
+  disabled?: boolean;
 }) {
   return (
     <div className="grid grid-cols-2 gap-2">
@@ -97,9 +100,10 @@ export function ComputerModePicker({
         <Toggle
           key={mode}
           variant="outline"
+          disabled={disabled}
           pressed={value === mode}
           onPressedChange={(pressed) => {
-            if (pressed) onChange(mode);
+            if (!disabled && pressed) onChange(mode);
           }}
           className="capitalize aria-pressed:border-foreground/40 aria-pressed:text-foreground"
         >
@@ -126,6 +130,7 @@ export function BotSettings({
   onClear,
   focusModel = 0,
   onOpenConnections,
+  canManageWorkspace,
 }: {
   bot: Bot;
   tab?: BotPanelTab;
@@ -135,6 +140,7 @@ export function BotSettings({
   headerActions?: ReactNode;
   focusModel?: number;
   onOpenConnections?: () => void;
+  canManageWorkspace?: boolean;
   /** Unused: the skill sections read and save the shared cached skill list. */
   onSkillsChange?: (skills: AgentSkillCatalogEntry[]) => void;
   memoryProviderConfigured: boolean;
@@ -235,6 +241,7 @@ export function BotSettings({
   const credentials = credentialsQuery.data ?? NO_CREDENTIALS;
   const catalog = catalogQuery.data ?? NO_CATALOG;
   const me = meQuery.data ?? null;
+  const canManage = canManageWorkspace ?? me?.canManageWorkspace !== false;
   const workspaceModel = policyQuery.data?.managed ? null : policyQuery.data?.policy;
   // A failed catalog load must not clear an existing thinkingLevel override on save.
   const modelMetaReady =
@@ -526,6 +533,7 @@ export function BotSettings({
     dailyCheckIns?: boolean;
     disabledBuiltinTools?: string[];
   }) {
+    if (!canManage) return Promise.resolve();
     // Serialize full-object auto-saves so an older in-flight request cannot
     // finish after a newer one and clobber fields. Always call through a ref so
     // queued work reads the latest field values, not a stale render closure.
@@ -554,36 +562,56 @@ export function BotSettings({
         className="mb-5 flex min-w-0 items-center gap-3 rounded-2xl border border-border/60 bg-card p-3"
       >
         <div className="shrink-0">
-          <AvatarStudioPopover
-            value={color}
-            identity={bot.id}
-            avatarSeed={bot.avatarSeed}
-            status={bot.status}
-            size={56}
-            avatarSet={avatarSet}
-            onChange={(newColor, nextAvatarSet) => {
-              setColor(newColor);
-              if (nextAvatarSet !== undefined) setAvatarSet(nextAvatarSet);
-              void enqueueSave({
-                color: newColor,
-                ...(nextAvatarSet !== undefined ? { avatarSet: nextAvatarSet } : {}),
-              });
-            }}
-          />
+          {canManage ? (
+            <AvatarStudioPopover
+              value={color}
+              identity={bot.id}
+              avatarSeed={bot.avatarSeed}
+              status={bot.status}
+              size={56}
+              avatarSet={avatarSet}
+              onChange={(newColor, nextAvatarSet) => {
+                setColor(newColor);
+                if (nextAvatarSet !== undefined) setAvatarSet(nextAvatarSet);
+                void enqueueSave({
+                  color: newColor,
+                  ...(nextAvatarSet !== undefined ? { avatarSet: nextAvatarSet } : {}),
+                });
+              }}
+            />
+          ) : (
+            <BotAvatar
+              color={color}
+              identity={bot.id}
+              avatarSeed={bot.avatarSeed}
+              status={bot.status}
+              size={56}
+              avatarSet={avatarSet}
+            />
+          )}
         </div>
         <div className="min-w-0 flex-1">
-          <InlineProfileField
-            label={t`Name`}
-            editLabel={t`Edit name`}
-            value={name}
-            maxLength={BOT_NAME_MAX_LENGTH}
-            className="text-start text-lg font-semibold leading-snug tracking-tight"
-            onCommit={(value) => {
-              if (!value.trim()) return;
-              setName(value.trim());
-              void enqueueSave({ name: value });
-            }}
-          />
+          {canManage ? (
+            <InlineProfileField
+              label={t`Name`}
+              editLabel={t`Edit name`}
+              value={name}
+              maxLength={BOT_NAME_MAX_LENGTH}
+              className="text-start text-lg font-semibold leading-snug tracking-tight"
+              onCommit={(value) => {
+                if (!value.trim()) return;
+                setName(value.trim());
+                void enqueueSave({ name: value });
+              }}
+            />
+          ) : (
+            <span
+              className="block min-w-0 max-w-full break-words px-2 text-start text-lg font-semibold leading-snug tracking-tight"
+              dir="auto"
+            >
+              {name}
+            </span>
+          )}
         </div>
         {headerActions ? (
           <div className="flex shrink-0 items-center gap-0.5 self-start">{headerActions}</div>
@@ -624,13 +652,18 @@ export function BotSettings({
           {routines}
         </TabsContent>
         <TabsContent value="pages" className="pt-4">
-          {tab === "pages" ? <PagesList botId={bot.id} /> : null}
+          {tab === "pages" ? <PagesList botId={bot.id} canManageWorkspace={canManage} /> : null}
         </TabsContent>
         <TabsContent value="meetings" className="pt-4">
           {tab === "meetings" ? <Meetings key={bot.id} botId={bot.id} /> : null}
         </TabsContent>
         {/* Stays mounted so scratchpad and knowledge drafts survive a tab switch. */}
         <TabsContent value="settings" keepMounted data-testid="bot-settings-advanced">
+          {!canManage ? (
+            <p className="mt-4 rounded-xl bg-muted/50 px-4 py-3 text-[13px] text-muted-foreground">
+              <Trans>Workspace settings for this bot are managed by workspace admins.</Trans>
+            </p>
+          ) : null}
           <section className="mt-6">
             <SectionHeading variant="label" className="mb-2">
               <Trans>Notifications</Trans>
@@ -648,6 +681,7 @@ export function BotSettings({
               <Switch
                 id={`${ids}-notify-finish`}
                 checked={notifyOnFinish}
+                disabled={!canManage}
                 aria-labelledby={`${ids}-notify-finish-label`}
                 onCheckedChange={(checked) => {
                   setNotifyOnFinish(checked);
@@ -663,14 +697,14 @@ export function BotSettings({
           </ErrorBoundary>
           <ErrorBoundary fallback={<SectionLoadFailed />}>
             <Suspense fallback={null}>
-              <KnowledgeSection botId={bot.id} />
+              <KnowledgeSection botId={bot.id} canManageWorkspace={canManage} />
             </Suspense>
           </ErrorBoundary>
           <div className="space-y-6 pt-6">
             <div ref={modelRef}>
               <div className="mb-2 flex items-center justify-between text-xs font-medium text-muted-foreground pe-1">
                 <Trans>Model</Trans>
-                {onOpenConnections ? (
+                {onOpenConnections && canManage ? (
                   <Button
                     variant="ghost"
                     size="icon-xs"
@@ -696,6 +730,12 @@ export function BotSettings({
                           Everyone in this workspace uses the model selected by the owner.
                         </Trans>
                       </p>
+                    </div>
+                  ) : !canManage ? (
+                    <div className="min-w-0 w-full text-sm text-foreground">
+                      {effectiveProvider && effectiveModelId
+                        ? `${effectiveProvider} · ${effectiveModelId}`
+                        : t`Space default`}
                     </div>
                   ) : policyQuery.data ? (
                     <div className="min-w-0 w-full [&>div]:mt-0 [&>button]:mt-0">
@@ -724,6 +764,7 @@ export function BotSettings({
                     <NativeSelect
                       id={`${ids}-thinking`}
                       className="max-w-2/3"
+                      disabled={!canManage}
                       value={thinkingLevel}
                       onChange={(event) => setThinkingLevel(event.target.value)}
                     >
@@ -741,10 +782,18 @@ export function BotSettings({
               </div>
             </div>
             {bot.replyMode !== undefined ? (
-              <BotReplyModeSetting key={`${bot.spaceId}:${bot.id}`} bot={bot} />
+              <BotReplyModeSetting
+                key={`${bot.spaceId}:${bot.id}`}
+                bot={bot}
+                disabled={!canManage}
+              />
             ) : null}
             <SettingsGroup label={t`Computer`} plain>
-              <ComputerModePicker value={computerMode} onChange={setComputerMode} />
+              <ComputerModePicker
+                value={computerMode}
+                onChange={setComputerMode}
+                disabled={!canManage}
+              />
               {memoryProviderConfigured ? (
                 <div className="mt-4 text-sm text-foreground">
                   <Trans>Memory scope</Trans>
@@ -760,9 +809,10 @@ export function BotSettings({
                         key={option.label}
                         variant="outline"
                         size="sm"
+                        disabled={!canManage}
                         pressed={memoryScope === option.value}
                         onPressedChange={(pressed) => {
-                          if (pressed) setMemoryScope(option.value);
+                          if (canManage && pressed) setMemoryScope(option.value);
                         }}
                         className="flex-1 aria-pressed:border-foreground/40 aria-pressed:text-foreground"
                       >
@@ -784,6 +834,7 @@ export function BotSettings({
                 <Switch
                   id={`${ids}-auto-speak`}
                   checked={autoSpeak}
+                  disabled={!canManage}
                   onCheckedChange={(checked) => setAutoSpeak(checked)}
                 />
               </label>
@@ -796,6 +847,7 @@ export function BotSettings({
                   <NativeSelect
                     id={`${ids}-voice`}
                     className="max-w-2/3"
+                    disabled={!canManage}
                     value={voiceId}
                     onChange={(event) => setVoiceId(event.target.value)}
                   >
@@ -817,7 +869,7 @@ export function BotSettings({
                 <Switch
                   id={`${ids}-daily-check-ins`}
                   checked={dailyCheckIns}
-                  disabled={saving}
+                  disabled={saving || !canManage}
                   onCheckedChange={(checked) => {
                     setDailyCheckIns(checked);
                     void enqueueSave({ dailyCheckIns: checked });
@@ -831,7 +883,7 @@ export function BotSettings({
                 <Switch
                   id={`${ids}-cross-space`}
                   checked={crossSpaceCommunication}
-                  disabled={saving}
+                  disabled={saving || !canManage}
                   onCheckedChange={(checked) => {
                     setCrossSpaceCommunication(checked);
                     void enqueueSave({ crossSpaceCommunication: checked });
@@ -845,7 +897,7 @@ export function BotSettings({
                 <Switch
                   id={`${ids}-fleet-management`}
                   checked={fleetManagement}
-                  disabled={saving}
+                  disabled={saving || !canManage}
                   onCheckedChange={(checked) => {
                     setFleetManagement(checked);
                     void enqueueSave({ fleetManagement: checked });
@@ -853,15 +905,18 @@ export function BotSettings({
                 />
               </div>
             </SettingsGroup>
-            <InstructionSettings key={bot.id} bot={bot} />
+            <InstructionSettings key={bot.id} bot={bot} canManageWorkspace={canManage} />
             <SettingsGroup label={t`How other bots see it`} plain>
               <Textarea
                 id={`${ids}-description`}
                 aria-label={t`How other bots see it`}
                 value={description}
                 maxLength={BOT_DESCRIPTION_MAX_LENGTH}
+                readOnly={!canManage}
                 onChange={(e) => setDescription(e.target.value)}
-                onBlur={() => void enqueueSave()}
+                onBlur={() => {
+                  if (canManage) void enqueueSave();
+                }}
                 placeholder={t`What this bot is for`}
                 rows={2}
                 className="min-h-16 max-h-96 resize-none field-sizing-content"
@@ -870,44 +925,52 @@ export function BotSettings({
             <SettingsGroup label={t`Tools`} plain>
               <section data-testid="bot-settings-tools">
                 <div className="space-y-2 [&>*]:mt-0">
-                  <div>
-                    <NativeSelect
-                      id={`${ids}-disabled-tools`}
-                      aria-label={t`Disable a tool`}
-                      value=""
-                      onChange={(event) => disableBuiltinTool(event.target.value)}
-                      className="w-full"
-                    >
-                      <NativeSelectOption value="">{t`Disable a tool`}</NativeSelectOption>
-                      {BUILTIN_TOOL_NAMES.filter(
-                        (name) => !disabledBuiltinTools.includes(name),
-                      ).map((name) => (
-                        <NativeSelectOption key={name} value={name}>
-                          {humanizeTool(name)}
-                        </NativeSelectOption>
-                      ))}
-                    </NativeSelect>
-                  </div>
+                  {canManage ? (
+                    <div>
+                      <NativeSelect
+                        id={`${ids}-disabled-tools`}
+                        aria-label={t`Disable a tool`}
+                        value=""
+                        onChange={(event) => disableBuiltinTool(event.target.value)}
+                        className="w-full"
+                      >
+                        <NativeSelectOption value="">{t`Disable a tool`}</NativeSelectOption>
+                        {BUILTIN_TOOL_NAMES.filter(
+                          (name) => !disabledBuiltinTools.includes(name),
+                        ).map((name) => (
+                          <NativeSelectOption key={name} value={name}>
+                            {humanizeTool(name)}
+                          </NativeSelectOption>
+                        ))}
+                      </NativeSelect>
+                    </div>
+                  ) : disabledBuiltinTools.length === 0 ? (
+                    <p className="text-[13px] text-muted-foreground">
+                      <Trans>All built-in tools enabled</Trans>
+                    </p>
+                  ) : null}
                   {disabledBuiltinTools.map((toolName) => (
                     <div
                       key={toolName}
                       className="flex min-h-11 items-center justify-between gap-3 text-sm"
                     >
                       <span>{humanizeTool(toolName)}</span>
-                      <Button
-                        id={`${ids}-disabled-${toolName}`}
-                        variant="ghost"
-                        size="icon-xs"
-                        aria-label={t`Enable ${humanizeTool(toolName)}`}
-                        title={t`Enable ${humanizeTool(toolName)}`}
-                        onClick={() => {
-                          const next = disabledBuiltinTools.filter((entry) => entry !== toolName);
-                          setDisabledBuiltinTools(next);
-                          void enqueueSave({ disabledBuiltinTools: next });
-                        }}
-                      >
-                        <X className="size-4" />
-                      </Button>
+                      {canManage ? (
+                        <Button
+                          id={`${ids}-disabled-${toolName}`}
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label={t`Enable ${humanizeTool(toolName)}`}
+                          title={t`Enable ${humanizeTool(toolName)}`}
+                          onClick={() => {
+                            const next = disabledBuiltinTools.filter((entry) => entry !== toolName);
+                            setDisabledBuiltinTools(next);
+                            void enqueueSave({ disabledBuiltinTools: next });
+                          }}
+                        >
+                          <X className="size-4" />
+                        </Button>
+                      ) : null}
                     </div>
                   ))}
                 </div>
@@ -925,16 +988,18 @@ export function BotSettings({
                 <Trans>Export</Trans>
                 <Download className="size-4 text-muted-foreground" />
               </button>
-              <button
-                type="button"
-                className="min-h-12 w-full border-t border-border text-start text-sm text-destructive"
-                onClick={onClear}
-              >
-                <Trans>Clear conversation</Trans>
-              </button>
+              {canManage ? (
+                <button
+                  type="button"
+                  className="min-h-12 w-full border-t border-border text-start text-sm text-destructive"
+                  onClick={onClear}
+                >
+                  <Trans>Clear conversation</Trans>
+                </button>
+              ) : null}
             </div>
           </div>
-          {dirty ? (
+          {canManage && dirty ? (
             <Button
               className="sticky bottom-0 mt-5 w-full"
               disabled={saving}

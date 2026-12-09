@@ -35,6 +35,7 @@ import {
   itemSecretIn,
   itemSecretSpace,
   spaceAvailability,
+  workspaceOwnerWhere,
 } from "@orkbot/db";
 import { getLogger } from "@orkbot/logging";
 import { ORPCError } from "@orpc/server";
@@ -60,7 +61,7 @@ import {
   reviewPluginSubmission,
 } from "#modules/integrations/plugin-submissions";
 import type { RouterContext } from "#modules/platform/routes/context";
-import { computerContext, meDto } from "#modules/platform/routes/shared";
+import { computerContext, meDto, requireWorkspaceAdmin } from "#modules/platform/routes/shared";
 import { throttleKey, windowCounter } from "#modules/platform/window-counter";
 import {
   assertNameFreeWhereAvailable,
@@ -114,7 +115,10 @@ export function mcpRoutes(ctx: RouterContext) {
       if (!existing) return;
       if (existing.kind === "plugin") {
         const servers = await tx.mcpServer.findMany({
-          where: { installId: existing.id, userId: actor.userId },
+          where: {
+            installId: existing.id,
+            ...(actor.sharedWorkspace ? {} : { userId: actor.userId }),
+          },
           select: { id: true, secretId: true },
         });
         for (const server of servers) {
@@ -212,6 +216,7 @@ export function mcpRoutes(ctx: RouterContext) {
         }
       }),
       install: authed.capabilities.install.handler(async ({ context, input: request }) => {
+        requireWorkspaceAdmin(context.actor);
         const input = (() => {
           try {
             return request.presetId === undefined ? request : resolveSourcePresetInstall(request);
@@ -317,11 +322,15 @@ export function mcpRoutes(ctx: RouterContext) {
         const row = await deps.prisma.$transaction(async (tx) => {
           const scope = await installVisibility(tx, context.actor);
           if (stored) {
-            // A source the user adds reaches all their spaces, so its secret is the account's.
+            // A source the user adds reaches all their spaces unless in a shared workspace.
             await tx.secret.create({
               data: {
                 id: stored.id,
-                spaceId: await itemSecretSpace(tx, context.actor.spaceId, true),
+                spaceId: await itemSecretSpace(
+                  tx,
+                  context.actor.spaceId,
+                  !context.actor.sharedWorkspace,
+                ),
                 userId: context.actor.userId,
                 kind: "connector",
                 ciphertext: stored.ciphertext,
@@ -384,10 +393,12 @@ export function mcpRoutes(ctx: RouterContext) {
         }
       }),
       remove: authed.capabilities.remove.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         await removeInstall(context.actor, input.id);
         return { ok: true as const };
       }),
       pluginParts: authed.capabilities.pluginParts.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         const notify: Array<{ threadId: string; seq: number }> = [];
         const install = await setPluginParts(
           {
@@ -486,6 +497,7 @@ export function mcpRoutes(ctx: RouterContext) {
           );
         }),
         create: authed.mcp.servers.create.handler(async ({ context, input }) => {
+          requireWorkspaceAdmin(context.actor);
           const stored = await prepareMcpServer(context.actor, input);
           const row = await deps.prisma
             .$transaction((tx) =>
@@ -503,6 +515,7 @@ export function mcpRoutes(ctx: RouterContext) {
           return announceMcpServer(row, context.actor);
         }),
         update: authed.mcp.servers.update.handler(async ({ context, input }) => {
+          requireWorkspaceAdmin(context.actor);
           for (let attempt = 0; attempt < 5; attempt++) {
             const { existing, existingSecret } = await deps.prisma.$transaction(async (tx) => {
               const existing = await tx.mcpServer.findFirst({
@@ -596,7 +609,13 @@ export function mcpRoutes(ctx: RouterContext) {
                   // A rename claims a name; availability changes take that lock before the secret,
                   // so this takes it first too and the two can never wait on each other.
                   if (config.slug !== existing.slug)
-                    await lockOwner(tx, context.actor.userId, "names:mcpServer");
+                    await lockOwner(
+                      tx,
+                      context.actor.sharedWorkspace
+                        ? `space:${context.actor.spaceId}`
+                        : context.actor.userId,
+                      "names:mcpServer",
+                    );
                   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('mcp-oauth-material'), hashtext(${input.id}))`;
                   const current = await tx.mcpServer.findFirst({
                     where: {
@@ -638,7 +657,11 @@ export function mcpRoutes(ctx: RouterContext) {
                         userId: context.actor.userId,
                         spaceId:
                           (await serverSecretSpace(tx, current)) ??
-                          (await itemSecretSpace(tx, context.actor.spaceId, true)),
+                          (await itemSecretSpace(
+                            tx,
+                            context.actor.spaceId,
+                            !context.actor.sharedWorkspace,
+                          )),
                         kind: "mcp",
                         ciphertext: stored.ciphertext,
                       },
@@ -698,6 +721,7 @@ export function mcpRoutes(ctx: RouterContext) {
           throw new ORPCError("CONFLICT", { message: "MCP credentials changed; retry" });
         }),
         test: authed.mcp.servers.test.handler(async ({ context, input }) => {
+          requireWorkspaceAdmin(context.actor);
           const scope = { id: input.id, ...availableInSpace(context.actor) };
           const server = await deps.prisma.mcpServer.findFirst({ where: scope });
           if (!server) throw new IsolationError();
@@ -735,6 +759,7 @@ export function mcpRoutes(ctx: RouterContext) {
             return await deps.mcp.listServerTools(server, {
               spaceId: context.actor.spaceId,
               userId: context.actor.userId,
+              sharedWorkspace: context.actor.sharedWorkspace,
               signal: context.signal,
             });
           } catch {
@@ -743,7 +768,8 @@ export function mcpRoutes(ctx: RouterContext) {
           }
         }),
         agents: authed.mcp.servers.agents.handler(async ({ context, input }) => {
-          const owner = { spaceId: context.actor.spaceId, userId: context.actor.userId };
+          requireWorkspaceAdmin(context.actor);
+          const owner = workspaceOwnerWhere(context.actor);
           const { server, assignments, seqs } = await deps.prisma.$transaction(async (tx) => {
             const existing = await tx.mcpServer.findFirst({
               where: { id: input.id, ...availableInSpace(context.actor) },
@@ -775,7 +801,12 @@ export function mcpRoutes(ctx: RouterContext) {
                 where: { ...owner, serverId: server.id, botId: { in: removed } },
               });
               await tx.botMcpServer.createMany({
-                data: botIds.map((botId) => ({ ...owner, botId, serverId: server.id })),
+                data: botIds.map((botId) => ({
+                  spaceId: context.actor.spaceId,
+                  userId: context.actor.userId,
+                  botId,
+                  serverId: server.id,
+                })),
                 skipDuplicates: true,
               });
               seqs = (
@@ -805,6 +836,7 @@ export function mcpRoutes(ctx: RouterContext) {
           };
         }),
         remove: authed.mcp.servers.remove.handler(async ({ context, input }) => {
+          requireWorkspaceAdmin(context.actor);
           const server = await deps.prisma.mcpServer.findFirst({
             where: {
               id: input.id,
@@ -826,8 +858,7 @@ export function mcpRoutes(ctx: RouterContext) {
         all: authed.mcp.assignments.all.handler(async ({ context }) => {
           const rows = await deps.prisma.botMcpServer.findMany({
             where: {
-              spaceId: context.actor.spaceId,
-              userId: context.actor.userId,
+              ...workspaceOwnerWhere(context.actor),
               bot: { archivedAt: null },
               server: availableInSpace(context.actor),
             },
@@ -839,8 +870,7 @@ export function mcpRoutes(ctx: RouterContext) {
           const bot = await deps.prisma.bot.findFirst({
             where: {
               id: input.botId,
-              spaceId: context.actor.spaceId,
-              userId: context.actor.userId,
+              ...workspaceOwnerWhere(context.actor),
             },
             select: { id: true },
           });
@@ -848,8 +878,7 @@ export function mcpRoutes(ctx: RouterContext) {
           const rows = await deps.prisma.botMcpServer.findMany({
             where: {
               botId: bot.id,
-              spaceId: context.actor.spaceId,
-              userId: context.actor.userId,
+              ...workspaceOwnerWhere(context.actor),
               server: availableInSpace(context.actor),
             },
             orderBy: { createdAt: "asc" },
@@ -857,6 +886,7 @@ export function mcpRoutes(ctx: RouterContext) {
           return rows.map(mcpAssignmentDto);
         }),
         approve: authed.mcp.assignments.approve.handler(async ({ context, input }) => {
+          requireWorkspaceAdmin(context.actor);
           const row = await resolveMcpApprovalCards(
             onboardingDeps,
             context.actor,
@@ -872,8 +902,7 @@ export function mcpRoutes(ctx: RouterContext) {
                 tx.bot.findFirst({
                   where: {
                     id: input.botId,
-                    spaceId: context.actor.spaceId,
-                    userId: context.actor.userId,
+                    ...workspaceOwnerWhere(context.actor),
                   },
                   select: { id: true },
                 }),
@@ -920,6 +949,7 @@ export function mcpRoutes(ctx: RouterContext) {
           return mcpAssignmentDto(row.assignment);
         }),
         dismiss: authed.mcp.assignments.dismiss.handler(async ({ context, input }) => {
+          requireWorkspaceAdmin(context.actor);
           // Not now resolves the card only. Assignments are never touched
           // here: a stale card must not delete a live connection, and server
           // removal belongs to the MCP settings surface.
@@ -932,12 +962,12 @@ export function mcpRoutes(ctx: RouterContext) {
           return { ok: true as const };
         }),
         replace: authed.mcp.assignments.replace.handler(async ({ context, input }) => {
+          requireWorkspaceAdmin(context.actor);
           const { rows, seqs } = await deps.prisma.$transaction(async (tx) => {
             const bot = await tx.bot.findFirst({
               where: {
                 id: input.botId,
-                spaceId: context.actor.spaceId,
-                userId: context.actor.userId,
+                ...workspaceOwnerWhere(context.actor),
               },
               select: { id: true },
             });
@@ -953,8 +983,7 @@ export function mcpRoutes(ctx: RouterContext) {
             const previous = await tx.botMcpServer.findMany({
               where: {
                 botId: bot.id,
-                spaceId: context.actor.spaceId,
-                userId: context.actor.userId,
+                ...workspaceOwnerWhere(context.actor),
               },
               select: { serverId: true },
             });
@@ -965,8 +994,7 @@ export function mcpRoutes(ctx: RouterContext) {
             await tx.botMcpServer.deleteMany({
               where: {
                 botId: bot.id,
-                spaceId: context.actor.spaceId,
-                userId: context.actor.userId,
+                ...workspaceOwnerWhere(context.actor),
               },
             });
             if (input.assignments.length)
@@ -995,8 +1023,7 @@ export function mcpRoutes(ctx: RouterContext) {
             const rows = await tx.botMcpServer.findMany({
               where: {
                 botId: bot.id,
-                spaceId: context.actor.spaceId,
-                userId: context.actor.userId,
+                ...workspaceOwnerWhere(context.actor),
               },
               orderBy: { createdAt: "asc" },
             });
@@ -1008,6 +1035,7 @@ export function mcpRoutes(ctx: RouterContext) {
       },
       oauth: {
         begin: authed.mcp.oauth.begin.handler(async ({ context, input }) => {
+          requireWorkspaceAdmin(context.actor);
           try {
             const expectedRedirect = new URL("/mcp/oauth/callback", deps.env.webOrigin).toString();
             // Native clients omit the redirect; the registered web callback is always used.
@@ -1033,6 +1061,7 @@ export function mcpRoutes(ctx: RouterContext) {
               ...(loopbackRedirectUri ? { loopbackRedirectUri } : {}),
               spaceId: context.actor.spaceId,
               userId: context.actor.userId,
+              sharedWorkspace: context.actor.sharedWorkspace,
             });
           } catch (error) {
             if (error instanceof ORPCError) throw error;
@@ -1051,6 +1080,7 @@ export function mcpRoutes(ctx: RouterContext) {
           }
         }),
         complete: authed.mcp.oauth.complete.handler(async ({ context, input }) => {
+          requireWorkspaceAdmin(context.actor);
           try {
             // complete() consumes the session, so which server it belongs to is read first.
             const session = deps.mcp
@@ -1069,6 +1099,7 @@ export function mcpRoutes(ctx: RouterContext) {
               ...input,
               spaceId: context.actor.spaceId,
               userId: context.actor.userId,
+              sharedWorkspace: context.actor.sharedWorkspace,
             });
             if (session) {
               // The account is connected now: check the server so it shows ok/error.
@@ -1097,10 +1128,12 @@ export function mcpRoutes(ctx: RouterContext) {
           }
         }),
         disconnect: authed.mcp.oauth.disconnect.handler(async ({ context, input }) => {
+          requireWorkspaceAdmin(context.actor);
           await mcpOAuth.disconnect({
             ...input,
             spaceId: context.actor.spaceId,
             userId: context.actor.userId,
+            sharedWorkspace: context.actor.sharedWorkspace,
           });
           // A health check from before the disconnect would otherwise still read as connected.
           const server = await deps.prisma.mcpServer.findFirst({

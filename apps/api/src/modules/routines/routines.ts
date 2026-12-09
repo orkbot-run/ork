@@ -15,7 +15,12 @@ import {
   routineScheduleDelayed,
 } from "@orkbot/core";
 import type { Prisma, PrismaClient } from "@orkbot/db";
-import { IsolationError, lockSpaceForWork } from "@orkbot/db";
+import {
+  canManageWorkspace,
+  IsolationError,
+  lockSpaceForWork,
+  workspaceOwnerWhere,
+} from "@orkbot/db";
 import { ORPCError } from "@orpc/server";
 import type { RouterDeps } from "#modules/platform/router";
 import type { RouterContext } from "#modules/platform/routes/context";
@@ -142,7 +147,10 @@ export function routineDto(
   row: Parameters<typeof mapRoutine>[0] & { userId: string },
   actor: Actor,
 ) {
-  return { ...mapRoutine(row), editable: row.userId === actor.userId };
+  return {
+    ...mapRoutine(row),
+    editable: actor.sharedWorkspace ? canManageWorkspace(actor) : row.userId === actor.userId,
+  };
 }
 
 export function createRoutineAnnouncer(deps: RouterDeps) {
@@ -177,8 +185,7 @@ export async function routineTestTarget(
   const routine = await prisma.routine.findFirst({
     where: {
       id: routineId,
-      spaceId: actor.spaceId,
-      userId: actor.userId,
+      ...workspaceOwnerWhere(actor),
       completedOneShotAt: null,
     },
   });

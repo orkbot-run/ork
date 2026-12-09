@@ -339,7 +339,7 @@ function boundClient(
 }
 
 type ServerRef = { id: string; endpoint: string | null; secretId: string | null };
-type ActorRef = { spaceId: string; userId: string };
+type ActorRef = { spaceId: string; userId: string; sharedWorkspace?: boolean };
 
 export class McpCredentialRefusedError extends Error {}
 
@@ -1220,6 +1220,7 @@ export class McpOAuthBroker {
     serverId: string;
     spaceId: string;
     userId: string;
+    sharedWorkspace?: boolean;
     redirectUri: string;
     loopbackRedirectUri?: string;
   }): Promise<
@@ -1234,7 +1235,11 @@ export class McpOAuthBroker {
       },
     });
     if (!server) throw new Error("MCP server endpoint is required for OAuth");
-    const context = { spaceId: input.spaceId, userId: input.userId };
+    const context: ActorRef = {
+      spaceId: input.spaceId,
+      userId: input.userId,
+      ...(input.sharedWorkspace ? { sharedWorkspace: true } : {}),
+    };
     const loaded = await this.loadMaterial(server, context);
     const effectiveRedirectUri =
       !loaded.material.oauthClient && input.loopbackRedirectUri
@@ -1361,6 +1366,7 @@ export class McpOAuthBroker {
     state: string;
     spaceId: string;
     userId: string;
+    sharedWorkspace?: boolean;
   }): Promise<void> {
     await this.sweepExpiredPending();
     if (input.state !== input.sessionId) {
@@ -1388,7 +1394,11 @@ export class McpOAuthBroker {
         },
       });
       if (!server) throw new Error("MCP OAuth session is invalid or expired");
-      const context = { spaceId: input.spaceId, userId: input.userId };
+      const context: ActorRef = {
+        spaceId: input.spaceId,
+        userId: input.userId,
+        ...(input.sharedWorkspace ? { sharedWorkspace: true } : {}),
+      };
       const loaded = {
         material: await this.read(session.oauthCiphertext, session.id),
         ...(server.secretId ? { secretId: server.secretId } : {}),
@@ -1501,19 +1511,28 @@ export class McpOAuthBroker {
     this.pending.delete(sessionId);
   }
 
-  async disconnect(input: { serverId: string; spaceId: string; userId: string }): Promise<void> {
+  async disconnect(input: {
+    serverId: string;
+    spaceId: string;
+    userId: string;
+    sharedWorkspace?: boolean;
+  }): Promise<void> {
     // End this actor's pending sign-ins for the server too, so a callback that lands after
     // the disconnect cannot finish an authorization the user called off.
     for (const [sessionId, pending] of this.pending) {
       if (
         pending.serverId === input.serverId &&
         pending.spaceId === input.spaceId &&
-        pending.userId === input.userId
+        (input.sharedWorkspace || pending.userId === input.userId)
       )
         this.discardPending(sessionId, pending);
     }
     await this.prisma.mcpOAuthSession.deleteMany({
-      where: { serverId: input.serverId, spaceId: input.spaceId, userId: input.userId },
+      where: {
+        serverId: input.serverId,
+        spaceId: input.spaceId,
+        ...(input.sharedWorkspace ? {} : { userId: input.userId }),
+      },
     });
     const server = await this.prisma.mcpServer.findFirst({
       where: { id: input.serverId, ...availableInSpace(input) },

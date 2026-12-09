@@ -12,7 +12,7 @@ import {
 } from "@orkbot/contracts";
 import { runFailureError } from "@orkbot/core";
 import type { PrismaClient } from "@orkbot/db";
-import { contentEncryptionOf, Prisma } from "@orkbot/db";
+import { contentEncryptionOf, Prisma, workspaceOwnerWhere } from "@orkbot/db";
 import { ORPCError } from "@orpc/server";
 
 export async function listRoutineRuns(
@@ -25,8 +25,7 @@ export async function listRoutineRuns(
   const routine = await prisma.routine.findFirst({
     where: {
       id: routineId,
-      spaceId: actor.spaceId,
-      userId: actor.userId,
+      ...workspaceOwnerWhere(actor),
       bot: { archivedAt: null },
     },
     select: { botId: true },
@@ -37,8 +36,7 @@ export async function listRoutineRuns(
     where: {
       routineId,
       botId: routine.botId,
-      spaceId: actor.spaceId,
-      userId: actor.userId,
+      ...workspaceOwnerWhere(actor),
       ...(before
         ? {
             OR: [
@@ -77,8 +75,10 @@ export async function listRoutineRuns(
         INNER JOIN runs r ON r.id = m."runId" AND r."threadId" = m."threadId"
         INNER JOIN threads t ON t.id = m."threadId"
         WHERE r.id IN (${Prisma.join(runIds)})
-          AND r."spaceId" = ${actor.spaceId} AND r."userId" = ${actor.userId}
-          AND t."spaceId" = ${actor.spaceId} AND t."userId" = ${actor.userId}
+          AND r."spaceId" = ${actor.spaceId}
+          ${actor.sharedWorkspace ? Prisma.empty : Prisma.sql`AND r."userId" = ${actor.userId}`}
+          AND t."spaceId" = ${actor.spaceId}
+          ${actor.sharedWorkspace ? Prisma.empty : Prisma.sql`AND t."userId" = ${actor.userId}`}
           AND m.role = 'bot'
         ORDER BY m."runId", m.seq
       `),
@@ -95,7 +95,8 @@ export async function listRoutineRuns(
           ORDER BY e.seq DESC LIMIT 1
         ) snapshot ON true
         WHERE r.id IN (${Prisma.join(runIds)})
-          AND r."spaceId" = ${actor.spaceId} AND r."userId" = ${actor.userId}
+          AND r."spaceId" = ${actor.spaceId}
+          ${actor.sharedWorkspace ? Prisma.empty : Prisma.sql`AND r."userId" = ${actor.userId}`}
       `),
       ])
     : [[], []];

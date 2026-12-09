@@ -38,10 +38,16 @@ import { createThreadMessageInTransaction } from "./messages.js";
 import { withNewestThreadMessages } from "./preview-messages.js";
 import { runAsSystemInTransaction } from "./row-security.js";
 import { threadLiveActivities } from "./run-live-activity.js";
-import { BotSectionNameConflictError, IsolationError } from "./scope.js";
+import {
+  BotSectionNameConflictError,
+  IsolationError,
+  workspaceOwnerSpacesWhere,
+  workspaceOwnerWhere,
+} from "./scope.js";
 import { lockSpaceForContentCreation } from "./spaces.js";
 import {
   activeRunSelection,
+  loadThreadUnreadMap,
   previewFromBlocks,
   primaryActiveRun,
   threadRunStatus,
@@ -189,7 +195,7 @@ export function createRepos(
   ): Promise<Array<BotSection & { spaceId: string }>> {
     if (spaceIds.length === 0) return [];
     const sections = await prisma.botSection.findMany({
-      where: { spaceId: { in: spaceIds }, userId: actor.userId },
+      where: workspaceOwnerSpacesWhere(actor, spaceIds),
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
     });
     return sections.map((section) => ({
@@ -206,8 +212,7 @@ export function createRepos(
     if (spaceIds.length === 0) return [];
     const rows = await prisma.bot.findMany({
       where: {
-        spaceId: { in: spaceIds },
-        userId: actor.userId,
+        ...workspaceOwnerSpacesWhere(actor, spaceIds),
         archivedAt: null,
       },
       select: {
@@ -233,11 +238,9 @@ export function createRepos(
       orderBy: [{ pinned: "desc" }, { position: "asc" }, { createdAt: "asc" }],
     });
     const bots = await withNewestThreadMessages(prisma, await withLatestBotRuns(prisma, rows), 1);
-    const snoozes = await loadThreadSnoozes(
-      prisma,
-      actor.userId,
-      bots.flatMap((bot) => bot.thread?.id ?? []),
-    );
+    const spaceThreadIds = bots.flatMap((bot) => bot.thread?.id ?? []);
+    const snoozes = await loadThreadSnoozes(prisma, actor.userId, spaceThreadIds);
+    const unreadStates = await loadThreadUnreadMap(prisma, actor, spaceThreadIds);
     const activities = await threadLiveActivities(
       prisma,
       bots.map((bot) => ({ threadId: bot.thread?.id, runs: bot.runs })),
@@ -256,7 +259,7 @@ export function createRepos(
         notifyOnFinish: bot.notifyOnFinish,
         pinned: bot.pinned,
         sectionId: bot.sectionId,
-        unread: bot.thread.unread,
+        unread: unreadStates.get(bot.thread.id) ?? bot.thread.unread,
         ...(snoozes.has(bot.thread.id) ? { snoozedUntil: snoozes.get(bot.thread.id) } : {}),
         parentBotId: bot.parentBotId,
         preview: previewFromBlocks(bot.thread.messages[0]?.blocks),
@@ -286,8 +289,7 @@ export function createRepos(
           ? await tx.bot.findFirst({
               where: {
                 id: input.botId,
-                spaceId: actor.spaceId,
-                userId: actor.userId,
+                ...workspaceOwnerWhere(actor),
                 archivedAt: null,
               },
               select: { id: true },
@@ -295,8 +297,7 @@ export function createRepos(
           : await tx.chatGroup.findFirst({
               where: {
                 id: input.groupId,
-                spaceId: actor.spaceId,
-                userId: actor.userId,
+                ...workspaceOwnerWhere(actor),
                 archivedAt: null,
               },
               select: { id: true },
@@ -304,7 +305,7 @@ export function createRepos(
         if (!target) throw new IsolationError();
 
         const aggregate = await tx.botSection.aggregate({
-          where: { spaceId: actor.spaceId, userId: actor.userId },
+          where: workspaceOwnerWhere(actor),
           _max: { position: true },
         });
         await tx.botSection.createMany({
@@ -316,13 +317,10 @@ export function createRepos(
           },
           skipDuplicates: true,
         });
-        const section = await tx.botSection.findUniqueOrThrow({
+        const section = await tx.botSection.findFirstOrThrow({
           where: {
-            spaceId_userId_name: {
-              spaceId: actor.spaceId,
-              userId: actor.userId,
-              name,
-            },
+            ...workspaceOwnerWhere(actor),
+            name,
           },
         });
         if (input.botId) {
@@ -347,8 +345,7 @@ export function createRepos(
       const existing = await prisma.botSection.findFirst({
         where: {
           id: input.sectionId,
-          spaceId: actor.spaceId,
-          userId: actor.userId,
+          ...workspaceOwnerWhere(actor),
         },
       });
       if (!existing) throw new IsolationError();
@@ -383,15 +380,17 @@ export function createRepos(
     async deleteBotSection(actor: Actor, input: { sectionId: string }) {
       return prisma.$transaction(async (tx) => {
         // The row lock blocks concurrent moves into this section until the delete commits.
-        const locked = await tx.$queryRaw<Array<{ id: string }>>`
+        const existing = await tx.botSection.findFirst({
+          where: { id: input.sectionId, ...workspaceOwnerWhere(actor) },
+          select: { id: true },
+        });
+        if (!existing) throw new IsolationError();
+        await tx.$queryRaw`
           SELECT id
           FROM bot_sections
-          WHERE id = ${input.sectionId}
-            AND "spaceId" = ${actor.spaceId}
-            AND "userId" = ${actor.userId}
+          WHERE id = ${existing.id}
           FOR UPDATE
         `;
-        if (locked.length !== 1) throw new IsolationError();
         const where = { sectionId: input.sectionId };
         const releasedBots = await tx.bot.count({ where });
         const releasedGroups = await tx.chatGroup.count({ where });
@@ -407,8 +406,7 @@ export function createRepos(
           prisma,
           await prisma.bot.findMany({
             where: {
-              spaceId: actor.spaceId,
-              userId: actor.userId,
+              ...workspaceOwnerWhere(actor),
               archivedAt: options.archived ? { not: null } : null,
             },
             include: {
@@ -445,11 +443,9 @@ export function createRepos(
           })
         : [];
       const callsByThread = new Map(callMessages.map((message) => [message.threadId, message]));
-      const snoozes = await loadThreadSnoozes(
-        prisma,
-        actor.userId,
-        bots.flatMap((bot) => bot.thread?.id ?? []),
-      );
+      const botThreadIds = bots.flatMap((bot) => bot.thread?.id ?? []);
+      const snoozes = await loadThreadSnoozes(prisma, actor.userId, botThreadIds);
+      const unreadStates = await loadThreadUnreadMap(prisma, actor, botThreadIds);
       const candidateRunIds = [
         ...new Set(
           bots.flatMap((bot) =>
@@ -536,6 +532,7 @@ export function createRepos(
           );
           return {
             ...mapped,
+            unread: unreadStates.get(mapped.threadId) ?? mapped.unread,
             ...(snoozes.has(mapped.threadId) ? { snoozedUntil: snoozes.get(mapped.threadId) } : {}),
             threadStatus: threadRunStatus(bot.runs, mapped.threadId),
             ...(activities.has(mapped.threadId)
@@ -552,8 +549,7 @@ export function createRepos(
       const bot = await prisma.bot.findFirst({
         where: {
           id: botId,
-          spaceId: actor.spaceId,
-          userId: actor.userId,
+          ...workspaceOwnerWhere(actor),
           ...(options.includeArchived ? {} : { archivedAt: null }),
         },
         include: { thread: true, computer: true },
@@ -610,8 +606,7 @@ export function createRepos(
         const parent = await prisma.bot.findFirst({
           where: {
             id: input.parentBotId,
-            spaceId: actor.spaceId,
-            userId: actor.userId,
+            ...workspaceOwnerWhere(actor),
           },
         });
         if (!parent) throw new IsolationError();
@@ -640,7 +635,7 @@ export function createRepos(
             userId: actor.userId,
           });
           const positions = await tx.bot.aggregate({
-            where: { spaceId: actor.spaceId, userId: actor.userId },
+            where: workspaceOwnerWhere(actor),
             _max: { position: true },
           });
           // A bot follows its owner's default set unless created with another, which pins it.
@@ -674,19 +669,26 @@ export function createRepos(
           const avatar = chooseBotAvatar(
             avatarSet === "organic"
               ? await tx.bot.findMany({
-                  where: { spaceId: actor.spaceId, userId: actor.userId, archivedAt: null },
+                  where: { ...workspaceOwnerWhere(actor), archivedAt: null },
                   select: { id: true, color: true },
                 })
               : [],
             input.color,
             { family: input.avatarFamily, avatarSet, id: input.id },
           );
-          const teamComputer = await ensureComputerRecord(tx, {
-            mode: "team",
-            spaceId: actor.spaceId,
-            userId: actor.userId,
-            kind,
-          });
+          const teamComputer =
+            (actor.sharedWorkspace
+              ? await tx.computer.findFirst({
+                  where: { spaceId: actor.spaceId, scope: "team" },
+                  orderBy: { createdAt: "asc" },
+                })
+              : null) ??
+            (await ensureComputerRecord(tx, {
+              mode: "team",
+              spaceId: actor.spaceId,
+              userId: actor.userId,
+              kind,
+            }));
           const created = await tx.bot.create({
             data: {
               id: avatar.id,
@@ -783,7 +785,7 @@ export function createRepos(
         const existing = await findBySpawnKey();
         if (
           !existing ||
-          existing.userId !== actor.userId ||
+          (!actor.sharedWorkspace && existing.userId !== actor.userId) ||
           (input.id !== undefined && (existing.id !== input.id || existing.archivedAt))
         )
           throw error;
@@ -801,7 +803,12 @@ export function createRepos(
           } catch (retryError) {
             if (!isBotCreateConflict(retryError)) throw retryError;
             const winner = await findBySpawnKey();
-            if (!winner || winner.userId !== actor.userId || winner.archivedAt) throw retryError;
+            if (
+              !winner ||
+              (!actor.sharedWorkspace && winner.userId !== actor.userId) ||
+              winner.archivedAt
+            )
+              throw retryError;
             bot = winner;
           }
         }
@@ -813,8 +820,7 @@ export function createRepos(
       await prisma.$transaction(async (tx) => {
         const bots = await tx.bot.findMany({
           where: {
-            spaceId: actor.spaceId,
-            userId: actor.userId,
+            ...workspaceOwnerWhere(actor),
             archivedAt: null,
           },
           select: { id: true },
@@ -832,7 +838,7 @@ export function createRepos(
 
     async setBotComputer(actor: Actor, botId: string, mode: ComputerMode): Promise<Bot> {
       const bot = await prisma.bot.findFirst({
-        where: { id: botId, spaceId: actor.spaceId, userId: actor.userId },
+        where: { id: botId, ...workspaceOwnerWhere(actor) },
         include: { computer: true },
       });
       if (!bot?.computer) throw new IsolationError();
@@ -841,13 +847,20 @@ export function createRepos(
       // both steps (a computer row alone does not count until a live bot refs it).
       const updated = await withTransactionRetry(() =>
         prisma.$transaction(async (tx) => {
-          const computer = await ensureComputerRecord(tx, {
-            mode,
-            spaceId: actor.spaceId,
-            userId: actor.userId,
-            botId,
-            kind,
-          });
+          const computer =
+            (actor.sharedWorkspace && mode === "team"
+              ? await tx.computer.findFirst({
+                  where: { spaceId: actor.spaceId, scope: "team" },
+                  orderBy: { createdAt: "asc" },
+                })
+              : null) ??
+            (await ensureComputerRecord(tx, {
+              mode,
+              spaceId: actor.spaceId,
+              userId: actor.userId,
+              botId,
+              kind,
+            }));
           return tx.bot.update({
             where: { id: botId },
             data: { computerId: computer.id },

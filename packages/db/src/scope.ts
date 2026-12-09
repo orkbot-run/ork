@@ -1,6 +1,63 @@
-import type { Actor } from "@orkbot/contracts";
+import type { Actor, WorkspaceRole } from "@orkbot/contracts";
 import type { PrismaClient } from "./client.js";
 import { runAsSystem } from "./row-security.js";
+
+function asWorkspaceRole(role: string | null | undefined): WorkspaceRole | undefined {
+  return role === "owner" || role === "admin" || role === "member" ? role : undefined;
+}
+
+export function isSharedWorkspace(actor: Pick<Actor, "sharedWorkspace">): boolean {
+  return actor.sharedWorkspace === true;
+}
+
+export function canManageWorkspace(
+  actor: Pick<Actor, "sharedWorkspace" | "workspaceRole">,
+): boolean {
+  return (
+    !actor.sharedWorkspace || actor.workspaceRole === "admin" || actor.workspaceRole === "owner"
+  );
+}
+
+export function workspaceOwnerWhere(
+  actor: Pick<Actor, "spaceId" | "userId" | "sharedWorkspace">,
+): { spaceId: string } | { spaceId: string; userId: string } {
+  return actor.sharedWorkspace
+    ? { spaceId: actor.spaceId }
+    : { spaceId: actor.spaceId, userId: actor.userId };
+}
+
+export function workspaceOwnerSpacesWhere(
+  actor: Pick<Actor, "userId" | "sharedWorkspace">,
+  spaceIds: string[],
+): { spaceId: { in: string[] } } | { spaceId: { in: string[] }; userId: string } {
+  return actor.sharedWorkspace
+    ? { spaceId: { in: spaceIds } }
+    : { spaceId: { in: spaceIds }, userId: actor.userId };
+}
+
+export async function isSharedSpace(prisma: PrismaClient, spaceId: string): Promise<boolean> {
+  if (typeof prisma.space?.findUnique !== "function") return false;
+  return runAsSystem("check whether space belongs to a shared organization", async () => {
+    const space = await prisma.space.findUnique({
+      where: { id: spaceId },
+      select: {
+        organizationId: true,
+        admissionWorkspaceId: true,
+        centralBinding: { select: { organizationType: true } },
+      },
+    });
+    if (!space) return false;
+    const binding =
+      space.centralBinding ??
+      (space.admissionWorkspaceId
+        ? await prisma.centralWorkspaceBinding?.findFirst({
+            where: { id: space.admissionWorkspaceId, localOrganizationId: space.organizationId },
+            select: { organizationType: true },
+          })
+        : null);
+    return binding?.organizationType === "shared";
+  });
+}
 
 export class IsolationError extends Error {
   constructor(message = "Resource not found") {
@@ -39,17 +96,43 @@ export async function requireMembership(
     select: {
       userId: true,
       spaceId: true,
+      role: true,
       member: { select: { user: { select: { email: true } } } },
+      space: {
+        select: {
+          organizationId: true,
+          admissionWorkspaceId: true,
+          centralBinding: { select: { organizationType: true } },
+        },
+      },
     },
   });
   if (!membership) {
     throw new IsolationError("No personal space");
   }
+  const space = membership.space;
+  let sharedWorkspace = space?.centralBinding?.organizationType === "shared";
+  if (
+    !sharedWorkspace &&
+    space?.admissionWorkspaceId &&
+    prisma.centralWorkspaceBinding?.findFirst
+  ) {
+    const binding = await runAsSystem("resolve workspace organization type for membership", () =>
+      prisma.centralWorkspaceBinding.findFirst({
+        where: { id: space.admissionWorkspaceId!, localOrganizationId: space.organizationId },
+        select: { organizationType: true },
+      }),
+    );
+    sharedWorkspace = binding?.organizationType === "shared";
+  }
+  const workspaceRole = asWorkspaceRole(membership.role);
   return {
     userId: membership.userId,
     spaceId: membership.spaceId,
     email: membership.member.user.email,
     isDeploymentOwner: false,
+    ...(sharedWorkspace ? { sharedWorkspace: true } : {}),
+    ...(workspaceRole ? { workspaceRole } : {}),
   };
 }
 
@@ -139,13 +222,13 @@ async function lastActiveSpaceId(prisma: PrismaClient, userId: string): Promise<
 }
 
 export function scoped<T extends { spaceId: string; userId?: string }>(
-  actor: Actor,
+  actor: Pick<Actor, "spaceId" | "userId" | "sharedWorkspace">,
   record: T | null,
 ): T {
   if (!record || record.spaceId !== actor.spaceId) {
     throw new IsolationError();
   }
-  if (record.userId && record.userId !== actor.userId) {
+  if (!actor.sharedWorkspace && record.userId && record.userId !== actor.userId) {
     throw new IsolationError();
   }
   return record;

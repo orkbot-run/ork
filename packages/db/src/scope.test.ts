@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "./client.js";
-import { IsolationError, requireMembership } from "./scope.js";
+import {
+  canManageWorkspace,
+  IsolationError,
+  isSharedWorkspace,
+  requireMembership,
+  scoped,
+  workspaceOwnerSpacesWhere,
+  workspaceOwnerWhere,
+} from "./scope.js";
 
 function prismaForMembership(
   found: boolean,
@@ -175,5 +183,51 @@ describe("requireMembership", () => {
       spaceId: "space-support",
     });
     expect(prisma.$queryRaw).not.toHaveBeenCalled();
+  });
+});
+
+describe("shared workspace scope and RBAC helpers", () => {
+  it("recognizes shared workspaces and admin/owner management rights", () => {
+    expect(isSharedWorkspace({})).toBe(false);
+    expect(isSharedWorkspace({ sharedWorkspace: false })).toBe(false);
+    expect(isSharedWorkspace({ sharedWorkspace: true })).toBe(true);
+
+    expect(canManageWorkspace({ sharedWorkspace: false, workspaceRole: "member" })).toBe(true);
+    expect(canManageWorkspace({ sharedWorkspace: true, workspaceRole: "admin" })).toBe(true);
+    expect(canManageWorkspace({ sharedWorkspace: true, workspaceRole: "owner" })).toBe(true);
+    expect(canManageWorkspace({ sharedWorkspace: true, workspaceRole: "member" })).toBe(false);
+    expect(canManageWorkspace({ sharedWorkspace: true })).toBe(false);
+  });
+
+  it("scopes ownership queries to spaceId only in shared workspaces", () => {
+    const personal = { spaceId: "space-1", userId: "user-1", sharedWorkspace: false };
+    const shared = { spaceId: "space-1", userId: "user-1", sharedWorkspace: true };
+
+    expect(workspaceOwnerWhere(personal)).toEqual({ spaceId: "space-1", userId: "user-1" });
+    expect(workspaceOwnerWhere(shared)).toEqual({ spaceId: "space-1" });
+
+    expect(workspaceOwnerSpacesWhere(personal, ["space-1", "space-2"])).toEqual({
+      spaceId: { in: ["space-1", "space-2"] },
+      userId: "user-1",
+    });
+    expect(workspaceOwnerSpacesWhere(shared, ["space-1", "space-2"])).toEqual({
+      spaceId: { in: ["space-1", "space-2"] },
+    });
+  });
+
+  it("allows cross-user records in the same shared workspace while still isolating spaces", () => {
+    const record = { spaceId: "space-1", userId: "user-creator" };
+
+    expect(() =>
+      scoped({ spaceId: "space-1", userId: "user-teammate", sharedWorkspace: false }, record),
+    ).toThrow(IsolationError);
+
+    expect(
+      scoped({ spaceId: "space-1", userId: "user-teammate", sharedWorkspace: true }, record),
+    ).toBe(record);
+
+    expect(() =>
+      scoped({ spaceId: "space-2", userId: "user-creator", sharedWorkspace: true }, record),
+    ).toThrow(IsolationError);
   });
 });

@@ -97,7 +97,8 @@ export async function listSpaceRuns(
             FROM runs r
             JOIN bots b ON b.id = r."botId"
             JOIN threads t ON t.id = r."threadId"
-            WHERE r."spaceId" = ${actor.spaceId} AND r."userId" = ${actor.userId}
+            WHERE r."spaceId" = ${actor.spaceId}
+              ${actor.sharedWorkspace ? Prisma.empty : Prisma.sql`AND r."userId" = ${actor.userId}`}
               AND b."archivedAt" IS NULL
               AND r.trigger NOT IN (${Prisma.join([...BACKGROUND_RUN_TRIGGERS])})
               AND r.status IN (${Prisma.join([...TERMINAL_STATUSES])})
@@ -110,7 +111,7 @@ export async function listSpaceRuns(
   const rows = await prisma.run.findMany({
     where: {
       spaceId: actor.spaceId,
-      userId: actor.userId,
+      ...(actor.sharedWorkspace ? {} : { userId: actor.userId }),
       ...(recent ? { id: { in: recent.map((row) => row.id) } } : {}),
       bot: { archivedAt: null },
       // Background ticket work belongs on the board, not in the activity list.

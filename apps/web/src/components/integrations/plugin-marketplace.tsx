@@ -164,6 +164,8 @@ export function PluginDetail({
   onRetryServers,
   onConfigureServer,
   skillsOnly = false,
+  canManageWorkspace = true,
+  sharedWorkspace = false,
   onBack,
   onChanged,
 }: {
@@ -179,6 +181,8 @@ export function PluginDetail({
   onConfigureServer?: (serverId: string) => void;
   /** Opened from Skills: only the plugin's skills are added here; its connector belongs to Integrations. */
   skillsOnly?: boolean;
+  canManageWorkspace?: boolean;
+  sharedWorkspace?: boolean;
   onBack: () => void;
   onChanged: () => Promise<unknown>;
 }) {
@@ -357,6 +361,13 @@ export function PluginDetail({
   const ready = Boolean(detail) && (Boolean(install) || Boolean(preview));
 
   function headerAction() {
+    if (!canManageWorkspace) {
+      return headerOn ? null : (
+        <span className="max-w-52 pt-1 text-right text-sm text-muted-foreground" role="status">
+          <Trans>Only workspace admins can manage integrations.</Trans>
+        </span>
+      );
+    }
     if (managed)
       return managed.connected ? (
         managed.canManage ? (
@@ -477,7 +488,7 @@ export function PluginDetail({
         </p>
       ) : null}
 
-      {install ? (
+      {install && canManageWorkspace && !sharedWorkspace ? (
         <AvailabilityControl
           kind="install"
           id={install.id}
@@ -552,7 +563,7 @@ export function PluginDetail({
                   </span>
                   {mcpServerReady(server) ? (
                     <Check role="img" aria-label={t`Connected`} className="size-4 text-success" />
-                  ) : noAuth.has(server.id) ? null : server.health.code ===
+                  ) : !canManageWorkspace || noAuth.has(server.id) ? null : server.health.code ===
                       MCP_OAUTH_CLIENT_REQUIRED &&
                     !server.oauthClientId &&
                     onConfigureServer ? (
@@ -580,7 +591,7 @@ export function PluginDetail({
                       )}
                     </Button>
                   )}
-                  {activeBotId && !managed ? (
+                  {canManageWorkspace && activeBotId && !managed ? (
                     assigned.has(server.id) ? (
                       <span className="text-[13px] text-muted-foreground">
                         <Trans>In this bot</Trans>
@@ -643,7 +654,7 @@ export function PluginDetail({
               <Trans>Skills</Trans>
               <span className="text-muted-foreground">{skills.length}</span>
             </h3>
-            {skillPack ? null : (
+            {!skillPack && canManageWorkspace ? (
               <Button
                 variant="secondary"
                 size="sm"
@@ -668,7 +679,7 @@ export function PluginDetail({
                   <Trans>Add skills</Trans>
                 )}
               </Button>
-            )}
+            ) : null}
           </div>
           <ul className="divide-y divide-border/60 rounded-xl border border-border/70">
             {shownSkills.map((skill) => {

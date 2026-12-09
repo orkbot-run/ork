@@ -106,10 +106,15 @@ export async function addScratchpadItemFromTool(
 }
 
 function scratchpadItemScope(
-  input: { spaceId: string; botId: string; userId: string },
+  input: { spaceId: string; botId: string; userId: string; sharedWorkspace?: boolean },
   id: string,
 ) {
-  return { id, spaceId: input.spaceId, botId: input.botId, userId: input.userId };
+  return {
+    id,
+    spaceId: input.spaceId,
+    botId: input.botId,
+    ...(input.sharedWorkspace ? {} : { userId: input.userId }),
+  };
 }
 
 export async function updateScratchpadItemFromTool(
@@ -118,6 +123,7 @@ export async function updateScratchpadItemFromTool(
     spaceId: string;
     botId: string;
     userId: string;
+    sharedWorkspace?: boolean;
     itemId: string;
     title?: string;
     status?: string;
@@ -171,6 +177,7 @@ export async function completeScratchpadItemFromTool(
     spaceId: string;
     botId: string;
     userId: string;
+    sharedWorkspace?: boolean;
     itemId: string;
   },
 ) {
@@ -186,6 +193,7 @@ export async function removeScratchpadItemFromTool(
     spaceId: string;
     botId: string;
     userId: string;
+    sharedWorkspace?: boolean;
     itemId: string;
   },
 ) {

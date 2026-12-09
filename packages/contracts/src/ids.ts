@@ -3,12 +3,17 @@ import * as z from "zod";
 export const Id = z.string().min(1);
 export const IsoDate = z.string().datetime({ offset: true });
 
+export const WorkspaceRoleSchema = z.enum(["owner", "admin", "member"]);
+export type WorkspaceRole = z.infer<typeof WorkspaceRoleSchema>;
+
 export const ActorSchema = z.object({
   userId: Id,
   spaceId: Id,
   email: z.string().email(),
   /** Deprecated wire field. App accounts have no deployment role; always false. */
   isDeploymentOwner: z.boolean(),
+  sharedWorkspace: z.boolean().optional(),
+  workspaceRole: WorkspaceRoleSchema.optional(),
 });
 export type Actor = z.infer<typeof ActorSchema>;
 

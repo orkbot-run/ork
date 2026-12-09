@@ -21,7 +21,12 @@ import {
 import type { Actor, MessageBlock } from "@orkbot/contracts";
 import { MODEL_IMAGE_INPUT_ERROR, MODEL_IMAGE_INPUT_UNKNOWN } from "@orkbot/core";
 import type { PrismaClient } from "@orkbot/db";
-import { appliedModelRole, findModelCredential, findModelCredentialById } from "@orkbot/db";
+import {
+  appliedModelRole,
+  findModelCredential,
+  findModelCredentialById,
+  workspaceOwnerWhere,
+} from "@orkbot/db";
 import { ORPCError } from "@orpc/server";
 
 type ModelChoice = {
@@ -74,7 +79,7 @@ export async function assertThreadImageInput(
     return;
   }
   const bot = await prisma.bot.findFirst({
-    where: { id: botId, userId: actor.userId, spaceId: actor.spaceId },
+    where: { id: botId, ...workspaceOwnerWhere(actor) },
     select: { modelProvider: true, modelId: true, thinkingLevel: true },
   });
   if (!bot) return;

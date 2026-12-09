@@ -17,11 +17,18 @@ import {
   hasMixedOneShotSchedule,
   isOneShotRoutineCrons,
 } from "@orkbot/core";
-import { IsolationError, isRecordNotFound, Prisma, routineConversationOpen } from "@orkbot/db";
+import {
+  IsolationError,
+  isRecordNotFound,
+  Prisma,
+  routineConversationOpen,
+  workspaceOwnerWhere,
+} from "@orkbot/db";
 import { getLogger } from "@orkbot/logging";
 import { ORPCError } from "@orpc/server";
 import { assertRoutineModel } from "#modules/models/model-pins";
 import type { RouterContext } from "#modules/platform/routes/context";
+import { requireWorkspaceAdmin } from "#modules/platform/routes/shared";
 import { listRoutineRuns } from "../routine-runs.js";
 import {
   assertRoutineSchedule,
@@ -47,8 +54,7 @@ export function routinesRoutes(ctx: RouterContext) {
         const bots = await deps.prisma.bot.findMany({
           where: {
             id: { in: input.botIds },
-            spaceId: actor.spaceId,
-            userId: actor.userId,
+            ...workspaceOwnerWhere(actor),
             archivedAt: null,
           },
           select: { id: true },
@@ -73,6 +79,7 @@ export function routinesRoutes(ctx: RouterContext) {
         return listRoutinesDto(deps, context.actor, input.botId);
       }),
       create: authed.routines.create.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         assertRoutineSchedule(input);
         const bot = await repos.getBot(context.actor, input.botId);
         if (input.watch) {
@@ -97,12 +104,12 @@ export function routinesRoutes(ctx: RouterContext) {
         return mapRoutine(row);
       }),
       update: authed.routines.update.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         // Archived bots keep their routines paused, so resolve an active parent before any write.
         const existing = await deps.prisma.routine.findFirst({
           where: {
             id: input.routineId,
-            spaceId: context.actor.spaceId,
-            userId: context.actor.userId,
+            ...workspaceOwnerWhere(context.actor),
             bot: { archivedAt: null },
             completedOneShotAt: null,
           },
@@ -289,8 +296,7 @@ export function routinesRoutes(ctx: RouterContext) {
                 await deps.prisma.routine.findFirst({
                   where: {
                     id: existing.id,
-                    spaceId: context.actor.spaceId,
-                    userId: context.actor.userId,
+                    ...workspaceOwnerWhere(context.actor),
                     bot: { archivedAt: null },
                     completedOneShotAt: null,
                   },
@@ -328,11 +334,11 @@ export function routinesRoutes(ctx: RouterContext) {
         return mapRoutine(row);
       }),
       remove: authed.routines.remove.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         const existing = await deps.prisma.routine.findFirst({
           where: {
             id: input.routineId,
-            spaceId: context.actor.spaceId,
-            userId: context.actor.userId,
+            ...workspaceOwnerWhere(context.actor),
             completedOneShotAt: null,
           },
         });

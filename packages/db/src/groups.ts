@@ -13,11 +13,12 @@ import { transientRunEventsWhere } from "./events.js";
 import { deletePageShareSecrets } from "./page-shares.js";
 import { withNewestThreadMessages } from "./preview-messages.js";
 import { pauseRoutinesForArchive, resumeArchivedRoutines } from "./routine-lifecycle.js";
-import { IsolationError } from "./scope.js";
+import { IsolationError, workspaceOwnerSpacesWhere, workspaceOwnerWhere } from "./scope.js";
 import { lockSpaceForContentCreation } from "./spaces.js";
 import {
   activeRunSelection,
   activeRunStatuses,
+  loadThreadUnreadMap,
   previewFromBlocks,
   primaryActiveRun,
 } from "./thread-listing.js";
@@ -125,8 +126,7 @@ async function assertOwnedBots(
   const bots = await prisma.bot.findMany({
     where: {
       id: { in: unique },
-      spaceId: actor.spaceId,
-      userId: actor.userId,
+      ...workspaceOwnerWhere(actor),
       archivedAt: null,
     },
     select: { id: true, name: true, color: true, avatarSet: true, avatarSeed: true },
@@ -316,8 +316,7 @@ export function createGroupRepos(prisma: PrismaClient) {
       prisma,
       await prisma.chatGroup.findMany({
         where: {
-          spaceId: { in: spaceIds },
-          userId: actor.userId,
+          ...workspaceOwnerSpacesWhere(actor, spaceIds),
           archivedAt: null,
         },
         select: {
@@ -339,15 +338,14 @@ export function createGroupRepos(prisma: PrismaClient) {
       }),
       1,
     );
-    const snoozes = await loadThreadSnoozes(
-      prisma,
-      actor.userId,
-      groups.flatMap((group) => group.thread?.id ?? []),
-    );
+    const groupThreadIds = groups.flatMap((group) => group.thread?.id ?? []);
+    const snoozes = await loadThreadSnoozes(prisma, actor.userId, groupThreadIds);
+    const unreadStates = await loadThreadUnreadMap(prisma, actor, groupThreadIds);
     return groups
       .filter((group) => hasMinimumActiveMembers(group.members))
       .map((group) => ({
         ...mapSpaceGroup(group),
+        unread: unreadStates.get(group.thread!.id) ?? group.thread!.unread,
         ...(snoozes.has(group.thread!.id) ? { snoozedUntil: snoozes.get(group.thread!.id) } : {}),
       }));
   }
@@ -361,8 +359,7 @@ export function createGroupRepos(prisma: PrismaClient) {
       prisma,
       await prisma.chatGroup.findMany({
         where: {
-          spaceId: actor.spaceId,
-          userId: actor.userId,
+          ...workspaceOwnerWhere(actor),
           OR: [
             { archivedAt: { not: null } },
             { members: { some: { bot: { archivedAt: { not: null } } } } },
@@ -389,8 +386,7 @@ export function createGroupRepos(prisma: PrismaClient) {
         prisma,
         await prisma.chatGroup.findMany({
           where: {
-            spaceId: actor.spaceId,
-            userId: actor.userId,
+            ...workspaceOwnerWhere(actor),
             archivedAt: null,
           },
           include: groupInclude,
@@ -398,15 +394,14 @@ export function createGroupRepos(prisma: PrismaClient) {
         }),
         1,
       );
-      const snoozes = await loadThreadSnoozes(
-        prisma,
-        actor.userId,
-        groups.flatMap((group) => group.thread?.id ?? []),
-      );
+      const groupThreadIds = groups.flatMap((group) => group.thread?.id ?? []);
+      const snoozes = await loadThreadSnoozes(prisma, actor.userId, groupThreadIds);
+      const unreadStates = await loadThreadUnreadMap(prisma, actor, groupThreadIds);
       return groups
         .filter((group) => hasMinimumActiveMembers(group.members))
         .map((group) => ({
           ...mapGroup(group as GroupRecord),
+          unread: unreadStates.get(group.thread!.id) ?? group.thread!.unread,
           ...(snoozes.has(group.thread!.id) ? { snoozedUntil: snoozes.get(group.thread!.id) } : {}),
         }));
     },
@@ -417,8 +412,7 @@ export function createGroupRepos(prisma: PrismaClient) {
       const group = await prisma.chatGroup.findFirst({
         where: {
           id: groupId,
-          spaceId: actor.spaceId,
-          userId: actor.userId,
+          ...workspaceOwnerWhere(actor),
           ...(options.includeArchived ? {} : { archivedAt: null }),
         },
         include: groupInclude,
@@ -431,8 +425,7 @@ export function createGroupRepos(prisma: PrismaClient) {
       const group = await prisma.chatGroup.findFirst({
         where: {
           id: groupId,
-          spaceId: actor.spaceId,
-          userId: actor.userId,
+          ...workspaceOwnerWhere(actor),
           archivedAt: null,
         },
         include: groupTargetInclude,
@@ -494,8 +487,7 @@ export function createGroupRepos(prisma: PrismaClient) {
         const current = await tx.chatGroup.findFirst({
           where: {
             id: input.groupId,
-            spaceId: actor.spaceId,
-            userId: actor.userId,
+            ...workspaceOwnerWhere(actor),
             archivedAt: null,
           },
           include: {
@@ -593,15 +585,13 @@ export function createGroupRepos(prisma: PrismaClient) {
         const current = await tx.chatGroup.findFirst({
           where: {
             id: groupId,
-            spaceId: actor.spaceId,
-            userId: actor.userId,
+            ...workspaceOwnerWhere(actor),
           },
           select: { archivedAt: true, thread: { select: { id: true } } },
         });
         if (!current?.thread) throw new IsolationError();
         const routineScope = {
-          spaceId: actor.spaceId,
-          userId: actor.userId,
+          ...workspaceOwnerWhere(actor),
           threadId: current.thread.id,
         };
         if (current.archivedAt) {
@@ -678,8 +668,7 @@ export function createGroupRepos(prisma: PrismaClient) {
           }
           await tx.chatGroup.update({ where: { id: groupId }, data: { archivedAt: null } });
           return resumeArchivedRoutines(tx, {
-            spaceId: actor.spaceId,
-            userId: actor.userId,
+            ...workspaceOwnerWhere(actor),
             OR: [{ thread: { groupId } }, { botId: { in: archived.map(({ bot }) => bot.id) } }],
           });
         }),
@@ -737,7 +726,7 @@ export function createGroupRepos(prisma: PrismaClient) {
  */
 export async function lockOwnedGroup(
   prisma: Pick<Prisma.TransactionClient, "$queryRaw">,
-  actor: Pick<Actor, "spaceId" | "userId">,
+  actor: Pick<Actor, "spaceId" | "userId" | "sharedWorkspace">,
   groupId: string,
   opts: { forDeletion?: boolean } = {},
 ) {
@@ -746,7 +735,7 @@ export async function lockOwnedGroup(
     FROM chat_groups
     WHERE id = ${groupId}
       AND "spaceId" = ${actor.spaceId}
-      AND "userId" = ${actor.userId}
+      ${actor.sharedWorkspace ? Prisma.empty : Prisma.sql`AND "userId" = ${actor.userId}`}
     ${opts.forDeletion ? Prisma.sql`FOR UPDATE` : Prisma.sql`FOR NO KEY UPDATE`}
   `);
   if (locked.length !== 1) throw new IsolationError();

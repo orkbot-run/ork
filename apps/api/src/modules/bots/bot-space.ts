@@ -17,9 +17,16 @@ export function otherSpaceOfBot(
     const bot = await prisma.bot.findFirst({
       where: {
         id: botId,
-        userId: actor.userId,
         archivedAt: null,
         spaceId: { not: actor.spaceId },
+        AND: [
+          {
+            OR: [
+              { userId: actor.userId },
+              { space: { centralBinding: { organizationType: "shared" } } },
+            ],
+          },
+        ],
         space: {
           ...navigationScope,
           deletingAt: null,

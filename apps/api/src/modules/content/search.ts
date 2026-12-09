@@ -13,7 +13,13 @@ import {
   snippetAroundMatch,
 } from "@orkbot/core";
 import type { PrismaClient } from "@orkbot/db";
-import { contentEncryptionOf, INDEXED_MESSAGE, Prisma, UNINDEXED_MESSAGE } from "@orkbot/db";
+import {
+  contentEncryptionOf,
+  INDEXED_MESSAGE,
+  Prisma,
+  UNINDEXED_MESSAGE,
+  workspaceOwnerWhere,
+} from "@orkbot/db";
 
 const SEARCH_LIMIT = 25;
 /** Cap name matches so content hits (messages/files/links/routines) keep most of the budget. */
@@ -75,7 +81,7 @@ async function findArtifactMessages(
         FROM messages m
         INNER JOIN threads t ON t.id = m."threadId"
         WHERE t."spaceId" = ${actor.spaceId}
-          AND t."userId" = ${actor.userId}
+          ${actor.sharedWorkspace ? Prisma.empty : Prisma.sql`AND t."userId" = ${actor.userId}`}
           AND ${targetColumn} = candidate."targetId"
           AND m.blocks::text ILIKE ('%' || candidate."artifactId" || '%')
         ORDER BY m."createdAt" DESC
@@ -119,8 +125,7 @@ export async function querySpaceSearch(
 
   const bots = await prisma.bot.findMany({
     where: {
-      spaceId: actor.spaceId,
-      userId: actor.userId,
+      ...workspaceOwnerWhere(actor),
       archivedAt: null,
       OR: [
         { name: { contains: likeQuery, mode: "insensitive" } },
@@ -150,7 +155,7 @@ export async function querySpaceSearch(
     Prisma.sql`
       SELECT g.id FROM chat_groups g
       WHERE g."spaceId" = ${actor.spaceId}
-        AND g."userId" = ${actor.userId}
+        ${actor.sharedWorkspace ? Prisma.empty : Prisma.sql`AND g."userId" = ${actor.userId}`}
         AND g."archivedAt" IS NULL
         AND (
           SELECT COUNT(*) FROM chat_group_members gm
@@ -162,8 +167,7 @@ export async function querySpaceSearch(
   const openableGroupIds = openableGroups.map(({ id }) => id);
   const groups = await prisma.chatGroup.findMany({
     where: {
-      spaceId: actor.spaceId,
-      userId: actor.userId,
+      ...workspaceOwnerWhere(actor),
       id: { in: openableGroupIds },
       name: { contains: likeQuery, mode: "insensitive" },
     },
@@ -188,8 +192,7 @@ export async function querySpaceSearch(
 
   const artifacts = await prisma.artifact.findMany({
     where: {
-      spaceId: actor.spaceId,
-      userId: actor.userId,
+      ...workspaceOwnerWhere(actor),
       groupId: null,
       botId: { not: null },
       name: { contains: likeQuery, mode: "insensitive" },
@@ -230,8 +233,7 @@ export async function querySpaceSearch(
 
   const groupArtifacts = await prisma.artifact.findMany({
     where: {
-      spaceId: actor.spaceId,
-      userId: actor.userId,
+      ...workspaceOwnerWhere(actor),
       groupId: { in: openableGroupIds },
       name: { contains: likeQuery, mode: "insensitive" },
     },
@@ -270,8 +272,7 @@ export async function querySpaceSearch(
 
   const routines = await prisma.routine.findMany({
     where: {
-      spaceId: actor.spaceId,
-      userId: actor.userId,
+      ...workspaceOwnerWhere(actor),
       completedOneShotAt: null,
       OR: [
         { name: { contains: likeQuery, mode: "insensitive" } },
@@ -318,7 +319,7 @@ export async function querySpaceSearch(
       INNER JOIN threads t ON t.id = m."threadId"
       INNER JOIN bots b ON b.id = t."botId"
       WHERE t."spaceId" = ${actor.spaceId}
-        AND t."userId" = ${actor.userId}
+        ${actor.sharedWorkspace ? Prisma.empty : Prisma.sql`AND t."userId" = ${actor.userId}`}
         AND b."archivedAt" IS NULL
         AND ${match.sql}
       ORDER BY m."createdAt" DESC, m.id DESC
@@ -356,7 +357,7 @@ export async function querySpaceSearch(
       INNER JOIN threads t ON t.id = m."threadId"
       INNER JOIN chat_groups g ON g.id = t."groupId"
       WHERE t."spaceId" = ${actor.spaceId}
-        AND t."userId" = ${actor.userId}
+        ${actor.sharedWorkspace ? Prisma.empty : Prisma.sql`AND t."userId" = ${actor.userId}`}
         AND t."groupId" IS NOT NULL
         AND g.id IN (${Prisma.join(openableGroupIds.length ? openableGroupIds : [null])})
         AND ${match.sql}

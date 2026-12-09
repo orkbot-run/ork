@@ -321,6 +321,7 @@ export const computerTools: ToolHandlers = {
         {
           spaceId: run.spaceId,
           userId: run.userId,
+          sharedWorkspace: context?.sharedWorkspace,
           botId: bot.id,
           groupId: thread.groupId ?? undefined,
           runId: run.id,

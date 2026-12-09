@@ -8,6 +8,7 @@ import type { Prisma, PrismaClient } from "@orkbot/db";
 import {
   AVAILABILITY_SELECT,
   availableInSpace,
+  canManageWorkspace,
   isUniqueViolation,
   itemSecretSpace,
   runAsSystem,
@@ -22,14 +23,19 @@ export function lockOwner(tx: Prisma.TransactionClient, userId: string, scope: s
   return tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${scope}:${userId}`}, 0))`;
 }
 
-/** What a user adds themselves follows them into every space; see VISION.md. */
-export function userAddedAvailability(actor: Pick<Actor, "spaceId">): SpaceAvailability {
-  return { allSpaces: true, spaceIds: [actor.spaceId] };
+/** What a user adds themselves follows them into every space unless in a shared workspace. */
+export function userAddedAvailability(
+  actor: Pick<Actor, "spaceId" | "sharedWorkspace">,
+): SpaceAvailability {
+  return actor.sharedWorkspace
+    ? { allSpaces: false, spaceIds: [actor.spaceId] }
+    : { allSpaces: true, spaceIds: [actor.spaceId] };
 }
 
 /** Managed workspaces do not share integrations or their credentials with other workspaces. */
 export async function installVisibility(tx: Prisma.TransactionClient, actor: Actor) {
-  const isolated = (await itemSecretSpace(tx, actor.spaceId, true)) !== null;
+  const isolated =
+    Boolean(actor.sharedWorkspace) || (await itemSecretSpace(tx, actor.spaceId, true)) !== null;
   return {
     isolated,
     where: { ...availableInSpace(actor), ...(isolated ? { spaceId: actor.spaceId } : {}) },
@@ -53,11 +59,34 @@ const CONFLICT_MESSAGE = {
 export async function assertNameFreeWhereAvailable(
   tx: Prisma.TransactionClient,
   kind: "skill" | "mcpServer",
-  actor: Pick<Actor, "userId" | "spaceId">,
+  actor: Pick<Actor, "userId" | "spaceId" | "sharedWorkspace">,
   name: string,
   availability: SpaceAvailability,
   excludeId?: string,
 ): Promise<void> {
+  if (actor.sharedWorkspace) {
+    await lockOwner(tx, `space:${actor.spaceId}`, `names:${kind}`);
+    const existing =
+      kind === "skill"
+        ? await tx.agentSkill.findFirst({
+            where: {
+              spaceId: actor.spaceId,
+              name: { equals: name, mode: "insensitive" },
+              ...(excludeId ? { NOT: { id: excludeId } } : {}),
+            },
+            select: { id: true },
+          })
+        : await tx.mcpServer.findFirst({
+            where: {
+              spaceId: actor.spaceId,
+              slug: name,
+              ...(excludeId ? { NOT: { id: excludeId } } : {}),
+            },
+            select: { id: true },
+          });
+    if (existing) throw new ORPCError("CONFLICT", { message: CONFLICT_MESSAGE[kind] });
+    return;
+  }
   // Held until the caller's write commits, so two spaces can't both claim a name at once.
   await lockOwner(tx, actor.userId, `names:${kind}`);
   const read = async () =>
@@ -205,8 +234,12 @@ async function place(
       return;
     }
     const [skills, servers] = await Promise.all([
-      tx.agentSkill.findMany({ where: { installId: item.id, userId: actor.userId } }),
-      tx.mcpServer.findMany({ where: { installId: item.id, userId: actor.userId } }),
+      tx.agentSkill.findMany({
+        where: { installId: item.id, ...(actor.sharedWorkspace ? {} : { userId: actor.userId }) },
+      }),
+      tx.mcpServer.findMany({
+        where: { installId: item.id, ...(actor.sharedWorkspace ? {} : { userId: actor.userId }) },
+      }),
     ]);
     for (const skill of skills)
       await assertNameFreeWhereAvailable(tx, "skill", actor, skill.name, availability, skill.id);
@@ -247,6 +280,15 @@ export async function setAvailability(
   input: { kind: AvailabilityKind; id: string } & SpaceAvailability,
 ): Promise<SpaceAvailability> {
   if (!input.spaceIds.length) throw new ORPCError("BAD_REQUEST", { message: "Choose a space" });
+  if (actor.sharedWorkspace && !canManageWorkspace(actor)) {
+    throw new ORPCError("FORBIDDEN", { message: "Only workspace admins can perform this action." });
+  }
+  if (
+    actor.sharedWorkspace &&
+    (input.allSpaces || input.spaceIds.some((id) => id !== actor.spaceId))
+  ) {
+    throw new ORPCError("FORBIDDEN", { message: "Integrations are private to this workspace" });
+  }
   return prisma.$transaction(async (tx) => {
     // Plugin parts changes hold this lock while adding parts where the install is placed.
     if (input.kind === "install") await lockOwner(tx, actor.userId, "plugin");

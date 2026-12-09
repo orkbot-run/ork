@@ -13,8 +13,10 @@ import { errorText } from "../../lib/user-error";
 /** Mount only for a bot DTO whose server explicitly supports reply modes. */
 export function BotReplyModeSetting({
   bot,
+  disabled = false,
 }: {
   bot: Pick<Bot, "id" | "spaceId" | "replyMode" | "updatedAt">;
+  disabled?: boolean;
 }) {
   const { t } = useLingui();
   const id = useId();
@@ -79,11 +81,12 @@ export function BotReplyModeSetting({
         <Trans>Reply mode</Trans>
         <NativeSelect
           id={id}
-          disabled={!owned()}
+          disabled={disabled || !owned()}
           value={value}
           onChange={(event) => {
             const next = event.target.value;
-            if (current() && (next === "chat" || next === "explicit")) queue.update(next);
+            if (!disabled && current() && (next === "chat" || next === "explicit"))
+              queue.update(next);
           }}
         >
           <NativeSelectOption value="chat">

@@ -7,7 +7,7 @@ import { mcpStdioRefusal, providerCatalogCache, validateBotModelChange } from "@
 import type { Actor } from "@orkbot/contracts";
 import { canonicalPiProviderId, ModelConnectInputSchema } from "@orkbot/contracts";
 import type { createRepos } from "@orkbot/db";
-import { findModelCredential, Prisma } from "@orkbot/db";
+import { findModelCredential, Prisma, workspaceOwnerWhere } from "@orkbot/db";
 import { getLogger } from "@orkbot/logging";
 import { isAdmin } from "#modules/accounts/admins";
 import type { createMcpServers } from "#modules/mcp/mcp-servers";
@@ -64,7 +64,7 @@ export function createAgentImportServices({
       Boolean(await findModelCredential(deps.prisma, actor, provider)),
     mcpCredentialValues: async (actor, server) => {
       const secret = await deps.prisma.secret.findFirst({
-        where: { id: server.secretId, spaceId: actor.spaceId, userId: actor.userId },
+        where: { id: server.secretId, ...workspaceOwnerWhere(actor) },
       });
       if (!secret) return null;
       // A decrypt or parse error can quote the secret, so it is neither rethrown nor logged.

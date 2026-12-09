@@ -4,6 +4,7 @@
 
 import { ORPCError } from "@orpc/server";
 import type { RouterContext } from "#modules/platform/routes/context";
+import { requireWorkspaceAdmin } from "#modules/platform/routes/shared";
 import {
   getPage,
   listPages,
@@ -37,10 +38,12 @@ export function pagesRoutes(ctx: RouterContext) {
       get: authed.pages.get.handler(({ context, input }) =>
         getPage(pageDeps(), context.actor, input),
       ),
-      rename: authed.pages.rename.handler(({ context, input }) =>
-        renamePage(deps.prisma, context.actor, input.pageId, input.title),
-      ),
+      rename: authed.pages.rename.handler(({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
+        return renamePage(deps.prisma, context.actor, input.pageId, input.title);
+      }),
       setVisibility: authed.pages.setVisibility.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         try {
           return await setPageVisibility(
             pageDeps(),
@@ -55,12 +58,14 @@ export function pagesRoutes(ctx: RouterContext) {
           throw error;
         }
       }),
-      pin: authed.pages.pin.handler(({ context, input }) =>
-        pinPage(deps.prisma, context.actor, input.pageId, input.pinned),
-      ),
-      remove: authed.pages.remove.handler(({ context, input }) =>
-        removePage(pageDeps(), context.actor, input.pageId),
-      ),
+      pin: authed.pages.pin.handler(({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
+        return pinPage(deps.prisma, context.actor, input.pageId, input.pinned);
+      }),
+      remove: authed.pages.remove.handler(({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
+        return removePage(pageDeps(), context.actor, input.pageId);
+      }),
     },
   };
 }
