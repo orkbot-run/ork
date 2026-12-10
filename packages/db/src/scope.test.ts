@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "./client.js";
+import { currentDbContext } from "./row-security.js";
 import {
   canManageWorkspace,
   IsolationError,
+  isSharedSpace,
   isSharedWorkspace,
   requireMembership,
   scoped,
@@ -183,6 +185,145 @@ describe("requireMembership", () => {
       spaceId: "space-support",
     });
     expect(prisma.$queryRaw).not.toHaveBeenCalled();
+  });
+
+  it("falls back to runAsSystem binding lookup by spaceId when RLS hides space.centralBinding", async () => {
+    const contexts: Array<string | undefined> = [];
+    const findBinding = vi.fn(async () => {
+      contexts.push(currentDbContext()?.kind);
+      return { organizationType: "shared" };
+    });
+    const base = prismaForMembership(true) as unknown as Record<string, unknown>;
+    const prisma = {
+      ...base,
+      spaceMember: {
+        findFirst: vi.fn(async () => ({
+          userId: "user-1",
+          spaceId: "space-shared",
+          role: "admin",
+          member: { user: { email: "admin@ork.test" } },
+          space: {
+            organizationId: "org-1",
+            admissionWorkspaceId: null,
+            centralBinding: null,
+          },
+        })),
+      },
+      centralWorkspaceBinding: { findFirst: findBinding },
+    } as unknown as PrismaClient;
+
+    await expect(requireMembership(prisma, "user-1", "space-shared")).resolves.toEqual({
+      userId: "user-1",
+      spaceId: "space-shared",
+      email: "admin@ork.test",
+      isDeploymentOwner: false,
+      sharedWorkspace: true,
+      workspaceRole: "admin",
+    });
+    expect(contexts).toEqual(["system"]);
+    expect(findBinding).toHaveBeenCalledWith({
+      where: { spaceId: "space-shared" },
+      select: { organizationType: true },
+    });
+
+    findBinding.mockResolvedValueOnce({ organizationType: "personal" });
+    await expect(requireMembership(prisma, "user-1", "space-shared")).resolves.toEqual({
+      userId: "user-1",
+      spaceId: "space-shared",
+      email: "admin@ork.test",
+      isDeploymentOwner: false,
+      workspaceRole: "admin",
+    });
+  });
+
+  it("resolves adopted workspaces via spaceId or admissionWorkspaceId without re-querying present bindings", async () => {
+    const findBinding = vi.fn(async () => ({ organizationType: "shared" }));
+    const prismaWithAdmission = {
+      ...(prismaForMembership(true) as unknown as Record<string, unknown>),
+      spaceMember: {
+        findFirst: vi.fn(async () => ({
+          userId: "user-1",
+          spaceId: "space-adopted",
+          role: "member",
+          member: { user: { email: "member@ork.test" } },
+          space: {
+            organizationId: "org-1",
+            admissionWorkspaceId: "cw-admission",
+            centralBinding: null,
+          },
+        })),
+      },
+      centralWorkspaceBinding: { findFirst: findBinding },
+    } as unknown as PrismaClient;
+
+    await expect(
+      requireMembership(prismaWithAdmission, "user-1", "space-adopted"),
+    ).resolves.toEqual({
+      userId: "user-1",
+      spaceId: "space-adopted",
+      email: "member@ork.test",
+      isDeploymentOwner: false,
+      sharedWorkspace: true,
+      workspaceRole: "member",
+    });
+    expect(findBinding).toHaveBeenCalledWith({
+      where: {
+        OR: [{ spaceId: "space-adopted" }, { id: "cw-admission", localOrganizationId: "org-1" }],
+      },
+      select: { organizationType: true },
+    });
+
+    const findBindingSkipped = vi.fn(async () => ({ organizationType: "shared" }));
+    const prismaWithBinding = {
+      ...(prismaForMembership(true) as unknown as Record<string, unknown>),
+      spaceMember: {
+        findFirst: vi.fn(async () => ({
+          userId: "user-1",
+          spaceId: "space-personal",
+          role: "owner",
+          member: { user: { email: "owner@ork.test" } },
+          space: {
+            organizationId: "org-1",
+            admissionWorkspaceId: null,
+            centralBinding: { organizationType: "personal" },
+          },
+        })),
+      },
+      centralWorkspaceBinding: { findFirst: findBindingSkipped },
+    } as unknown as PrismaClient;
+
+    await expect(requireMembership(prismaWithBinding, "user-1", "space-personal")).resolves.toEqual(
+      {
+        userId: "user-1",
+        spaceId: "space-personal",
+        email: "owner@ork.test",
+        isDeploymentOwner: false,
+        workspaceRole: "owner",
+      },
+    );
+    expect(findBindingSkipped).not.toHaveBeenCalled();
+  });
+});
+
+describe("isSharedSpace", () => {
+  it("falls back to querying centralWorkspaceBinding by spaceId when space.centralBinding is null", async () => {
+    const findBinding = vi.fn(async () => ({ organizationType: "shared" }));
+    const prisma = {
+      space: {
+        findUnique: vi.fn(async () => ({
+          organizationId: "org-1",
+          admissionWorkspaceId: null,
+          centralBinding: null,
+        })),
+      },
+      centralWorkspaceBinding: { findFirst: findBinding },
+    } as unknown as PrismaClient;
+
+    await expect(isSharedSpace(prisma, "space-shared")).resolves.toBe(true);
+    expect(findBinding).toHaveBeenCalledWith({
+      where: { spaceId: "space-shared" },
+      select: { organizationType: true },
+    });
   });
 });
 

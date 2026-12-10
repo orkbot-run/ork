@@ -35,6 +35,22 @@ export function workspaceOwnerSpacesWhere(
     : { spaceId: { in: spaceIds }, userId: actor.userId };
 }
 
+type SpaceBindingScope = {
+  organizationId: string;
+  admissionWorkspaceId?: string | null;
+};
+
+function centralBindingWhere(spaceId: string, space: SpaceBindingScope | null | undefined) {
+  return space?.admissionWorkspaceId
+    ? {
+        OR: [
+          { spaceId },
+          { id: space.admissionWorkspaceId, localOrganizationId: space.organizationId },
+        ],
+      }
+    : { spaceId };
+}
+
 export async function isSharedSpace(prisma: PrismaClient, spaceId: string): Promise<boolean> {
   if (typeof prisma.space?.findUnique !== "function") return false;
   return runAsSystem("check whether space belongs to a shared organization", async () => {
@@ -49,9 +65,9 @@ export async function isSharedSpace(prisma: PrismaClient, spaceId: string): Prom
     if (!space) return false;
     const binding =
       space.centralBinding ??
-      (space.admissionWorkspaceId
-        ? await prisma.centralWorkspaceBinding?.findFirst({
-            where: { id: space.admissionWorkspaceId, localOrganizationId: space.organizationId },
+      (prisma.centralWorkspaceBinding?.findFirst
+        ? await prisma.centralWorkspaceBinding.findFirst({
+            where: centralBindingWhere(spaceId, space),
             select: { organizationType: true },
           })
         : null);
@@ -112,14 +128,10 @@ export async function requireMembership(
   }
   const space = membership.space;
   let sharedWorkspace = space?.centralBinding?.organizationType === "shared";
-  if (
-    !sharedWorkspace &&
-    space?.admissionWorkspaceId &&
-    prisma.centralWorkspaceBinding?.findFirst
-  ) {
+  if (!sharedWorkspace && !space?.centralBinding && prisma.centralWorkspaceBinding?.findFirst) {
     const binding = await runAsSystem("resolve workspace organization type for membership", () =>
       prisma.centralWorkspaceBinding.findFirst({
-        where: { id: space.admissionWorkspaceId!, localOrganizationId: space.organizationId },
+        where: centralBindingWhere(membership.spaceId, space),
         select: { organizationType: true },
       }),
     );
