@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Ork contributors (modifications)
+// SPDX-License-Identifier: Apache-2.0 AND PolyForm-Noncommercial-1.0.0
+// Inherited Apache-2.0 tests are preserved; portal extraction, hub link discovery, and search challenge tests follow LICENSE.md.
+
 import type { AdapterContext } from "@orkbot/adapter-kit";
 import { describe, expect, it } from "vitest";
 import { FakeWebProvider } from "./fake-web.js";
@@ -286,6 +290,95 @@ describe("keyless HTTP web provider", () => {
       return `<div class="result"><a class="result__a" href="https://example.test/${i}">T${i}</a><div class="result__snippet">S${i}</div></div>`;
     }).join("");
     expect(parseDuckDuckGoResults(html, 3)).toHaveLength(3);
+  });
+
+  it("extracts portal headlines from main instead of returning only a long footer legal disclaimer", () => {
+    const disclaimer =
+      "Automated scraping, text and data mining (TDM), crawling, or AI training on content from this website without explicit written authorization from the publisher is strictly prohibited under applicable terms and copyright rules.";
+    const html = `
+      <!doctype html>
+      <html>
+        <head><title>Daily News Portal</title></head>
+        <body>
+          <main>
+            <section>
+              <h2><a href="https://news.example.test/story-1">Central bank holds interest rates steady after inflation report</a></h2>
+              <h2><a href="https://news.example.test/story-2">Regional rail line reopens after overnight track repairs</a></h2>
+              <h2><a href="https://news.example.test/story-3">Coastal storm warning issued for northern ports this evening</a></h2>
+              <h2><a href="https://news.example.test/story-4">Energy ministry announces new grid storage tender</a></h2>
+            </section>
+          </main>
+          <footer>
+            <p>${disclaimer}</p>
+          </footer>
+        </body>
+      </html>
+    `;
+    const extracted = extractReadableText(html, "https://news.example.test/");
+    expect(extracted.title).toBe("Daily News Portal");
+    expect(extracted.text).toContain("Central bank holds interest rates steady");
+    expect(extracted.text).toContain("Regional rail line reopens");
+    expect(extracted.text).toContain("Coastal storm warning issued");
+    expect(extracted.text).toContain("Energy ministry announces new grid storage tender");
+    expect(extracted.text).not.toContain("Automated scraping, text and data mining");
+  });
+
+  it("keeps same-site section links on sparse JS-shell homepages and omits external ads and footers", () => {
+    const html = `
+      <!doctype html>
+      <html>
+        <head><title>Portal Home</title></head>
+        <body>
+          <nav>
+            <a href="https://news.example.test/">News</a>
+            <a href="https://sport.example.test/">Sport</a>
+            <a href="https://ads.other.test/">Sponsored Deal</a>
+          </nav>
+          <section>
+            <h2>Subscribe to Plus</h2>
+            <p>Read more</p>
+          </section>
+          <footer>
+            <p>Text and data mining (TDM) and automated web scraping without prior consent are forbidden on this portal.</p>
+          </footer>
+        </body>
+      </html>
+    `;
+    const extracted = extractReadableText(html, "https://www.example.test/");
+    expect(extracted.title).toBe("Portal Home");
+    expect(extracted.text).not.toContain("automated web scraping without prior consent");
+    expect(extracted.text).toContain("Links:");
+    expect(extracted.text).toContain("- News: https://news.example.test/");
+    expect(extracted.text).toContain("- Sport: https://sport.example.test/");
+    expect(extracted.text).not.toContain("ads.other.test");
+  });
+
+  it("reports an error on search bot-challenge pages while keeping genuine empty results empty", async () => {
+    const challengeHtml = `
+      <div class="anomaly-modal">
+        <form id="challenge-form" action="/challenge">
+          <p>Select all squares containing a duck</p>
+        </form>
+      </div>
+    `;
+    const challengeProvider = new KeylessHttpWebProvider({
+      fetch: async () =>
+        new Response(challengeHtml, { status: 202, headers: { "content-type": "text/html" } }),
+      resolveHostname: publicResolver,
+    });
+    await expect(webSearchFromTool(challengeProvider, ctx, { query: "news" })).resolves.toEqual({
+      error: "Web search is temporarily unavailable; fetch a known URL directly instead.",
+    });
+
+    const emptyHtml = `<div class="no-results">No results</div>`;
+    const emptyProvider = new KeylessHttpWebProvider({
+      fetch: async () =>
+        new Response(emptyHtml, { status: 200, headers: { "content-type": "text/html" } }),
+      resolveHostname: publicResolver,
+    });
+    await expect(webSearchFromTool(emptyProvider, ctx, { query: "rare query" })).resolves.toEqual({
+      results: [],
+    });
   });
 });
 

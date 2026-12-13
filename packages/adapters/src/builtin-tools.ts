@@ -903,7 +903,7 @@ export const builtinAgentTools: ConnectorTool[] = [
   {
     name: "web_search",
     description:
-      "Search the public web. Returns titles, URLs, and snippets. Use when you need current information or links; follow with web_fetch to read a page. Does not need a computer.",
+      "Search the public web. Returns titles, URLs, and snippets. Use when you need current information or links; follow with web_fetch to read a page, or fetch a known site's root URL directly if search is unavailable or lacks fresh results. Does not need a computer.",
     inputSchema: {
       type: "object",
       properties: {
@@ -920,7 +920,7 @@ export const builtinAgentTools: ConnectorTool[] = [
   {
     name: "web_fetch",
     description:
-      "Fetch a public http(s) page and return readable text (title + content). Read-only; no JavaScript. Use after web_search when you need the page itself.",
+      "Fetch a public http(s) page and return readable text (title + content, plus same-site links on hub pages). Read-only; no JavaScript. Fetch the exact URL or root domain first rather than guessing subpaths, and follow real links found on the page.",
     inputSchema: {
       type: "object",
       properties: {

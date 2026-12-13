@@ -11,6 +11,7 @@ import type {
   WebSearchHit,
   WebSearchRequest,
 } from "@orkbot/adapter-kit";
+import { urlSite } from "@orkbot/core/egress";
 import { JSDOM } from "jsdom";
 import { clampMaxChars, clampMaxResults, clampOffset, pageWindow } from "./web-limits.js";
 import type { ResolveHostname } from "./web-ssrf.js";
@@ -137,27 +138,39 @@ export class KeylessHttpWebProvider implements WebProvider {
 
 export function parseDuckDuckGoResults(html: string, maxResults: number): WebSearchHit[] {
   const dom = new JSDOM(html, { url: DEFAULT_SEARCH_ENDPOINT });
-  const document = dom.window.document;
-  const results: WebSearchHit[] = [];
+  try {
+    const document = dom.window.document;
+    const results: WebSearchHit[] = [];
 
-  for (const node of Array.from(document.querySelectorAll(".result"))) {
-    const link = node.querySelector("a.result__a");
-    if (!link) continue;
-    const title = normalizeWhitespace(link.textContent ?? "");
-    let url: string;
-    try {
-      url = unwrapDuckDuckGoUrl(link.getAttribute("href") ?? "");
-      const parsed = new URL(url);
-      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") continue;
-      url = parsed.href;
-    } catch {
-      continue;
+    for (const node of Array.from(document.querySelectorAll(".result"))) {
+      const link = node.querySelector("a.result__a");
+      if (!link) continue;
+      const title = normalizeWhitespace(link.textContent ?? "");
+      let url: string;
+      try {
+        url = unwrapDuckDuckGoUrl(link.getAttribute("href") ?? "");
+        const parsed = new URL(url);
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") continue;
+        url = parsed.href;
+      } catch {
+        continue;
+      }
+      const snippet = normalizeWhitespace(
+        node.querySelector(".result__snippet")?.textContent ?? "",
+      );
+      if (title && url) results.push({ title, url, snippet });
+      if (results.length >= maxResults) break;
     }
-    const snippet = normalizeWhitespace(node.querySelector(".result__snippet")?.textContent ?? "");
-    if (title && url) results.push({ title, url, snippet });
-    if (results.length >= maxResults) break;
+    if (
+      results.length === 0 &&
+      document.querySelector(".anomaly-modal, #challenge-form, form[action*='challenge']") !== null
+    ) {
+      throw new Error("Web search is temporarily unavailable; fetch a known URL directly instead.");
+    }
+    return results;
+  } finally {
+    dom.window.close();
   }
-  return results;
 }
 
 function unwrapDuckDuckGoUrl(rawUrl: string): string {
@@ -177,6 +190,94 @@ export function extractReadableText(html: string, url: string): { title: string;
   return stripHtmlFallback(html);
 }
 
+const PROSE_BLOCK_TAGS = new Set([
+  "ARTICLE",
+  "BLOCKQUOTE",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "P",
+  "PRE",
+  "SECTION",
+]);
+
+const COMPACT_BLOCK_TAGS = new Set([
+  "ADDRESS",
+  "ASIDE",
+  "DD",
+  "DIV",
+  "DL",
+  "DT",
+  "FIELDSET",
+  "FIGCAPTION",
+  "FIGURE",
+  "FOOTER",
+  "FORM",
+  "HEADER",
+  "LI",
+  "MAIN",
+  "NAV",
+  "OL",
+  "TABLE",
+  "TR",
+  "UL",
+]);
+
+const SKIPPED_DOM_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "SVG", "TEMPLATE"]);
+const MAX_HUB_LINKS = 25;
+const MAX_HUB_LINK_LABEL_CHARS = 120;
+
+function structuredDomText(root: Element): string {
+  const parts: string[] = [];
+  const walk = (node: Node) => {
+    if (node.nodeType === 3) {
+      const text = node.nodeValue?.replace(/\s+/g, " ");
+      if (text) parts.push(text);
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    const element = node as Element;
+    const tag = element.tagName;
+    if (SKIPPED_DOM_TAGS.has(tag)) return;
+    if (tag === "BR" || tag === "HR") {
+      parts.push("\n");
+      return;
+    }
+    const boundary = PROSE_BLOCK_TAGS.has(tag) ? "\n\n" : COMPACT_BLOCK_TAGS.has(tag) ? "\n" : "";
+    if (boundary) parts.push(boundary);
+    for (const child of Array.from(element.childNodes)) walk(child);
+    if (tag === "TD" || tag === "TH") parts.push(" ");
+    else if (boundary) parts.push(boundary);
+  };
+  walk(root);
+  return normalizeArticleText(parts.join(""))
+    .replace(/\n[ \t]/g, "\n")
+    .trim();
+}
+
+function collectSameSiteLinks(
+  root: Element,
+  pageUrl: string,
+): Array<{ label: string; href: string }> {
+  const pageSite = urlSite(pageUrl);
+  if (!pageSite) return [];
+  const seen = new Set<string>();
+  const links: Array<{ label: string; href: string }> = [];
+  for (const anchor of Array.from(root.querySelectorAll("a[href]"))) {
+    const href = (anchor as HTMLAnchorElement).href;
+    if (!href || href === pageUrl || seen.has(href) || urlSite(href) !== pageSite) continue;
+    const label = normalizeWhitespace(anchor.textContent ?? "");
+    if (!label || label.length > MAX_HUB_LINK_LABEL_CHARS) continue;
+    seen.add(href);
+    links.push({ label, href });
+    if (links.length >= MAX_HUB_LINKS) break;
+  }
+  return links;
+}
+
 function extractWithReadability(html: string, url: string): { title: string; text: string } | null {
   if (html.length > MAX_READABILITY_SOURCE_LENGTH) return null;
   let openings = 0;
@@ -186,14 +287,48 @@ function extractWithReadability(html: string, url: string): { title: string; tex
   try {
     const dom = new JSDOM(html, { url });
     try {
-      const article = new Readability(dom.window.document, {
+      const doc = dom.window.document;
+      if (!doc.body || doc.body.tagName === "FRAMESET") return null;
+      const pageTitle = normalizeWhitespace(doc.title ?? "") || "Untitled";
+      const bodyWithoutFooter = doc.body.cloneNode(true) as Element;
+      for (const footer of Array.from(
+        bodyWithoutFooter.querySelectorAll('footer, [role="contentinfo"]'),
+      )) {
+        footer.remove();
+      }
+      const nonFooterText = structuredDomText(bodyWithoutFooter);
+      const fullBodyText = structuredDomText(doc.body);
+      const hasNonFooter = nonFooterText.length >= 20;
+      const baseText = hasNonFooter ? nonFooterText : fullBodyText;
+
+      const readerDoc = doc.cloneNode(true) as Document;
+      if (hasNonFooter) {
+        for (const footer of Array.from(
+          readerDoc.querySelectorAll('footer, [role="contentinfo"]'),
+        )) {
+          footer.remove();
+        }
+      }
+      const article = new Readability(readerDoc, {
         maxElemsToParse: MAX_READABILITY_ELEMENTS,
       }).parse();
-      if (!article?.textContent) return null;
-      return {
-        title: article.title?.trim() || "Untitled",
-        text: normalizeArticleText(article.textContent),
-      };
+      const articleText = article?.textContent ? normalizeArticleText(article.textContent) : "";
+      const readabilityTooSparse =
+        (baseText.length >= 200 && articleText.length < baseText.length * 0.35) ||
+        (articleText.length < 80 &&
+          baseText.length > articleText.length &&
+          articleText.length < baseText.length * 0.65);
+      const useArticle = Boolean(articleText) && !readabilityTooSparse;
+      const title = useArticle ? article?.title?.trim() || pageTitle : pageTitle;
+      let text = useArticle ? articleText : baseText;
+      if (!text) return null;
+      if (nonFooterText.length < 4_000 && (!useArticle || articleText.length < 400)) {
+        const links = collectSameSiteLinks(bodyWithoutFooter, url);
+        if (links.length > 0) {
+          text = `${text}\n\nLinks:\n${links.map((l) => `- ${l.label}: ${l.href}`).join("\n")}`;
+        }
+      }
+      return { title, text };
     } finally {
       dom.window.close();
     }
