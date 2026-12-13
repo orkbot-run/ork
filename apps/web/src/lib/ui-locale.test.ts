@@ -183,6 +183,23 @@ describe("resolveUiLocale", () => {
     };
     expect(resolveUiLocale({ storage, envDefault: null, navigatorLanguage: null })).toBe("de");
   });
+
+  it("negotiates the first supported language across navigator.languages", () => {
+    expect(
+      resolveUiLocale({
+        stored: null,
+        envDefault: null,
+        navigator: { language: "cs-CZ", languages: ["cs-CZ", "pl-PL", "en-US"] },
+      }),
+    ).toBe("pl");
+    expect(
+      resolveUiLocale({
+        stored: null,
+        envDefault: null,
+        navigator: { language: "en-US", languages: ["en-US", "pl-PL"] },
+      }),
+    ).toBe("en");
+  });
 });
 
 describe("persistUiLocale", () => {

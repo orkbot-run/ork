@@ -20,6 +20,7 @@ import type { RefObject } from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { takeInitialBootstrap } from "../../lib/bootstrap";
 import { linkedBotRoute } from "../../lib/bootstrap-target";
+import { getActiveUiLocale } from "../../lib/i18n";
 import { localTimezone } from "../../lib/local-timezone";
 import { modelSetupDeferred } from "../../lib/model-setup-preference";
 import { markOnce } from "../../lib/performance";
@@ -363,6 +364,20 @@ export function useSpaceBootstrap({
             })
             .catch(() => {});
         }
+        const initialLocaleSync =
+          bootstrap.me.locale === null
+            ? Promise.resolve(rpc.preferences?.update?.({ locale: getActiveUiLocale() }))
+                .then((nextMe) => {
+                  if (!cancelled && nextMe) {
+                    setBootstrapMe((current) =>
+                      current && current.locale == null
+                        ? { ...current, locale: nextMe.locale }
+                        : (current ?? nextMe),
+                    );
+                  }
+                })
+                .catch(() => undefined)
+            : undefined;
         // Skip list/route writes only if a later refreshBots() successfully
         // committed (failed refreshes bump epoch but not botsRefreshApplied).
         const applyBotLists = appliedAtStart === botsRefreshApplied.current;
@@ -419,6 +434,7 @@ export function useSpaceBootstrap({
           // The server decides whether this Space can receive an onboarding bot.
           const stillCurrent = () =>
             !cancelled && routeBotId.current === botId && routeGroupId.current === groupId;
+          await initialLocaleSync;
           let primary: Bot | null;
           try {
             primary = await rpc.onboarding.ensureFirstBot();

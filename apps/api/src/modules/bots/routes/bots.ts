@@ -11,6 +11,7 @@ import {
   defaultVaultItemTitle,
   forgetBotSecret,
   forgetPageShareSecrets,
+  formatUserLanguageInstruction,
   hasActiveComputerControl,
   isSecretAlreadySaved,
   listVaultItems,
@@ -115,6 +116,15 @@ const BOT_SECRET_INPUT_ERRORS = [
 
 /** A credential the user typed that cannot be stored, as a bad request. Never echoes the value. */
 export function mapBotSecretInputError(error: unknown): unknown {
+  if (
+    error instanceof Error &&
+    (error.message === "Only organization administrators can manage the organization vault" ||
+      error.message === "Organization vault access denied")
+  ) {
+    return new ORPCError("FORBIDDEN", {
+      message: "Only organization administrators can manage the organization vault",
+    });
+  }
   if (
     error instanceof Error &&
     BOT_SECRET_INPUT_ERRORS.some((prefix) => error.message.startsWith(prefix))
@@ -242,9 +252,11 @@ export function botIntroPrompt(input: {
   userName: string;
   spaceName: string | null;
   disabledBuiltinTools: readonly string[];
+  locale?: string | null;
 }): string {
   const canAsk = !input.disabledBuiltinTools.includes("ask_user");
   const canUpdate = !input.disabledBuiltinTools.includes("update_bot");
+  const languageLine = formatUserLanguageInstruction(input.locale);
   const options =
     "two to four short options that fit your name, anything your description or instructions already say, and what you know about them, never a stock list";
   return [
@@ -264,6 +276,7 @@ export function botIntroPrompt(input: {
       ? 'Once you know what you are for, use update_bot to set what is already clear: a one-line description of what you do, your instructions on how you do it, and a short name if yours is still a placeholder like "New Bot". Leave anything vague unset to fill in later as the work becomes clearer, and otherwise keep your name and look.'
       : undefined,
     "Then get started, asking one follow-up only if you cannot start without it.",
+    languageLine,
   ]
     .filter(Boolean)
     .join("\n");
@@ -282,7 +295,10 @@ export async function enqueueBotIntroRun(deps: RouterDeps, actor: Actor, bot: Bo
   if (deps.env.agentRuntime === "scripted") return;
   if ((await modelSetup(deps, actor)).needsModel) return;
   const [user, space] = await Promise.all([
-    deps.prisma.user.findUnique({ where: { id: actor.userId }, select: { name: true } }),
+    deps.prisma.user.findUnique({
+      where: { id: actor.userId },
+      select: { name: true, locale: true },
+    }),
     deps.prisma.space.findUnique({
       where: { id: actor.spaceId },
       select: { name: true, isDefault: true },
@@ -292,6 +308,7 @@ export async function enqueueBotIntroRun(deps: RouterDeps, actor: Actor, bot: Bo
     userName: displayName(user?.name, ""),
     spaceName: space && !space.isDefault ? space.name.trim() || null : null,
     disabledBuiltinTools: bot.disabledBuiltinTools ?? [],
+    ...(user?.locale ? { locale: user.locale } : {}),
   });
   const run = await deps.prisma.$transaction(async (tx) => {
     // An idempotent create (spawnKey) returns the bot it already made; it gets one intro.

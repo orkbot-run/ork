@@ -11,10 +11,12 @@ import {
   decodeLoginSecret,
 } from "@orkbot/contracts";
 import type { Prisma, PrismaClient } from "@orkbot/db";
-import { runAsSystem, workspaceAdmissionBinding } from "@orkbot/db";
+import { runAsSystem, runAsSystemInTransaction, workspaceAdmissionBinding } from "@orkbot/db";
 import {
+  canReplaceLoginSite,
   itemPreview,
   normalizeSecretDestination,
+  SECRET_ALREADY_SAVED,
   sameSecretDestination,
   validateBotSecretValue,
 } from "./bot-secrets.js";
@@ -25,6 +27,242 @@ const forbidden = (): never => {
   throw new Error("Organization vault access denied");
 };
 
+const ADMIN_REQUIRED_FOR_VAULT =
+  "Only organization administrators can manage the organization vault";
+
+async function resolveOrganizationVaultAdmin(
+  tx: Prisma.TransactionClient,
+  scope: { userId: string; spaceId: string; membershipVersion?: string },
+  denialMessage: string,
+  requireExpectedMembershipVersion: boolean,
+) {
+  const deny = (): never => {
+    throw new Error(denialMessage);
+  };
+  await tx.$queryRaw`SELECT id FROM installation_identity WHERE id = 'local' FOR UPDATE`;
+  const binding = await workspaceAdmissionBinding(tx, scope.spaceId);
+  if (!binding) return deny();
+  await tx.$queryRaw`SELECT id FROM central_workspace_bindings WHERE id = ${binding.id} FOR UPDATE`;
+  const current = await tx.centralWorkspaceBinding.findUniqueOrThrow({
+    where: { id: binding.id },
+  });
+  const identity = await tx.installationIdentity.findUnique({ where: { id: "local" } });
+  const access = await tx.centralWorkspaceAccess.findUnique({
+    where: { workspaceId_userId: { workspaceId: current.id, userId: scope.userId } },
+  });
+  const administrator =
+    access &&
+    Array.isArray(current.members) &&
+    current.members.some(
+      (member) =>
+        member &&
+        typeof member === "object" &&
+        !Array.isArray(member) &&
+        member.userId === access.centralSubject &&
+        member.accessVersion === access.membershipVersion &&
+        member.organizationRole === "admin",
+    );
+  const membershipMatches = requireExpectedMembershipVersion
+    ? Boolean(scope.membershipVersion) && scope.membershipVersion === access?.membershipVersion
+    : Boolean(access?.membershipVersion);
+  if (
+    current.organizationType !== "shared" ||
+    current.state !== "ready" ||
+    current.validUntil.getTime() <= Date.now() ||
+    !access?.active ||
+    !membershipMatches ||
+    !administrator ||
+    !identity ||
+    identity.state !== "ready" ||
+    identity.serverId !== current.serverId ||
+    identity.centralOrganizationId !== current.centralOrganizationId ||
+    identity.localOrganizationId !== current.localOrganizationId ||
+    identity.bindingVersion !== current.bindingVersion
+  )
+    return deny();
+  if (
+    current.spaceId !== scope.spaceId &&
+    !(await tx.spaceMember.findUnique({
+      where: { spaceId_userId: { spaceId: scope.spaceId, userId: scope.userId } },
+    }))
+  )
+    return deny();
+  return {
+    organizationId: current.localOrganizationId,
+    bindingVersion: current.bindingVersion,
+    serverId: current.serverId,
+  };
+}
+
+/**
+ * Prepare and persist a credential or card saved via `prepareBotSecret` in a shared organization
+ * workspace. Only organization administrators can write to the organization vault, and the saved
+ * credential is automatically granted to the workspace where it was saved so the active run can use it.
+ */
+export async function prepareOrganizationBotSecret(input: {
+  prisma: PrismaClient;
+  secretStore: SecretStore;
+  scope: { userId: string; spaceId: string };
+  destination: BotSecretDestination;
+  plaintext: string;
+  createOnly?: boolean;
+  replaces?: string;
+  title?: string;
+  note?: string;
+  defaultTitle?: string;
+}) {
+  const destination = normalizeSecretDestination(input.destination);
+  const plaintext = validateBotSecretValue(destination, input.plaintext);
+  const validateRow = (
+    row: { id: string; name: string; origin: string; auth: unknown } | null | undefined,
+    count: number,
+  ) => {
+    if (row && input.createOnly) throw new Error(SECRET_ALREADY_SAVED);
+    const saved = row && normalizeSecretDestination(row);
+    if (
+      saved &&
+      !sameSecretDestination(saved, destination) &&
+      !(row?.id === input.replaces && canReplaceLoginSite(saved, destination))
+    )
+      throw new Error("Remove the existing credential before changing its destination");
+    if (!row && count >= 100) throw new Error("Credential limit reached");
+  };
+  const previous = await runAsSystem("prepare organization vault credential from bot secret", () =>
+    input.prisma.$transaction(async (tx) => {
+      const admin = await resolveOrganizationVaultAdmin(
+        tx,
+        input.scope,
+        ADMIN_REQUIRED_FOR_VAULT,
+        false,
+      );
+      const [existing, count] = await Promise.all([
+        tx.organizationVaultCredential.findUnique({
+          where: {
+            organizationId_name: { organizationId: admin.organizationId, name: destination.name },
+          },
+        }),
+        tx.organizationVaultCredential.count({
+          where: { organizationId: admin.organizationId },
+        }),
+      ]);
+      validateRow(existing, count);
+      return existing;
+    }),
+  );
+  const id = previous?.id ?? randomUUID();
+  const stored = await input.secretStore.put(
+    plaintext,
+    {
+      operationId: id,
+      traceId: id,
+      userId: input.scope.userId,
+      spaceId: input.scope.spaceId,
+      signal: new AbortController().signal,
+    },
+    { recordId: id },
+  );
+  return {
+    id,
+    ciphertext: stored.ciphertext,
+    async store(tx: Prisma.TransactionClient) {
+      await runAsSystemInTransaction(
+        tx,
+        "save organization vault credential from bot secret",
+        async () => {
+          const admin = await resolveOrganizationVaultAdmin(
+            tx,
+            input.scope,
+            ADMIN_REQUIRED_FOR_VAULT,
+            false,
+          );
+          await tx.$queryRaw`SELECT id FROM organization WHERE id = ${admin.organizationId} FOR UPDATE`;
+          const rows = await tx.organizationVaultCredential.findMany({
+            where: { organizationId: admin.organizationId },
+          });
+          const current = rows.find((row) => row.name === destination.name);
+          if (current?.id !== previous?.id)
+            throw Object.assign(new Error("Credential changed while saving; retry"), {
+              code: "P2034",
+            });
+          validateRow(current, rows.length);
+          if (destination.auth.type === "command") {
+            const variable = commandVariableName(destination.name);
+            const conflict = rows.find(
+              (row) =>
+                row.name !== destination.name &&
+                BotSecretAuth.safeParse(row.auth).data?.type === "command" &&
+                commandVariableName(row.name) === variable,
+            );
+            if (conflict) {
+              throw new Error(
+                `Invalid credential destination — name: ${conflict.name} is already exported as $${variable}`,
+              );
+            }
+          }
+          const space = await tx.space.findUnique({
+            where: { id: input.scope.spaceId },
+            select: { organizationId: true, deletingAt: true },
+          });
+          if (!space || space.organizationId !== admin.organizationId || space.deletingAt)
+            throw new Error(ADMIN_REQUIRED_FOR_VAULT);
+          const titleUpdate =
+            input.title !== undefined
+              ? { title: input.title }
+              : !current?.title && input.defaultTitle
+                ? { title: input.defaultTitle }
+                : {};
+          const labelled = {
+            ...titleUpdate,
+            ...(input.note !== undefined ? { note: input.note } : {}),
+          };
+          if (current) {
+            await tx.organizationVaultCredential.update({
+              where: { id },
+              data: { origin: destination.origin, ciphertext: stored.ciphertext, ...labelled },
+            });
+          } else {
+            await tx.organizationVaultCredential.create({
+              data: {
+                id,
+                organizationId: admin.organizationId,
+                ...destination,
+                ciphertext: stored.ciphertext,
+                title: input.title ?? input.defaultTitle ?? "",
+                note: input.note ?? "",
+              },
+            });
+          }
+          await tx.organizationVaultGrant.upsert({
+            where: { spaceId: input.scope.spaceId },
+            create: {
+              spaceId: input.scope.spaceId,
+              organizationId: admin.organizationId,
+              bindingVersion: admin.bindingVersion,
+            },
+            update: {
+              organizationId: admin.organizationId,
+              bindingVersion: admin.bindingVersion,
+            },
+          });
+          await tx.organizationVaultCredentialGrant.upsert({
+            where: { credentialId_spaceId: { credentialId: id, spaceId: input.scope.spaceId } },
+            create: {
+              credentialId: id,
+              spaceId: input.scope.spaceId,
+              organizationId: admin.organizationId,
+              bindingVersion: admin.bindingVersion,
+            },
+            update: {
+              organizationId: admin.organizationId,
+              bindingVersion: admin.bindingVersion,
+            },
+          });
+        },
+      );
+    },
+  };
+}
+
 /** Operations run only on the customer's installation; Accounts never receives secret values. */
 export class OrganizationVault {
   constructor(
@@ -32,58 +270,8 @@ export class OrganizationVault {
     private readonly secrets: SecretStore,
   ) {}
 
-  private async administrator(tx: Prisma.TransactionClient, actor: AIActor) {
-    await tx.$queryRaw`SELECT id FROM installation_identity WHERE id = 'local' FOR UPDATE`;
-    const binding = await workspaceAdmissionBinding(tx, actor.spaceId);
-    if (!binding) return forbidden();
-    await tx.$queryRaw`SELECT id FROM central_workspace_bindings WHERE id = ${binding.id} FOR UPDATE`;
-    const current = await tx.centralWorkspaceBinding.findUniqueOrThrow({
-      where: { id: binding.id },
-    });
-    const identity = await tx.installationIdentity.findUnique({ where: { id: "local" } });
-    const access = await tx.centralWorkspaceAccess.findUnique({
-      where: { workspaceId_userId: { workspaceId: current.id, userId: actor.userId } },
-    });
-    const administrator =
-      access &&
-      Array.isArray(current.members) &&
-      current.members.some(
-        (member) =>
-          member &&
-          typeof member === "object" &&
-          !Array.isArray(member) &&
-          member.userId === access.centralSubject &&
-          member.accessVersion === access.membershipVersion &&
-          member.organizationRole === "admin",
-      );
-    if (
-      current.organizationType !== "shared" ||
-      current.state !== "ready" ||
-      current.validUntil.getTime() <= Date.now() ||
-      !access?.active ||
-      !actor.membershipVersion ||
-      actor.membershipVersion !== access.membershipVersion ||
-      !administrator ||
-      !identity ||
-      identity.state !== "ready" ||
-      identity.serverId !== current.serverId ||
-      identity.centralOrganizationId !== current.centralOrganizationId ||
-      identity.localOrganizationId !== current.localOrganizationId ||
-      identity.bindingVersion !== current.bindingVersion
-    )
-      return forbidden();
-    if (
-      current.spaceId !== actor.spaceId &&
-      !(await tx.spaceMember.findUnique({
-        where: { spaceId_userId: { spaceId: actor.spaceId, userId: actor.userId } },
-      }))
-    )
-      return forbidden();
-    return {
-      organizationId: current.localOrganizationId,
-      bindingVersion: current.bindingVersion,
-      serverId: current.serverId,
-    };
+  private administrator(tx: Prisma.TransactionClient, actor: AIActor) {
+    return resolveOrganizationVaultAdmin(tx, actor, "Organization vault access denied", true);
   }
 
   async workspaces(actor: AIActor, name: string) {

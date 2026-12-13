@@ -71,8 +71,17 @@ export interface SetupTransport {
 export function mountSetup(doc: Document, transport: SetupTransport) {
   const win = doc.defaultView;
   if (!win) throw new Error("Setup window unavailable");
-  const t = (text: string) =>
-    win.navigator.language.toLowerCase().startsWith("pl") ? (PL_MESSAGES[text] ?? text) : text;
+  const preferPolish = (() => {
+    const candidates = [
+      ...(Array.isArray(win.navigator.languages) ? win.navigator.languages : []),
+      ...(typeof win.navigator.language === "string" ? [win.navigator.language] : []),
+    ]
+      .map((tag) => (typeof tag === "string" ? tag.trim().toLowerCase() : ""))
+      .filter(Boolean);
+    const matched = candidates.find((tag) => tag.startsWith("pl") || tag.startsWith("en"));
+    return Boolean(matched?.startsWith("pl"));
+  })();
+  const t = (text: string) => (preferPolish ? (PL_MESSAGES[text] ?? text) : text);
   const element = <T extends HTMLElement>(id: string): T => {
     const found = doc.getElementById(id);
     if (!found) throw new Error(`Setup element missing: ${id}`);
@@ -135,7 +144,7 @@ export function mountSetup(doc: Document, transport: SetupTransport) {
   for (const node of doc.querySelectorAll<HTMLElement>("[data-copy]")) {
     node.textContent = t(node.dataset.copy ?? "");
   }
-  doc.documentElement.lang = win.navigator.language.toLowerCase().startsWith("pl") ? "pl" : "en";
+  doc.documentElement.lang = preferPolish ? "pl" : "en";
   for (const node of doc.querySelectorAll<HTMLElement>("[aria-label]")) {
     node.setAttribute("aria-label", t(node.getAttribute("aria-label") ?? ""));
   }

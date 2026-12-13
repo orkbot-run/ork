@@ -4464,7 +4464,7 @@ fn main() {
             } else {
                 std::env::current_exe()?.with_file_name("orkbot-speech")
             };
-            app.manage(Mutex::new(locale::Locale::new(directory.clone())));
+            app.manage(Mutex::new(locale::Locale::system(directory.clone())));
             app.manage(DesktopState {
                 setup: Mutex::new(settings::load(&directory)),
                 stack: Mutex::new(local_stack_scope::AccountStacks::new(stack)),

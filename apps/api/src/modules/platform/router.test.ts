@@ -1297,6 +1297,16 @@ describe("secret request dismissal", () => {
 
     expect(response.status).toBe(500);
   });
+
+  it("reports shared organization vault permission denials as forbidden", async () => {
+    const h = setup(true);
+    h.answerRunInput.mockRejectedValue(
+      new Error("Only organization administrators can manage the organization vault"),
+    );
+    const response = await h.send({ answer: "secret-token" });
+
+    expect(response.status).toBe(403);
+  });
 });
 
 describe("thread stream authorization", () => {
@@ -6346,6 +6356,19 @@ describe("bot intro run", () => {
     expect(prompt([])).toContain("update_bot");
     expect(prompt(["ask_user", "update_bot"])).not.toContain("ask_user");
     expect(prompt(["ask_user", "update_bot"])).not.toContain("update_bot");
+  });
+
+  it("includes the user's app language in the creation intro when known", async () => {
+    const { create, deps } = introDeps();
+    vi.mocked(deps.prisma.user.findUnique).mockResolvedValue({
+      name: "Rafał",
+      locale: "pl",
+    } as never);
+
+    await enqueueBotIntroRun(deps, actor, bot);
+
+    const [taskCall] = create.mock.calls as Array<[{ data: { prompt?: string } }]>;
+    expect(taskCall?.[0].data.prompt).toContain("User's app language: Polish (pl).");
   });
 });
 

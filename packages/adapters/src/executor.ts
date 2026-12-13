@@ -113,7 +113,7 @@ import {
   persistLivePluginConnections,
   selectRunConnections,
 } from "./connection-context.js";
-import { formatCurrentTimeInstruction } from "./current-time.js";
+import { formatCurrentTimeInstruction, formatUserLanguageInstruction } from "./current-time.js";
 import { resolveDeploymentModel } from "./deployment-model.js";
 import type { ExecutorDeps } from "./executor-deps.js";
 import type { FleetRun } from "./fleet-tools.js";
@@ -2021,7 +2021,7 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
             .then(() =>
               deps.prisma.user.findUnique({
                 where: { id: run.userId },
-                select: { timezone: true },
+                select: { timezone: true, locale: true },
               }),
             )
             .catch(() => undefined),
@@ -2088,6 +2088,7 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
           voiceCall && !callEndRun ? voiceCallInstruction(disabledBuiltinTools) : undefined,
           // Per-turn, not in the system prompt: the timestamp changes every call and would break the cacheable prefix.
           formatCurrentTimeInstruction(deps.now?.() ?? new Date(), user?.timezone),
+          formatUserLanguageInstruction(user?.locale),
           lateRoutineNote,
         ]
           .filter(Boolean)

@@ -77,6 +77,20 @@ const FOCUS_OPTIONS: FocusOption[] = [
   },
 ];
 
+const FOCUS_LABELS_PL: Record<string, { label: string; summary: string }> = {
+  day: { label: "Codzienna praca", summary: "Slack, kalendarz i e-mail" },
+  inbox: { label: "Skrzynka i e-mail", summary: "e-mail i kalendarz" },
+  research: { label: "Research i pisanie", summary: "sieć, notatki i dokumenty" },
+  everything: { label: "Trochę wszystkiego", summary: "Slack, kalendarz i e-mail" },
+};
+
+async function prefersPolish(prisma: PrismaClient, userId: string): Promise<boolean> {
+  const user = await prisma.user
+    ?.findUnique?.({ where: { id: userId }, select: { locale: true } })
+    .catch(() => null);
+  return Boolean(user?.locale?.toLowerCase().startsWith("pl"));
+}
+
 async function post(
   deps: OnboardingDeps,
   target: { spaceId: string; botId: string; threadId: string },
@@ -134,11 +148,16 @@ export async function promptFocus(
 ): Promise<void> {
   const { bot, thread } = await requireBotThread(deps, actor, botId);
   const target = { spaceId: actor.spaceId, botId: bot.id, threadId: thread.id };
+  const polish = await prefersPolish(deps.prisma, actor.userId);
   const blocks: MessageBlock[] = [
     {
       kind: "choice",
-      question: "What do you want me on first?",
-      options: FOCUS_OPTIONS.map(({ id, letter, label }) => ({ id, letter, label })),
+      question: polish ? "Czym mam się zająć na początek?" : "What do you want me on first?",
+      options: FOCUS_OPTIONS.map(({ id, letter, label }) => ({
+        id,
+        letter,
+        label: polish ? (FOCUS_LABELS_PL[id]?.label ?? label) : label,
+      })),
     },
   ];
   // Check + insert + event in one transaction so concurrent promptFocus calls
@@ -254,16 +273,20 @@ export async function chooseFocus(
   }, THREAD_LOCK_TRANSACTION_OPTIONS);
   if (!claimed) return;
   await deps.events.notify(target.threadId, claimed.event.seq);
+  const polish = await prefersPolish(deps.prisma, actor.userId);
 
   // Keep the name and title the user chose when creating the bot; the focus
   // step only suggests apps, it must not rename the bot.
+  const polishSummary = FOCUS_LABELS_PL[option.id]?.summary ?? option.summary;
   await post(
     deps,
     target,
     [
       {
         kind: "text",
-        text: `Got it. ${capitalize(option.summary)}. I’ll see what’s already connected so I don’t make you set something up twice.`,
+        text: polish
+          ? `Jasne — ${polishSummary}. Sprawdzę, co jest już połączone, żeby nie konfigurować niczego dwa razy.`
+          : `Got it. ${capitalize(option.summary)}. I’ll see what’s already connected so I don’t make you set something up twice.`,
       },
     ],
     false,
@@ -291,24 +314,35 @@ export async function chooseFocus(
     return entry ? [appConnectCard(entry)] : [];
   });
   if (!cards.length) {
-    await post(deps, target, [{ kind: "text", text: "What would you like to work on first?" }]);
+    await post(deps, target, [
+      {
+        kind: "text",
+        text: polish ? "Od czego chcesz zacząć?" : "What would you like to work on first?",
+      },
+    ]);
     return;
   }
   const cardNames = cards
     .map((card) => (card.kind === "app_connect" ? card.name : ""))
     .filter(Boolean);
-  const named = `${cardNames.slice(0, -1).join(", ")}${cardNames.length > 1 ? ", and " : ""}${cardNames.at(-1)}`;
+  const named = polish
+    ? `${cardNames.slice(0, -1).join(", ")}${cardNames.length > 1 ? " i " : ""}${cardNames.at(-1)}`
+    : `${cardNames.slice(0, -1).join(", ")}${cardNames.length > 1 ? ", and " : ""}${cardNames.at(-1)}`;
   await post(deps, target, [
     {
       kind: "text",
-      text: `${named} are a good place to start. Connect them here and I’ll use what you already have.`,
+      text: polish
+        ? `${named} to dobry punkt startowy. Połącz je tutaj, a użyję tego, co już masz.`
+        : `${named} are a good place to start. Connect them here and I’ll use what you already have.`,
     },
   ]);
   await post(deps, target, cards);
   await post(deps, target, [
     {
       kind: "text",
-      text: `Hit those ${cards.length === 1 ? "one" : cards.length === 2 ? "two" : "three"} and I’ll start pulling the picture.`,
+      text: polish
+        ? `Połącz ${cards.length === 1 ? "tę aplikację" : cards.length === 2 ? "te dwie" : "te trzy"}, a zacznę zbierać cały kontekst.`
+        : `Hit those ${cards.length === 1 ? "one" : cards.length === 2 ? "two" : "three"} and I’ll start pulling the picture.`,
     },
   ]);
 }

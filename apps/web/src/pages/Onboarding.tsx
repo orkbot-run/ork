@@ -52,6 +52,7 @@ import {
 } from "../components/ModelConnectionPreflightNotice";
 import { PageLoading } from "../components/PageLoading";
 import { useCopyText } from "../lib/copy-text";
+import { getActiveUiLocale } from "../lib/i18n";
 import type { ModelCatalogEntry } from "../lib/model-auth";
 import type { ModelPreflightFailure } from "../lib/model-connection-preflight";
 import {
@@ -525,6 +526,9 @@ export function OnboardingPage() {
     const attempt = ++createAttemptRef.current;
     setError(null);
     try {
+      await Promise.resolve(rpc.preferences?.update?.({ locale: getActiveUiLocale() })).catch(
+        () => undefined,
+      );
       const bot = await rpc.onboarding.ensureFirstBot();
       if (attempt !== createAttemptRef.current || !mounted.current || !owner.isCurrent()) return;
       if (!bot) {

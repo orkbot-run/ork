@@ -182,6 +182,7 @@ export function createRunSecretWriter(secretStore: SecretStore): RunSecretWriter
                 destination: ask.credential,
                 plaintext,
                 replaces: ask.replaces?.id,
+                defaultTitle: ask.text.trim().slice(0, 80) || undefined,
               })
             : await secretStore.put(
                 ask.oneTimeCode

@@ -140,7 +140,7 @@ export function OrganizationVaultSettings() {
           await rpc.organizationVault.put({
             destination: {
               ...result.destination,
-              name: result.destination.name ?? `secret-${crypto.randomUUID()}`,
+              name: result.destination.name || `secret-${crypto.randomUUID()}`,
             },
             value: result.value,
             title: result.title,

@@ -1,6 +1,6 @@
 import { encodeLoginSecret } from "@orkbot/contracts";
 import type { PrismaClient } from "@orkbot/db";
-import { runLoginKind } from "@orkbot/db";
+import { runAsTenant, runLoginKind } from "@orkbot/db";
 import { describe, expect, it, vi } from "vitest";
 import { storeBotSecret } from "./bot-secrets.js";
 import { fakeDatabase } from "./bot-secrets.test-support.js";
@@ -435,5 +435,227 @@ describe("tryCompleteConnectionWithCode", () => {
         "bad",
       ),
     ).resolves.toEqual({ connected: false, error: "Connection could not be completed." });
+  });
+});
+
+describe("createRunSecretWriter in a shared organization workspace", () => {
+  const secretStore = new EncryptedSecretStore("test-only-encryption-key");
+  const destination = {
+    name: "directus_token",
+    origin: "https://zakopane-com-directus.234.studio",
+    auth: { type: "bearer" as const },
+  };
+
+  function sharedWorkspaceDb() {
+    const orgCredentials: Array<Record<string, unknown>> = [];
+    const grants: Array<Record<string, unknown>> = [];
+    const credentialGrants: Array<Record<string, unknown>> = [];
+    const runSecrets: Array<Record<string, unknown>> = [];
+    const client = {
+      space: {
+        findUnique: vi.fn(async () => ({
+          id: "space-shared",
+          organizationId: "org-1",
+          deletingAt: null,
+          admissionWorkspaceId: "cw-1",
+          centralBinding: null,
+        })),
+      },
+      centralWorkspaceBinding: {
+        findFirst: vi.fn(async () => ({
+          id: "cw-1",
+          serverId: "server-1",
+          centralOrganizationId: "central-org-1",
+          localOrganizationId: "org-1",
+          spaceId: "space-shared",
+          bindingVersion: 3,
+          state: "ready",
+          validUntil: new Date(Date.now() + 60_000),
+          organizationType: "shared",
+          members: [
+            { userId: "central-admin", accessVersion: "v-admin", organizationRole: "admin" },
+            { userId: "central-member", accessVersion: "v-member", organizationRole: "member" },
+          ],
+        })),
+        findUniqueOrThrow: vi.fn(async () => ({
+          id: "cw-1",
+          serverId: "server-1",
+          centralOrganizationId: "central-org-1",
+          localOrganizationId: "org-1",
+          spaceId: "space-shared",
+          bindingVersion: 3,
+          state: "ready",
+          validUntil: new Date(Date.now() + 60_000),
+          organizationType: "shared",
+          members: [
+            { userId: "central-admin", accessVersion: "v-admin", organizationRole: "admin" },
+            { userId: "central-member", accessVersion: "v-member", organizationRole: "member" },
+          ],
+        })),
+      },
+      installationIdentity: {
+        findUnique: vi.fn(async () => ({
+          id: "local",
+          state: "ready",
+          serverId: "server-1",
+          centralOrganizationId: "central-org-1",
+          localOrganizationId: "org-1",
+          bindingVersion: 3,
+        })),
+      },
+      centralWorkspaceAccess: {
+        findUnique: vi.fn(
+          async ({ where }: { where: { workspaceId_userId: { userId: string } } }) =>
+            where.workspaceId_userId.userId === "admin-user"
+              ? { active: true, centralSubject: "central-admin", membershipVersion: "v-admin" }
+              : { active: true, centralSubject: "central-member", membershipVersion: "v-member" },
+        ),
+      },
+      organizationVaultGrant: {
+        findUnique: vi.fn(async () => grants[0] ?? null),
+        upsert: vi.fn(async ({ create }: { create: Record<string, unknown> }) => {
+          grants[0] = create;
+          return create;
+        }),
+      },
+      organizationVaultCredentialGrant: {
+        upsert: vi.fn(async ({ create }: { create: Record<string, unknown> }) => {
+          credentialGrants.push(create);
+          return create;
+        }),
+      },
+      organizationVaultCredential: {
+        findUnique: vi.fn(
+          async ({ where }: { where: { organizationId_name: { name: string } } }) =>
+            orgCredentials.find((row) => row.name === where.organizationId_name.name) ?? null,
+        ),
+        findMany: vi.fn(async () => [...orgCredentials]),
+        count: vi.fn(async () => orgCredentials.length),
+        create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+          orgCredentials.push(data);
+          return data;
+        }),
+        update: vi.fn(
+          async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+            const target = orgCredentials.find((row) => row.id === where.id)!;
+            Object.assign(target, data);
+            return target;
+          },
+        ),
+      },
+      vaultCredential: { create: vi.fn() },
+      botSecret: { count: vi.fn(async () => 0) },
+      integrationProviderConfig: { count: vi.fn(async () => 0) },
+      secret: { count: vi.fn(async () => 0) },
+      $queryRaw: vi.fn(async () => [
+        { bypass: "off", key: "", login: "test", personalDeviceId: "" },
+      ]),
+      $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(client),
+    };
+    return { client, orgCredentials, grants, credentialGrants, runSecrets };
+  }
+
+  it("saves an administrator's secret card into the organization vault and grants workspace access", async () => {
+    const db = sharedWorkspaceDb();
+    Object.assign(db.client, {
+      run: { findFirst: vi.fn(async () => ({ botId: "bot-1", userId: "admin-user" })) },
+      message: {
+        findFirst: vi.fn(async () => ({
+          blocks: [
+            {
+              kind: "ask",
+              text: "Directus API Token for Zakopane.com",
+              input: "secret",
+              credential: destination,
+              status: "pending",
+            },
+          ],
+        })),
+      },
+    });
+    const writer = createRunSecretWriter(secretStore);
+    await runAsTenant({ userId: "admin-user", spaceId: "space-shared" }, () =>
+      writer.withPrepared!(
+        db.client as unknown as PrismaClient,
+        {
+          spaceId: "space-shared",
+          runId: "run-1",
+          threadId: "thread-1",
+          messageId: "msg-1",
+          answeredByUserId: "admin-user",
+          answer: "directus-secret-token",
+        },
+        (prepared) =>
+          prepared.store({
+            botId: "bot-1",
+            credential: destination,
+            remember: true,
+            runId: "run-1",
+            userId: "admin-user",
+            spaceId: "space-shared",
+            plaintext: "directus-secret-token",
+            tx: db.client as never,
+          }),
+      ),
+    );
+
+    expect(db.client.vaultCredential.create).not.toHaveBeenCalled();
+    expect(db.orgCredentials).toHaveLength(1);
+    expect(db.orgCredentials[0]).toMatchObject({
+      organizationId: "org-1",
+      name: "directus_token",
+      origin: "https://zakopane-com-directus.234.studio",
+      title: "Directus API Token for Zakopane.com",
+    });
+    expect(db.grants).toHaveLength(1);
+    expect(db.credentialGrants).toHaveLength(1);
+  });
+
+  it("rejects non-admin members trying to save to a shared organization vault", async () => {
+    const db = sharedWorkspaceDb();
+    Object.assign(db.client, {
+      run: { findFirst: vi.fn(async () => ({ botId: "bot-1", userId: "member-user" })) },
+      message: {
+        findFirst: vi.fn(async () => ({
+          blocks: [
+            {
+              kind: "ask",
+              text: "Directus API Token",
+              input: "secret",
+              credential: destination,
+              status: "pending",
+            },
+          ],
+        })),
+      },
+    });
+    const writer = createRunSecretWriter(secretStore);
+    await expect(
+      runAsTenant({ userId: "member-user", spaceId: "space-shared" }, () =>
+        writer.withPrepared!(
+          db.client as unknown as PrismaClient,
+          {
+            spaceId: "space-shared",
+            runId: "run-1",
+            threadId: "thread-1",
+            messageId: "msg-1",
+            answeredByUserId: "member-user",
+            answer: "directus-secret-token",
+          },
+          (prepared) =>
+            prepared.store({
+              botId: "bot-1",
+              credential: destination,
+              remember: true,
+              runId: "run-1",
+              userId: "member-user",
+              spaceId: "space-shared",
+              plaintext: "directus-secret-token",
+              tx: db.client as never,
+            }),
+        ),
+      ),
+    ).rejects.toThrow("Only organization administrators can manage the organization vault");
+    expect(db.orgCredentials).toHaveLength(0);
   });
 });

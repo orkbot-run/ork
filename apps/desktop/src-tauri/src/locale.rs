@@ -30,9 +30,24 @@ pub struct Locale {
 }
 
 impl Locale {
+    #[cfg(test)]
     pub fn new(directory: PathBuf) -> Self {
         let reported = read_locale(&directory);
         let tag = resolve(reported.as_deref().unwrap_or("en"));
+        Self {
+            directory,
+            tag,
+            reported,
+        }
+    }
+
+    /// Initialize from the saved language choice, falling back to OS preferred languages.
+    pub fn system(directory: PathBuf) -> Self {
+        let reported = read_locale(&directory);
+        let tag = match reported.as_deref() {
+            Some(saved) => resolve(saved),
+            None => resolve_preferred(system_preferred_languages()),
+        };
         Self {
             directory,
             tag,
@@ -108,6 +123,75 @@ fn resolve(raw: &str) -> String {
     } else {
         "en".into()
     }
+}
+
+fn clean_os_locale_tag(raw: &str) -> Option<String> {
+    let stripped = raw
+        .split('.')
+        .next()
+        .unwrap_or(raw)
+        .split('@')
+        .next()
+        .unwrap_or(raw)
+        .trim();
+    if stripped.is_empty()
+        || stripped.eq_ignore_ascii_case("C")
+        || stripped.eq_ignore_ascii_case("POSIX")
+    {
+        return None;
+    }
+    let normalized = stripped.to_ascii_lowercase().replace('_', "-");
+    let primary = normalized.split('-').next().unwrap_or("");
+    if primary == "en" {
+        return Some("en".to_owned());
+    }
+    let resolved = resolve(&normalized);
+    (resolved != "en").then_some(resolved)
+}
+
+fn resolve_preferred<I, S>(candidates: I) -> String
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
+    candidates
+        .into_iter()
+        .find_map(|candidate| clean_os_locale_tag(candidate.as_ref()))
+        .unwrap_or_else(|| "en".to_owned())
+}
+
+fn system_preferred_languages() -> Vec<String> {
+    #[allow(unused_mut)]
+    let mut languages = Vec::new();
+    #[cfg(target_os = "macos")]
+    {
+        use core_foundation::{
+            array::{CFArray, CFArrayRef},
+            base::TCFType,
+            string::CFString,
+        };
+
+        #[link(name = "CoreFoundation", kind = "framework")]
+        unsafe extern "C" {
+            fn CFLocaleCopyPreferredLanguages() -> CFArrayRef;
+        }
+
+        let ptr = unsafe { CFLocaleCopyPreferredLanguages() };
+        if !ptr.is_null() {
+            let array: CFArray<CFString> = unsafe { CFArray::wrap_under_create_rule(ptr) };
+            for item in array.iter() {
+                languages.push(item.to_string());
+            }
+        }
+    }
+    for key in ["LC_ALL", "LC_MESSAGES", "LANG"] {
+        if let Ok(value) = std::env::var(key) {
+            if !value.trim().is_empty() {
+                languages.push(value);
+            }
+        }
+    }
+    languages
 }
 
 fn format_placeholders(template: &str, values: &[(&str, &str)]) -> String {
@@ -316,5 +400,13 @@ mod tests {
         assert_eq!(locale.tag(), "en");
         locale.set("de").unwrap();
         assert_eq!(fs::read_to_string(target).unwrap(), "pl\n");
+    }
+
+    #[test]
+    fn preferred_os_languages_resolve_first_supported_locale() {
+        assert_eq!(resolve_preferred(["cs-CZ", "pl-PL.UTF-8", "en-US"]), "pl");
+        assert_eq!(resolve_preferred(["en-US", "pl-PL"]), "en");
+        assert_eq!(resolve_preferred(["C.UTF-8", "pl_PL.UTF-8"]), "pl");
+        assert_eq!(resolve_preferred::<[&str; 0], _>([]), "en");
     }
 }

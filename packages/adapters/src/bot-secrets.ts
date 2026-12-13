@@ -52,6 +52,7 @@ import {
 import { getLogger } from "@orkbot/logging";
 import { z } from "zod";
 import { combineSignals, redactConnectorPayload } from "./connector-safety.js";
+import { prepareOrganizationBotSecret } from "./organization-vault.js";
 import { organizationVaultPolicy } from "./organization-vault-policy.js";
 import type { RemoteTransportDependencies } from "./remote-mcp.js";
 import { createPrivateNetworkFetch, createSafeRemoteFetch } from "./remote-mcp.js";
@@ -218,7 +219,7 @@ type ReadableCredential = {
   updatedAt: Date;
 };
 
-const SECRET_ALREADY_SAVED = "A credential with this name is already saved";
+export const SECRET_ALREADY_SAVED = "A credential with this name is already saved";
 
 /** A create-only save found the name taken, by an earlier save or a concurrent one. */
 export function isSecretAlreadySaved(error: unknown): boolean {
@@ -717,9 +718,19 @@ export async function prepareBotSecret(input: {
   /** What people call the item and when to use it; left as they are when omitted. */
   title?: string;
   note?: string;
+  /** Fallback title applied when creating an untitled secret (e.g. a chat ask card's label). */
+  defaultTitle?: string;
 }) {
   const { prisma, secretStore, scope } = input;
-  await assertPersonalVaultWritable(prisma, scope);
+  if (!scope.vault && currentDbContext()) {
+    const policy = await organizationVaultPolicy(prisma, scope);
+    if (policy.kind === "shared") return prepareOrganizationBotSecret(input);
+    if (policy.kind === "unverified") {
+      throw new Error("Only organization administrators can manage the organization vault");
+    }
+  } else {
+    await assertPersonalVaultWritable(prisma, scope);
+  }
   const destination = normalizeSecretDestination(input.destination);
   const plaintext = validateBotSecretValue(destination, input.plaintext);
   await assertVaultInUse(prisma, scope);
@@ -772,8 +783,14 @@ export async function prepareBotSecret(input: {
       }
       if (current?.id !== existing?.id)
         throw Object.assign(new Error("Credential changed while saving; retry"), { code: "P2034" });
+      const titleUpdate =
+        input.title !== undefined
+          ? { title: input.title }
+          : !current && input.defaultTitle
+            ? { title: input.defaultTitle }
+            : {};
       const labelled = {
-        ...(input.title !== undefined ? { title: input.title } : {}),
+        ...titleUpdate,
         ...(input.note !== undefined ? { note: input.note } : {}),
       };
       // The site and the value change together; validate allowed another site only when replacing.
@@ -813,15 +830,15 @@ export function validateBotSecretValue(
 }
 
 export async function storeBotSecret(input: Parameters<typeof prepareBotSecret>[0]) {
-  return withTransactionRetry(async () => {
+  await withTransactionRetry(async () => {
     const prepared = await prepareBotSecret(input);
     return persistPreparedSecret(input.prisma, input.secretStore, prepared, () =>
       input.prisma.$transaction(async (tx) => {
         await prepared.store(tx);
-        return getBotSecretMetadata(tx, input.scope, input.destination.name);
       }),
     );
   });
+  return getBotSecretMetadata(input.prisma, input.scope, input.destination.name);
 }
 
 /** Save a generated login and the command variable holding its password together, or neither. */

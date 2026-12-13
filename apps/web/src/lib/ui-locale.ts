@@ -45,13 +45,25 @@ function readEnvDefault(env: { VITE_DEFAULT_UI_LOCALE?: string } | undefined): s
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
+function isExplicitlySupportedLocaleTag(raw: string): boolean {
+  const trimmed = raw.trim().toLowerCase().replace(/_/g, "-");
+  if (!trimmed) return false;
+  const primary = trimmed.split("-")[0];
+  return primary === "en" || normalizeUiLocale(trimmed) !== "en";
+}
+
 function readNavigatorLanguage(
   nav: Pick<Navigator, "language" | "languages"> | null | undefined,
 ): string | null {
   if (!nav) return null;
-  if (typeof nav.language === "string" && nav.language) return nav.language;
-  const first = nav.languages?.[0];
-  return typeof first === "string" && first ? first : null;
+  const candidates = [
+    ...(Array.isArray(nav.languages) ? nav.languages : []),
+    ...(typeof nav.language === "string" ? [nav.language] : []),
+  ]
+    .map((tag) => (typeof tag === "string" ? tag.trim() : ""))
+    .filter(Boolean);
+  if (candidates.length === 0) return null;
+  return candidates.find(isExplicitlySupportedLocaleTag) ?? candidates[0] ?? null;
 }
 
 export type ResolveUiLocaleOptions = {

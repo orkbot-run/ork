@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCurrentTimeInstruction } from "./current-time.js";
+import { formatCurrentTimeInstruction, formatUserLanguageInstruction } from "./current-time.js";
 
 describe("formatCurrentTimeInstruction", () => {
   it("anchors the present moment in UTC with the weekday and no sub-second noise", () => {
@@ -42,5 +42,20 @@ describe("formatCurrentTimeInstruction", () => {
     expect(match).not.toBeNull();
     const stamped = Date.parse(`${match![1]}Z`);
     expect(Math.abs(stamped - before)).toBeLessThan(5_000);
+  });
+});
+
+describe("formatUserLanguageInstruction", () => {
+  it("names the resolved app language for supported locales", () => {
+    expect(formatUserLanguageInstruction("pl")).toContain("User's app language: Polish (pl).");
+    expect(formatUserLanguageInstruction("pl-PL")).toContain("User's app language: Polish (pl).");
+    expect(formatUserLanguageInstruction("en")).toContain("User's app language: English (en).");
+  });
+
+  it("returns undefined for missing or unrecognized locales", () => {
+    expect(formatUserLanguageInstruction(null)).toBeUndefined();
+    expect(formatUserLanguageInstruction(undefined)).toBeUndefined();
+    expect(formatUserLanguageInstruction("")).toBeUndefined();
+    expect(formatUserLanguageInstruction("xx-UNKNOWN")).toBeUndefined();
   });
 });

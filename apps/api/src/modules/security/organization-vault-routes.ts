@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ork contributors
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
-import { OrganizationVault, organizationVaultPolicy } from "@orkbot/adapters";
+import { OrganizationVault, organizationVaultPolicy, pageUrlOrigin } from "@orkbot/adapters";
 import type { Actor } from "@orkbot/contracts";
 import { BotSecretAuth } from "@orkbot/contracts";
 import { recordSecurityEvent } from "@orkbot/db";
@@ -106,12 +106,17 @@ export function organizationVaultRoutes({ deps, authed }: RouterContext) {
       put: authed.organizationVault.put.handler(({ context, input }) =>
         guarded(async () => {
           const actor = await actorOf(context.actor);
+          const site = pageUrlOrigin(input.destination.origin, {
+            allowUserinfo: false,
+            maxLength: 2048,
+          });
+          const destination = site ? { ...input.destination, origin: site } : input.destination;
           if (input.value === undefined) {
             if (input.createOnly) throw new ORPCError("BAD_REQUEST");
-            await vault.relabel(actor, input);
+            await vault.relabel(actor, { ...input, destination });
           } else
             await vault.put(actor, {
-              destination: input.destination,
+              destination,
               plaintext: input.value,
               title: input.title,
               note: input.note,
