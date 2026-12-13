@@ -29,7 +29,7 @@ import {
   UserPlus,
   UserRound,
 } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { Organization } from "../lib/organizations";
 import { useSidebarUpdate } from "./DesktopUpdates";
 import { IconTooltip } from "./IconTooltip";
@@ -93,52 +93,44 @@ export function SidebarFooter({
   const { t } = useLingui();
   const update = useSidebarUpdate();
   const [failedImage, setFailedImage] = useState<string | null>(null);
-  const pillRef = useRef<HTMLButtonElement>(null);
-  const labelRef = useRef<HTMLSpanElement>(null);
-  const [markCount, setMarkCount] = useState(3);
-  useLayoutEffect(() => {
-    const pill = pillRef.current;
-    const label = labelRef.current;
-    if (!pill || !label || typeof ResizeObserver === "undefined") return;
-    const measure = () => {
-      const style = getComputedStyle(pill);
-      const available =
-        pill.clientWidth -
-        Number.parseFloat(style.paddingLeft) -
-        Number.parseFloat(style.paddingRight) -
-        label.scrollWidth -
-        Number.parseFloat(style.columnGap);
-      setMarkCount(sidebarMarkCount(available));
-    };
-    const observer = new ResizeObserver(measure);
-    observer.observe(pill);
-    observer.observe(label);
-    measure();
-    return () => observer.disconnect();
-  }, [mini, update.available]);
   return (
     <div
       data-testid="sidebar-footer"
-      className={`flex shrink-0 items-center gap-2 bg-transparent ${mini ? "flex-col px-1 py-2" : "px-2.5 py-3"}`}
+      className={`flex shrink-0 items-center gap-2 border-t border-sidebar-border bg-transparent ${mini ? "flex-col px-1 py-2.5" : "px-4 py-3"}`}
     >
       <Popover open={open} onOpenChange={onOpenChange}>
         <PopoverTrigger
           data-testid="user-menu-trigger"
           aria-label={t`Account menu for ${name}`}
-          className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full border border-border bg-sidebar-accent text-sm font-medium text-foreground outline-none hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring"
+          className={
+            mini
+              ? "grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-secondary text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              : "flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-0.5 text-start outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          }
         >
-          {image && failedImage !== image ? (
-            <img
-              src={image}
-              alt=""
-              className="size-full object-cover"
-              onError={() => setFailedImage(image)}
-            />
-          ) : initials ? (
-            initials
-          ) : (
-            <UserRound size={18} aria-hidden="true" />
-          )}
+          <span
+            className={
+              mini
+                ? "grid size-9 shrink-0 place-items-center overflow-hidden rounded-full"
+                : "grid size-7 shrink-0 place-items-center overflow-hidden rounded-full bg-secondary text-[11.5px] font-medium text-muted-foreground"
+            }
+          >
+            {image && failedImage !== image ? (
+              <img
+                src={image}
+                alt=""
+                className="size-full object-cover"
+                onError={() => setFailedImage(image)}
+              />
+            ) : initials ? (
+              initials
+            ) : (
+              <UserRound size={mini ? 18 : 15} aria-hidden="true" />
+            )}
+          </span>
+          {!mini ? (
+            <span className="min-w-0 truncate text-[14px] text-foreground/85">{name}</span>
+          ) : null}
         </PopoverTrigger>
         {open ? (
           <PopoverContent
@@ -176,16 +168,19 @@ export function SidebarFooter({
                 <div className="my-1 border-t border-border" />
               </>
             ) : null}
-            {mini || update.available ? (
-              <Button
-                variant="ghost"
-                className="h-9 w-full justify-start gap-2.5 font-normal"
-                onClick={onIntegrations}
-              >
-                <Plug className="text-muted-foreground" strokeWidth={1.75} />
+            <Button
+              variant="ghost"
+              className="h-9 w-full justify-start gap-2.5 font-normal"
+              onClick={onIntegrations}
+            >
+              <Plug className="text-muted-foreground" strokeWidth={1.75} />
+              <span className="min-w-0 flex-1 truncate text-start">
                 <Trans>Connect apps</Trans>
-              </Button>
-            ) : null}
+              </span>
+              {logos.length > 0 ? (
+                <AppMarkStack marks={logos.slice(0, 3)} ringClassName="ring-popover" />
+              ) : null}
+            </Button>
             <Button
               variant="ghost"
               className="h-9 w-full justify-start gap-2.5 font-normal"
@@ -291,22 +286,10 @@ export function SidebarFooter({
           </PopoverContent>
         ) : null}
       </Popover>
-      {!mini && !update.available ? (
-        <Button
-          variant="outline"
-          ref={pillRef}
-          onClick={onIntegrations}
-          className="h-9 min-w-0 flex-1 justify-between bg-sidebar-accent hover:border-foreground/30 hover:bg-sidebar-accent dark:hover:bg-sidebar-accent"
-        >
-          <span ref={labelRef} className="min-w-0 truncate">
-            <Trans>Connect apps</Trans>
-          </span>
-          <AppMarkStack marks={logos.slice(0, markCount)} ringClassName="ring-sidebar-accent" />
-        </Button>
-      ) : null}
       {update.available && !mini ? (
         <Button
-          className="h-9 min-w-0 flex-1 gap-2"
+          size="sm"
+          className="h-8 shrink-0 gap-1.5"
           aria-label={t`Install update`}
           disabled={update.busy}
           onClick={update.install}

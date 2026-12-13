@@ -8,7 +8,7 @@ import { Plus } from "lucide-react";
 import type { MouseEvent } from "react";
 import { IconTooltip } from "../../components/IconTooltip";
 
-export const WORKSPACE_RAIL_WIDTH = 60;
+export const WORKSPACE_RAIL_WIDTH = 68;
 
 export function WorkspaceRail({
   spaces,
@@ -39,7 +39,7 @@ export function WorkspaceRail({
     <nav
       aria-label={t`Workspaces`}
       data-testid="workspace-rail"
-      className="flex h-full shrink-0 flex-col items-center gap-2 border-e border-sidebar-border bg-sidebar px-1.5 pb-3 pt-12"
+      className="flex h-full shrink-0 flex-col items-center gap-2 border-e border-sidebar-border bg-sidebar px-1.5 pb-3 pt-13"
       style={{ width: WORKSPACE_RAIL_WIDTH }}
     >
       <div

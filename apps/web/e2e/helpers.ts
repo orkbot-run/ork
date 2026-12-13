@@ -121,21 +121,38 @@ export async function openIntegrationsAdd(page: Page, item: string) {
 export async function openBotPanelTab(page: Page, name: string) {
   const pill = page.getByTestId("bot-settings-trigger");
   const tab = page.getByTestId("bot-settings").getByRole("tab", { name, exact: true });
+  const settingsButton = page.getByTestId("bot-panel-settings-button");
+  const computerToggle = page.getByTestId("computer-panel-toggle");
   // A reloaded page restores its saved panel a moment after it draws, so a single pass can
   // race that restore; the sequence is retried until the tab shows.
   await expect(async () => {
-    if (!(await tab.isVisible())) {
-      // The pill closes whatever else the sidebar shows, such as a restored routine editor.
-      if ((await pill.getAttribute("aria-expanded")) === "true") {
-        await pill.click();
-        await expect(pill).toHaveAttribute("aria-expanded", "false", { timeout: 2_000 });
+    if (name === "Computer") {
+      if ((await computerToggle.getAttribute("aria-pressed")) !== "true") {
+        await computerToggle.click();
       }
-      await pill.click();
+      await expect(page.getByTestId("side-panel")).toHaveAttribute("data-panel", "computer", {
+        timeout: 2_000,
+      });
+      return;
+    }
+    if (!(await tab.isVisible())) {
+      if (await settingsButton.isVisible()) {
+        await settingsButton.click();
+      } else {
+        // The pill closes whatever else the sidebar shows, such as a restored routine editor.
+        if ((await pill.getAttribute("aria-expanded")) === "true") {
+          await pill.click();
+          await expect(pill).toHaveAttribute("aria-expanded", "false", { timeout: 2_000 });
+        }
+        await pill.click();
+      }
     }
     await expect(tab).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 20_000 });
-  await tab.click();
-  await expect(tab).toHaveAttribute("aria-selected", "true");
+  if (name !== "Computer") {
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+  }
 }
 
 /**

@@ -57,11 +57,11 @@ async function key(value: string) {
 }
 
 it("previews every drag position, commits an expanded width, and remembers it through mini mode", async () => {
-  await pointer("pointerdown", 316);
+  await pointer("pointerdown", 296);
   await pointer("pointermove", 400);
   expect(current.width).toBe(400);
   expect(current.resizing).toBe(true);
-  expect(readBotsSidebarWidth("user")).toBe(316);
+  expect(readBotsSidebarWidth("user")).toBe(296);
   await pointer("pointerup", 400);
   expect(current.resizing).toBe(false);
   expect(readBotsSidebarWidth("user")).toBe(400);
@@ -72,7 +72,7 @@ it("previews every drag position, commits an expanded width, and remembers it th
 });
 
 it("snaps a narrow drag to mini and expands a mini drag to the expanded minimum", async () => {
-  await pointer("pointerdown", 316);
+  await pointer("pointerdown", 296);
   await pointer("pointermove", 130);
   expect(current.width).toBe(72);
   expect(host.querySelector("hr")?.getAttribute("data-collapsed")).toBe("true");
@@ -85,19 +85,19 @@ it("snaps a narrow drag to mini and expands a mini drag to the expanded minimum"
 });
 
 it("cancels a drag without changing its saved width", async () => {
-  await pointer("pointerdown", 316);
+  await pointer("pointerdown", 296);
   await pointer("pointermove", 450);
   await pointer("pointercancel", 450);
-  expect(current.width).toBe(316);
-  expect(readBotsSidebarWidth("user")).toBe(316);
+  expect(current.width).toBe(296);
+  expect(readBotsSidebarWidth("user")).toBe(296);
   expect(current.resizing).toBe(false);
 });
 
 it("resizes pointer and keyboard gestures in the visual direction for RTL", async () => {
   document.documentElement.dir = "rtl";
   await key("ArrowLeft");
-  expect(current.width).toBe(348);
-  await pointer("pointerdown", 852);
+  expect(current.width).toBe(328);
+  await pointer("pointerdown", 872);
   await pointer("pointermove", 800);
   await pointer("pointerup", 800);
   expect(current.width).toBe(400);
@@ -121,15 +121,15 @@ it("limits the sidebar on viewport resize without discarding the preferred width
   await act(async () => window.dispatchEvent(new Event("resize")));
   expect(current.width).toBe(480);
   await act(async () => root.render(<Harness userId="another-user" />));
-  expect(current.width).toBe(316);
+  expect(current.width).toBe(296);
 });
 
 it("does not treat a drag back to its starting point as a toggle", async () => {
-  await pointer("pointerdown", 316);
+  await pointer("pointerdown", 296);
   await pointer("pointermove", 400);
-  await pointer("pointermove", 316);
-  await pointer("pointerup", 316);
-  expect(current.width).toBe(316);
+  await pointer("pointermove", 296);
+  await pointer("pointerup", 296);
+  expect(current.width).toBe(296);
   expect(host.querySelector("hr")?.getAttribute("data-collapsed")).toBe("false");
 });
 
@@ -151,7 +151,7 @@ it.each(["ltr", "rtl"])("snaps layout and width together while held (%s)", async
     expect(current.width).toBe(expectedWidth);
     expect(host.querySelector("hr")?.getAttribute("data-collapsed")).toBe(String(expectedMini));
     expect(commitCollapsed).not.toHaveBeenCalled();
-    expect(readBotsSidebarWidth("user")).toBe(316);
+    expect(readBotsSidebarWidth("user")).toBe(296);
   }
   await pointer("pointerup", physicalX(260));
   expect(commitCollapsed).toHaveBeenLastCalledWith(false);
@@ -159,11 +159,11 @@ it.each(["ltr", "rtl"])("snaps layout and width together while held (%s)", async
 });
 
 it("restores the starting mode and width when a snap is cancelled or capture is lost", async () => {
-  await pointer("pointerdown", 316);
+  await pointer("pointerdown", 296);
   await pointer("pointermove", 120);
   expect(current.width).toBe(72);
   await pointer("pointercancel", 120);
-  expect(current.width).toBe(316);
+  expect(current.width).toBe(296);
   expect(host.querySelector("hr")?.getAttribute("data-collapsed")).toBe("false");
   expect(commitCollapsed).not.toHaveBeenCalled();
   await key("Home");
@@ -175,5 +175,5 @@ it("restores the starting mode and width when a snap is cancelled or capture is 
   expect(current.width).toBe(72);
   expect(host.querySelector("hr")?.getAttribute("data-collapsed")).toBe("true");
   expect(commitCollapsed).not.toHaveBeenCalled();
-  expect(readBotsSidebarWidth("user")).toBe(316);
+  expect(readBotsSidebarWidth("user")).toBe(296);
 });

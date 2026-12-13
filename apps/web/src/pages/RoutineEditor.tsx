@@ -271,20 +271,6 @@ export function RoutineList({
   const { t } = useLingui();
   return (
     <div>
-      {canManageWorkspace ? (
-        <div className="mb-2 flex justify-end">
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            data-testid="routine-create-button"
-            aria-label={t`Create Routine`}
-            title={t`Create Routine`}
-            onClick={onCreate}
-          >
-            <Plus strokeWidth={1.9} />
-          </Button>
-        </div>
-      ) : null}
       {routines.map((routine) => (
         <RoutineListRow
           key={routine.id}
@@ -295,6 +281,17 @@ export function RoutineList({
           onStop={onStop}
         />
       ))}
+      {canManageWorkspace ? (
+        <button
+          type="button"
+          data-testid="routine-create-button"
+          aria-label={t`Create Routine`}
+          onClick={onCreate}
+          className="mt-1 flex w-full items-center rounded-[11px] px-2.5 py-2.5 text-start text-[14.5px] text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
+        >
+          <Trans>+ New routine</Trans>
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -315,30 +312,27 @@ function RoutineListRow({
   const { i18n } = useLingui();
   const scheduleLabels = cronLabels(i18n.locale);
   return (
-    <div className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2.5 hover:bg-accent">
+    <div className="flex w-full items-center gap-2 rounded-[11px] px-2.5 py-2.5 transition-colors hover:bg-sidebar-accent">
       <button
         type="button"
         onClick={onOpen}
         className="flex min-w-0 flex-1 items-center gap-3 text-start"
       >
-        <span className="grid h-5 w-5 place-items-center">
+        <span className="grid h-5 w-5 shrink-0 place-items-center">
           {routine.active ? (
-            <Clock size={16} strokeWidth={1.6} className="text-success" aria-hidden />
+            <Clock size={15} strokeWidth={1.7} className="text-warning" aria-hidden />
           ) : (
-            <Pause size={14} className="text-muted-foreground" />
+            <Pause size={14} className="text-muted-foreground" aria-hidden />
           )}
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[14.5px] font-medium text-foreground" dir="auto">
-            {routine.name}
-          </span>
-          <span className="flex min-w-0 gap-2 text-[12.5px] text-muted-foreground/80">
-            <span className="truncate">{routineTriggerSummary(routine, scheduleLabels)}</span>
-            {routine.modelProvider && routine.modelId ? (
-              <span className="truncate">{routine.modelId}</span>
-            ) : null}
-          </span>
+        <span className="min-w-0 flex-1 truncate text-[14.5px] text-foreground" dir="auto">
+          {routine.name}
         </span>
+        {!running ? (
+          <span className="max-w-[45%] shrink-0 truncate text-[13px] text-faint-foreground">
+            {routineTriggerSummary(routine, scheduleLabels)}
+          </span>
+        ) : null}
       </button>
       {running ? (
         <>

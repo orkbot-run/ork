@@ -144,7 +144,7 @@ export function ShellSidebar({
         inert={mobileOpen ? undefined : true}
         tabIndex={mobileOpen ? undefined : -1}
         onClick={() => setMobileOpen(false)}
-        className={`absolute inset-y-0 end-0 start-[min(calc(100%-48px),316px)] z-30 bg-overlay transition-opacity duration-150 ease-out motion-reduce:transition-none md:hidden ${
+        className={`absolute inset-y-0 end-0 start-[min(calc(100%-48px),296px)] z-30 bg-overlay transition-opacity duration-150 ease-out motion-reduce:transition-none md:hidden ${
           mobileOpen ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
       />
@@ -158,7 +158,7 @@ export function ShellSidebar({
         data-collapsed={collapsed ? "true" : "false"}
         className={
           isMobile
-            ? `absolute inset-y-0 start-0 z-40 flex w-[calc(100%-48px)] max-w-[316px] shrink-0 flex-col border-e border-sidebar-border bg-sidebar transition-transform duration-200 ease-out motion-reduce:transition-none ${mobileOpen ? "translate-x-0" : "-translate-x-full rtl:translate-x-full"}`
+            ? `absolute inset-y-0 start-0 z-40 flex w-[calc(100%-48px)] max-w-[296px] shrink-0 flex-col border-e border-sidebar-border bg-sidebar transition-transform duration-200 ease-out motion-reduce:transition-none ${mobileOpen ? "translate-x-0" : "-translate-x-full rtl:translate-x-full"}`
             : "h-full overflow-hidden border-sidebar-border"
         }
       >
@@ -167,6 +167,7 @@ export function ShellSidebar({
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <SidebarHeader
               mini={mini}
+              hasWorkspaceRail={Boolean(workspaceRail)}
               createMenuOpen={createMenuOpen}
               setCreateMenuOpen={setCreateMenuOpen}
               activityMode={activityMode}
@@ -195,18 +196,13 @@ export function ShellSidebar({
               setCreateBotOpen={setCreateBotOpen}
               canManageWorkspace={canManageWorkspace}
             />
-            {mini ||
-            !(
-              searchOpen ||
-              query ||
-              (activityMode && (activityFilterCount > 0 || activityFiltersExpanded))
-            ) ? null : (
+            {mini ? null : (
               <InputGroup
                 data-testid="sidebar-search"
-                className="mx-3 mb-3 w-auto rounded-xl border border-sidebar-border bg-card text-muted-foreground focus-within:border-ring dark:bg-input"
+                className="mx-3 mb-2.5 h-9 w-auto rounded-[10px] border border-sidebar-border bg-secondary text-[13.5px] text-muted-foreground focus-within:border-ring"
               >
                 <InputGroupAddon>
-                  <Search size={16} strokeWidth={1.8} aria-hidden="true" />
+                  <Search size={14.5} strokeWidth={1.8} aria-hidden="true" />
                 </InputGroupAddon>
                 <InputGroupInput
                   value={activityMode ? activityFilters.query : query}
@@ -230,6 +226,7 @@ export function ShellSidebar({
                   aria-label={activityMode ? t`Search runs` : t`Search`}
                   autoComplete="off"
                   name="sidebar-search"
+                  className="text-[13.5px] placeholder:text-faint-foreground"
                 />
                 {activityMode ? (
                   <InputGroupAddon align="inline-end">
@@ -258,7 +255,7 @@ export function ShellSidebar({
               <div
                 ref={scrollRef}
                 data-testid="sidebar-scroll"
-                className="rk-scroll scroll-fade-y scroll-fade-12 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-3"
+                className="rk-scroll scroll-fade-y scroll-fade-12 overscroll-contain flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-3"
               >
                 {showSpaceSearch && !mini ? (
                   <SpaceSearchResults

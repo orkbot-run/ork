@@ -7,6 +7,7 @@ import {
   rightPanelStorageKey,
   writeRightPanelState,
 } from "../../lib/right-panel-state";
+import { safeLocalStorage } from "../../lib/storage";
 
 /** The panel beside the chat. Each chat remembers its own; see `useRightPanelRestore`. */
 export function useRightPanel({
@@ -133,8 +134,17 @@ export function useRightPanelRestore({
         return;
       }
       explicitPanelTarget.current = null;
-      // Each chat opens with its own saved panel, closed unless the user left it open there.
-      pendingPanelRestore.current = readRightPanelState(panelStorageKey);
+      // Each chat opens with its own saved panel; desktop bot chats default to the computer inspector.
+      let hasSaved = false;
+      try {
+        hasSaved = safeLocalStorage.getItem(panelStorageKey) !== null;
+      } catch {
+        hasSaved = false;
+      }
+      pendingPanelRestore.current =
+        !hasSaved && !inGroup && typeof window !== "undefined" && window.innerWidth >= 1024
+          ? { panel: "computer" }
+          : readRightPanelState(panelStorageKey);
     }
     const saved = pendingPanelRestore.current;
     if (!saved) return;

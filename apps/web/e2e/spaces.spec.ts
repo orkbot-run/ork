@@ -14,10 +14,7 @@ test("a new space creates its own bot, is renamed, and is deleted with its bots"
   const { spaceId: personalSpaceId } = await rpc<{ spaceId: string }>(page, "me", {});
 
   const sidebar = page.locator("aside").first();
-  await page
-    .getByRole("navigation", { name: "Workspaces" })
-    .getByRole("button", { name: "Create workspace" })
-    .click();
+  await openNewSpace(page);
   const dialog = page.getByRole("dialog", { name: "New space" });
   const name = dialog.getByLabel("Name");
   await name.fill("Typo space");

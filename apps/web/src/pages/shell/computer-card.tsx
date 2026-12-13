@@ -23,8 +23,7 @@ type ComputerCardProps = {
   onRefresh: () => Promise<void>;
 };
 
-const cardClass =
-  "w-[340px] max-w-full rounded-[18px] border border-border bg-muted px-[18px] py-4";
+const cardClass = "w-[min(100%,460px)] max-w-full rounded-[18px] bg-card px-4 py-3.5";
 const bodyClass = "my-2.5 text-[14.5px] leading-[1.5] text-foreground/75";
 
 function requestError(error: unknown) {
@@ -101,7 +100,7 @@ export function ComputerCard({
     </div>
   );
   const title = (
-    <span className="text-[15px] font-medium text-foreground">
+    <span className="text-[15px] font-semibold text-foreground">
       <Trans>Computer</Trans>
     </span>
   );
@@ -109,9 +108,17 @@ export function ComputerCard({
     return (
       <article data-testid="computer-card" className={cardClass}>
         <details>
-          <summary className="cursor-pointer text-muted-foreground">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
             {title}
-            <span className="ml-3 text-[13px]">{state === "Done" ? t`Done` : t`Skipped`}</span>
+            <span
+              className={
+                state === "Done"
+                  ? "rounded-full bg-success/15 px-2.5 py-0.5 text-[13px] font-medium text-success"
+                  : "rounded-full bg-secondary px-2.5 py-0.5 text-[13px] text-muted-foreground"
+              }
+            >
+              {state === "Done" ? t`Done` : t`Skipped`}
+            </span>
           </summary>
           {originalText}
         </details>

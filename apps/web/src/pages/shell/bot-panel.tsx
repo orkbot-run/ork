@@ -43,7 +43,16 @@ import {
   Toggle,
 } from "@orkbot/ui-web";
 import { useQuery } from "@tanstack/react-query";
-import { Download, FileText, Monitor, Repeat2, Settings, Video, X } from "lucide-react";
+import {
+  ChevronLeft,
+  Download,
+  FileText,
+  Monitor,
+  Repeat2,
+  Settings,
+  Video,
+  X,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { Suspense, useEffect, useId, useRef, useState } from "react";
 import { ErrorBoundary, SectionLoadFailed } from "../../components/ErrorBoundary";
@@ -555,6 +564,36 @@ export function BotSettings({
     return saveQueueRef.current;
   }
 
+  if (tab === "computer") {
+    return (
+      <div data-testid="bot-settings" className="min-w-0">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <span className="min-w-0 truncate text-[13.5px] text-muted-foreground" dir="auto">
+            {t`${name}’s computer`}
+          </span>
+          <div className="flex shrink-0 items-center gap-1 text-muted-foreground">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t`Bot settings`}
+              data-testid="bot-panel-settings-button"
+              onClick={() => onTabChange?.("settings")}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              <Settings size={16} strokeWidth={1.6} aria-hidden="true" />
+            </Button>
+            {headerActions}
+          </div>
+        </div>
+        {computer}
+        <div className="mt-7 mb-2.5 text-[14px] text-muted-foreground">
+          <Trans>Routines</Trans>
+        </div>
+        {routines}
+      </div>
+    );
+  }
+
   return (
     <div data-testid="bot-settings" className="min-w-0">
       <div
@@ -613,8 +652,21 @@ export function BotSettings({
             </span>
           )}
         </div>
-        {headerActions ? (
-          <div className="flex shrink-0 items-center gap-0.5 self-start">{headerActions}</div>
+        {onTabChange || headerActions ? (
+          <div className="flex shrink-0 items-center gap-0.5 self-start">
+            {onTabChange ? (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t`Back to computer`}
+                onClick={() => onTabChange("computer")}
+                className="shrink-0 text-muted-foreground hover:text-foreground"
+              >
+                <ChevronLeft size={17} strokeWidth={1.8} aria-hidden="true" />
+              </Button>
+            ) : null}
+            {headerActions}
+          </div>
         ) : null}
       </div>
       <Tabs value={tab} onValueChange={(next) => onTabChange?.(next as BotPanelTab)}>

@@ -283,6 +283,10 @@ msgstr "Opcje {name}"
 msgid "{name} stopped"
 msgstr "{name}: zatrzymano"
 
+#: src/pages/shell/bot-panel.tsx
+msgid "{name}’s computer"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/run-error.ts
 msgid "{provider} can't run this model."
@@ -439,6 +443,10 @@ msgstr "@{0}"
 #: src/components/ModelCredits.tsx
 msgid "/ month"
 msgstr "/ miesiąc"
+
+#: src/pages/RoutineEditor.tsx
+msgid "+ New routine"
+msgstr ""
 
 #: src/pages/BotContextMenu.tsx
 msgid "1 hour"
@@ -1241,6 +1249,10 @@ msgstr "Wstecz lub dalej"
 msgid "Back to chat"
 msgstr "Wróć do czatu"
 
+#: src/pages/shell/bot-panel.tsx
+msgid "Back to computer"
+msgstr ""
+
 #: src/pages/PluginsOverlay.tsx
 msgid "Back to integrations"
 msgstr "Wróć do integracji"
@@ -1352,6 +1364,10 @@ msgstr "Ekran bota"
 #: src/pages/shell/computer-panel.tsx
 msgid "Bot screen preview"
 msgstr "Podgląd ekranu bota"
+
+#: src/pages/shell/bot-panel.tsx
+msgid "Bot settings"
+msgstr ""
 
 #: src/pages/RoutineEditor.tsx
 msgid "Bot's model"
@@ -8045,6 +8061,7 @@ msgstr "Tabela"
 
 #: src/pages/shell/computer-card.tsx
 #: src/pages/shell/computer-overlay.tsx
+#: src/pages/shell/computer-panel.tsx
 msgid "Take control"
 msgstr "Przejmij sterowanie"
 
@@ -8447,6 +8464,14 @@ msgstr "Do:"
 #: src/pages/UsageSettingsPanel.tsx
 msgid "Today"
 msgstr "Dzisiaj"
+
+#: src/pages/shell/chat-header.tsx
+msgid "Toggle computer panel"
+msgstr ""
+
+#: src/pages/shell/chat-header.tsx
+msgid "Toggle group panel"
+msgstr ""
 
 #: src/pages/shell/keyboard-shortcuts-dialog.tsx
 msgid "Toggle sidebar"

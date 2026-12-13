@@ -111,7 +111,7 @@ function ComputerPreview({
       <div
         data-testid="computer-preview"
         data-state="idle"
-        className="flex flex-col items-center gap-3 rounded-[14px] bg-muted/50 px-6 py-7"
+        className="flex aspect-[16/10] flex-col items-center justify-center gap-2.5 rounded-[14px] border border-sidebar-border bg-secondary px-6"
       >
         <div className="relative">
           <BotAvatar
@@ -150,7 +150,7 @@ function ComputerPreview({
     <div>
       <div
         data-testid="computer-preview"
-        className={`group relative rounded-[14px] bg-background ${
+        className={`group relative rounded-[14px] bg-secondary ${
           showingRecoveryHint ? "" : "aspect-[16/10] overflow-hidden"
         }`}
       >
@@ -224,6 +224,18 @@ function ComputerPreview({
           </button>
         ) : null}
       </div>
+      {canOpen && !computerOpen ? (
+        <div className="mt-2.5 flex items-center justify-end gap-3 text-[13.5px] text-muted-foreground">
+          <button
+            type="button"
+            data-testid="computer-take-control"
+            onClick={onOpen}
+            className="rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <Trans>Take control</Trans>
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

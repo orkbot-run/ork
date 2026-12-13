@@ -68,7 +68,7 @@ export function TimeSeparator({ createdAt, locale }: { createdAt: string; locale
   return (
     <h3
       data-testid="time-separator"
-      className="my-3 select-none text-center text-xs font-normal text-muted-foreground"
+      className="my-2 py-1 select-none text-center text-[12.5px] font-normal text-faint-foreground"
     >
       {formatTimeSeparator(createdAt, locale, { today: t`Today`, yesterday: t`Yesterday` })}
     </h3>

@@ -5,13 +5,13 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Bot, Group, ThreadSnapshot } from "@orkbot/contracts";
 import { BotAvatar, Button, GroupAvatar } from "@orkbot/ui-web";
-import { Gift, Menu, PanelRight, Phone } from "lucide-react";
+import { Gift, Menu, Monitor, Phone } from "lucide-react";
 import { useState } from "react";
 import { IconTooltip } from "../../components/IconTooltip";
 import { InviteDialog } from "../../components/InviteDialog";
 import { useBilling } from "../../components/SubscriptionGate";
 
-/** The floating header over the transcript: navigation, the chat's name, call and invite. */
+/** The docked header above the transcript: navigation, the chat's name, call, invite, and inspector toggle. */
 export function ChatHeader({
   inGroup,
   active,
@@ -21,8 +21,10 @@ export function ChatHeader({
   voiceReady,
   inCall,
   panelOpen,
+  computerPanelOpen,
   onOpenNavigation,
   onTogglePanel,
+  onOpenSettings,
   onCall,
 }: {
   inGroup: boolean;
@@ -34,71 +36,70 @@ export function ChatHeader({
   voiceReady: boolean;
   inCall: boolean;
   panelOpen: boolean;
+  computerPanelOpen?: boolean;
   onOpenNavigation: () => void;
   onTogglePanel: () => void;
+  onOpenSettings?: () => void;
   onCall: (bot: Bot) => void;
 }) {
   const { t } = useLingui();
   const referral = useBilling().status?.referral;
   const [inviteOpen, setInviteOpen] = useState(false);
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-0 z-10 grid grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-2 px-3 py-[13px] md:px-[22px] [&_button]:pointer-events-auto">
-      <div className="flex items-center">
+    <div className="app-drag flex shrink-0 items-center justify-between gap-4 border-b border-sidebar-border bg-background px-4 py-3.5 md:px-5">
+      <div className="flex min-w-0 items-center gap-2.5">
         <Button
-          variant="floating"
-          size="icon-lg"
+          variant="ghost"
+          size="icon-sm"
           aria-label={t`Open navigation`}
           onClick={onOpenNavigation}
-          className="app-no-drag rounded-xl md:hidden"
+          className="app-no-drag size-8 rounded-lg bg-secondary text-muted-foreground hover:bg-accent hover:text-foreground md:hidden"
         >
           <Menu strokeWidth={1.7} className="size-[19px]" />
         </Button>
-      </div>
-      <Button
-        variant="floating"
-        data-testid="bot-settings-trigger"
-        aria-expanded={panelOpen}
-        onClick={onTogglePanel}
-        className="app-no-drag h-auto min-w-0 gap-2 rounded-xl py-1.5 ps-2 pe-2.5 aria-expanded:border-ring/45 aria-expanded:bg-accent"
-      >
-        {inGroup ? (
-          <GroupAvatar members={activeSnapshot?.members ?? activeGroup?.members ?? []} size={26} />
-        ) : active ? (
-          <BotAvatar
-            avatarSet={active.avatarSet}
-            color={active.color}
-            identity={active.id}
-            avatarSeed={active.avatarSeed}
-            size={26}
-            status={active.status}
-          />
-        ) : null}
-        <span className="min-w-0">
-          <span className="block truncate text-sm font-semibold text-foreground" dir="auto">
-            {inGroup
-              ? (activeGroup?.name ?? activeSnapshot?.groupName ?? t`Group`)
-              : (active?.name ?? t`Select a bot`)}
-          </span>
-        </span>
-        <span
-          aria-hidden="true"
-          className="@min-[32rem]/chat:flex ms-1 hidden border-s border-border ps-2 text-muted-foreground"
+        <button
+          type="button"
+          data-testid="bot-settings-trigger"
+          aria-expanded={panelOpen}
+          onClick={onOpenSettings ?? onTogglePanel}
+          className="app-no-drag flex min-w-0 items-center gap-2.5 rounded-lg py-0.5 pe-1.5 text-start transition-colors hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          <PanelRight className="size-4" strokeWidth={1.7} />
-        </span>
-      </Button>
-      <div className="flex items-center justify-self-end gap-2">
+          {inGroup ? (
+            <GroupAvatar
+              members={activeSnapshot?.members ?? activeGroup?.members ?? []}
+              size={28}
+            />
+          ) : active ? (
+            <BotAvatar
+              avatarSet={active.avatarSet}
+              color={active.color}
+              identity={active.id}
+              avatarSeed={active.avatarSeed}
+              size={28}
+              status={active.status}
+            />
+          ) : null}
+          <span className="min-w-0">
+            <span className="block truncate text-[15.5px] font-medium text-foreground" dir="auto">
+              {inGroup
+                ? (activeGroup?.name ?? activeSnapshot?.groupName ?? t`Group`)
+                : (active?.name ?? t`Select a bot`)}
+            </span>
+          </span>
+        </button>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
         {phoneCallsEnabled && !inGroup && active ? (
           <IconTooltip label={inCall ? t`Open call` : t`Call`}>
             <Button
-              variant="floating"
-              size="icon-lg"
+              variant="ghost"
+              size="icon-sm"
               data-testid="call-button"
               aria-label={inCall ? t`Open call` : t`Call`}
               onClick={() => onCall(active)}
               data-active={inCall ? "" : undefined}
               data-voice-ready={voiceReady ? "" : undefined}
-              className="app-no-drag rounded-xl"
+              className="app-no-drag h-7 w-8 rounded-lg bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
             >
               <Phone strokeWidth={1.6} className="size-[17px]" />
             </Button>
@@ -107,16 +108,28 @@ export function ChatHeader({
         {referral && !inGroup && active ? (
           <IconTooltip label={t`Invite a friend`}>
             <Button
-              variant="floating"
-              size="icon-lg"
+              variant="ghost"
+              size="icon-sm"
               aria-label={t`Invite a friend`}
               onClick={() => setInviteOpen(true)}
-              className="app-no-drag rounded-xl"
+              className="app-no-drag h-7 w-8 rounded-lg bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
             >
               <Gift strokeWidth={1.6} className="size-[17px]" />
             </Button>
           </IconTooltip>
         ) : null}
+        <IconTooltip label={inGroup ? t`Toggle group panel` : t`Toggle computer panel`}>
+          <button
+            type="button"
+            data-testid="computer-panel-toggle"
+            aria-label={inGroup ? t`Toggle group panel` : t`Toggle computer panel`}
+            aria-pressed={computerPanelOpen ?? panelOpen}
+            onClick={onTogglePanel}
+            className="app-no-drag grid h-7 w-8 place-items-center rounded-lg bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <Monitor className="size-[17px]" strokeWidth={1.6} aria-hidden="true" />
+          </button>
+        </IconTooltip>
       </div>
       {referral ? (
         <InviteDialog referral={referral} open={inviteOpen} onOpenChange={setInviteOpen} />

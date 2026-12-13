@@ -447,7 +447,7 @@ export function SidebarRoster({
                           ? "mx-auto size-12 justify-center rounded-xl"
                           : compact
                             ? "w-full min-h-11 gap-2 rounded-xl px-2.5 py-1.5"
-                            : "w-full gap-3 rounded-xl px-2.5 py-[10px]"
+                            : "w-full gap-[11px] rounded-[11px] p-2.5"
                       } text-start transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring motion-reduce:transition-none ${
                         quickAccess
                           ? "md:h-full md:min-h-24 md:flex-col md:justify-start md:gap-2 md:rounded-2xl md:px-1.5 md:py-3 md:text-center"
@@ -455,7 +455,7 @@ export function SidebarRoster({
                       } ${canManageWorkspace && item.kind === "bot" ? "cursor-grab active:cursor-grabbing" : ""} ${
                         selected || rosterDropKey === rowDropKey
                           ? `bg-sidebar-accent ${quickAccess ? "md:ring-1 md:ring-inset md:ring-sidebar-border" : ""}`
-                          : `group-hover/row:bg-accent ${quickAccess ? "md:bg-card/60 md:hover:bg-sidebar-accent" : ""}`
+                          : `group-hover/row:bg-sidebar-accent/70 ${quickAccess ? "md:bg-card/60 md:hover:bg-sidebar-accent" : ""}`
                       }`}
                     >
                       {mini ? (
@@ -507,7 +507,7 @@ export function SidebarRoster({
                           className={`min-w-0 flex-1 ${quickAccess ? "md:w-full md:flex-none" : ""}`}
                         >
                           <div
-                            className={`flex items-center justify-between gap-1.5 ${quickAccess ? "md:justify-center" : ""}`}
+                            className={`flex items-baseline justify-between gap-1.5 ${quickAccess ? "md:justify-center" : ""}`}
                           >
                             <div
                               className={`flex min-w-0 items-center gap-1.5 overflow-hidden ${quickAccess ? "md:justify-center" : ""}`}
@@ -515,7 +515,7 @@ export function SidebarRoster({
                               <span
                                 dir="auto"
                                 data-roster-bot-name={item.kind === "bot" ? "" : undefined}
-                                className={`max-w-full shrink-0 truncate text-body2 text-foreground ${
+                                className={`max-w-full shrink-0 truncate text-[14.5px] leading-5 text-foreground ${
                                   item.chat.unread ? "font-semibold" : "font-medium"
                                 }`}
                               >
@@ -538,7 +538,7 @@ export function SidebarRoster({
                               {!compact ? (
                                 <span
                                   data-roster-time
-                                  className={`text-label text-faint-foreground tabular-nums ${quickAccess ? "md:hidden" : ""}`}
+                                  className={`text-[12px] leading-4 text-faint-foreground tabular-nums ${quickAccess ? "md:hidden" : ""}`}
                                 >
                                   {formatRosterTime(item.chat.updatedAt)}
                                 </span>
@@ -578,11 +578,11 @@ export function SidebarRoster({
                               dir="auto"
                               data-roster-status={workStatusLabel ? status : undefined}
                               data-roster-preview={!workStatusLabel ? "true" : undefined}
-                              className={`mt-1 truncate text-label ${quickAccess && !workStatusLabel ? "md:hidden" : ""} ${
+                              className={`mt-0.5 truncate text-[13px] leading-[18px] ${quickAccess && !workStatusLabel ? "md:hidden" : ""} ${
                                 workStatusLabel
                                   ? "font-medium text-muted-foreground"
                                   : item.chat.unread
-                                    ? "font-medium text-foreground/75"
+                                    ? "font-medium text-foreground/80"
                                     : "text-muted-foreground"
                               }`}
                             >

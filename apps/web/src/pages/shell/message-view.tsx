@@ -295,7 +295,7 @@ export const MessageView = memo(function MessageView({
           <div className="flex w-fit max-w-full justify-start [@media(hover:none)]:w-full">
             <div
               data-testid="message-bot-bubble"
-              className="max-w-full space-y-2.5 rounded-[20px] bg-muted px-[18px] py-3 text-body1 text-foreground"
+              className="max-w-full space-y-2.5 rounded-[18px] bg-card px-4 py-[11px] text-body1 leading-[1.5] text-foreground"
               dir="auto"
             >
               {visibleNarrationBlocks.map((block, i) => {
@@ -461,7 +461,7 @@ export const MessageView = memo(function MessageView({
               >
                 <div
                   data-testid="message-bot-bubble"
-                  className="max-w-full rounded-[20px] bg-muted px-[18px] py-3 text-body1 text-foreground"
+                  className="max-w-full rounded-[18px] bg-card px-4 py-[11px] text-body1 leading-[1.5] text-foreground"
                   dir="auto"
                 >
                   <ChatMarkdown streaming renderMention={renderMention} onOpenPage={openPage}>
@@ -601,7 +601,7 @@ export const MessageView = memo(function MessageView({
                   data-quote-message-id={quoteMessageId}
                   className={cn(
                     isTeammate
-                      ? "max-w-full rounded-[20px] border border-border/70 bg-card px-[18px] py-3 text-body1 text-foreground whitespace-pre-wrap wrap-anywhere"
+                      ? "max-w-full rounded-[18px] border border-border/70 bg-card px-4 py-[11px] text-body1 leading-[1.5] text-foreground whitespace-pre-wrap wrap-anywhere"
                       : cn(CHAT_USER_TEXT_SURFACE, "whitespace-pre-wrap wrap-anywhere"),
                   )}
                   dir="auto"

@@ -3,22 +3,22 @@
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
-  --background: #0a0a0a;
+  --background: #0b0b0c;
   --dialog: #161616;
   --foreground: #f5f5f5;
-  --card: #232323;
+  --card: #1c1c1f;
   --card-foreground: #f5f5f5;
-  --popover: #232323;
+  --popover: #1c1c1f;
   --popover-foreground: #f5f5f5;
   --glass-fill: #2c2c2e;
   --glass-stroke: #fcfcfc26;
-  --primary: #f5f5f5;
-  --primary-foreground: #121212;
+  --primary: #f1f1ef;
+  --primary-foreground: #1a1a1a;
   --secondary: #f5f5f50a;
   --secondary-foreground: #f5f5f5;
-  --chat-user: #3e3e3e;
-  --chat-user-foreground: #f5f5f5;
-  --muted: #232323;
+  --chat-user: #f1f1ef;
+  --chat-user-foreground: #1a1a1a;
+  --muted: #1c1c1f;
   --muted-foreground: #f5f5f5a8;
   --faint-foreground: #f5f5f58a;
   --accent: #f5f5f51a;
@@ -29,10 +29,10 @@
   --border: #f5f5f51a;
   --input: #f5f5f538;
   --ring: #1884fc;
-  --sidebar: #0a0a0a;
+  --sidebar: #0b0b0c;
   --sidebar-foreground: #f5f5f5;
-  --sidebar-border: #f5f5f50f;
-  --sidebar-accent: #f5f5f514;
+  --sidebar-border: #f5f5f512;
+  --sidebar-accent: #f5f5f50f;
   --sidebar-accent-foreground: #f5f5f5;
   --link: #4d9bff;
   --favicon-plate: #ffffff;
@@ -52,7 +52,7 @@
   --page-tile: #343434;
   --page-tile-edge: #414141;
   --page-tile-line: #626262;
-  --primary-hover: #dbdbdb;
+  --primary-hover: #dfdfdc;
   --primary-disabled: #f5f5f521;
   --radius: 0.75rem;
 }

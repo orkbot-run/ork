@@ -17,7 +17,6 @@ import {
   answerableAskMessageIds,
   canConfigureComputers,
   channelMessageSender,
-  chatUserBubbleColors,
   dismissableAskMessageIds,
   foldPeerReplies,
   groupBotsForSidebar,
@@ -223,7 +222,7 @@ function SpaceShell() {
   );
   const rightPanel = useRightPanel({ searchParams, setSearchParams });
   const { panel, setPanel, modelFocusRequest, setModelFocusRequest } = rightPanel;
-  const lastBotTab = useRef<Panel>("routines");
+  const lastBotTab = useRef<Panel>("computer");
   if (
     panel === "routines" ||
     panel === "computer" ||
@@ -326,10 +325,6 @@ function SpaceShell() {
       navigate(`/app/${id}`);
     },
     [navigate, setMobileSidebarOpen],
-  );
-  const userBubble = useMemo(
-    () => (active ? chatUserBubbleColors(active.color, active.id) : undefined),
-    [active?.color, active?.id],
   );
   const activeGroup = groups.find((group) => group.id === groupId);
   const activeBotId = useRef<string | undefined>(inGroup ? undefined : active?.id);
@@ -454,6 +449,20 @@ function SpaceShell() {
       // Refresh run/computer so Take control isn't stuck on a stale busyBotName.
       void refreshThread(active.id).catch(() => undefined);
     } else return false;
+    return true;
+  }
+  function toggleComputerPanel() {
+    if (inGroup) {
+      setPanel(panel === "group-settings" ? null : "group-settings");
+      return true;
+    }
+    if (!active) return false;
+    if (panel === "computer") {
+      setPanel(null);
+    } else {
+      setPanel("computer");
+      void refreshThread(active.id).catch(() => undefined);
+    }
     return true;
   }
   const openSpaceChatRef = useRef<(spaceId: string, path: string) => void>(() => {});
@@ -1104,6 +1113,7 @@ function SpaceShell() {
         canManageWorkspace={canManageWorkspace}
       />
     ) : null;
+  const showWorkspaceRail = allSidebarSpaces.length > 1;
   const shell = (
     <BotsSidebarLayout
       userId={userId}
@@ -1111,7 +1121,7 @@ function SpaceShell() {
       onCollapsedChange={setBotsSidebarCollapsedPref}
       onPreviewCollapsedChange={setBotsSidebarCollapsed}
       computerOpen={computerOpen}
-      workspaceRailWidth={allSidebarSpaces.length ? WORKSPACE_RAIL_WIDTH : 0}
+      workspaceRailWidth={showWorkspaceRail ? WORKSPACE_RAIL_WIDTH : 0}
       data-testid="shell-root"
       data-ready={shellReady}
       className="relative flex h-full min-h-0 min-w-0 overflow-hidden bg-background text-foreground/90 [&[data-resizing-sidebar]_*[data-slot=sidebar-gap]]:transition-none [&[data-resizing-sidebar]_*[data-slot=sidebar-container]]:transition-none"
@@ -1147,7 +1157,7 @@ function SpaceShell() {
         setNewSpaceOpen={createWorkspaceAllowed ? dialogs.setNewSpaceOpen : undefined}
         setCreateBotOpen={dialogs.setCreateBotOpen}
         workspaceRail={
-          allSidebarSpaces.length ? (
+          showWorkspaceRail ? (
             <WorkspaceRail
               spaces={allSidebarSpaces}
               activeId={currentSpaceId}
@@ -1252,12 +1262,10 @@ function SpaceShell() {
           />
         ) : null}
         <CallReturnBar />
-        {/* The header floats so the transcript scrolls under its buttons. */}
+        {/* Inside main so the composer and its menus stay above it. */}
         <div ref={chatColumnRef} className="@container/chat relative flex min-h-0 flex-1 flex-col">
-          {/* Only the pills take input; the gaps pass clicks and scrolling to the transcript. */}
-          <div aria-hidden="true" className="app-drag absolute inset-x-0 top-0 z-10 h-3" />
           {findOpen ? (
-            <div className="absolute end-3 top-14 z-20">
+            <div className="absolute end-3 top-16 z-20">
               <ChatFindBar
                 scope={chatColumnRef}
                 inputRef={findInputRef}
@@ -1277,8 +1285,13 @@ function SpaceShell() {
             voiceReady={Boolean(voiceStatus?.ready)}
             inCall={Boolean(active) && call?.botId === active?.id}
             panelOpen={chatPanelOpen}
+            computerPanelOpen={inGroup ? panel === "group-settings" : panel === "computer"}
             onOpenNavigation={() => setMobileSidebarOpen(true)}
-            onTogglePanel={toggleChatPanel}
+            onTogglePanel={toggleComputerPanel}
+            onOpenSettings={() => {
+              if (inGroup) setPanel(panel === "group-settings" ? null : "group-settings");
+              else if (active) setPanel(panel === "settings" ? "computer" : "settings");
+            }}
             onCall={(bot) => {
               if (call?.botId === bot.id) {
                 setCallMinimized(false);
@@ -1353,7 +1366,7 @@ function SpaceShell() {
               dismissableAskIds={dismissableAskIds}
               running={transcriptRunning}
               workingBots={workingBots}
-              userBubble={userBubble}
+              userBubble={undefined}
               onCallBack={
                 bootstrapMe?.phoneCallsEnabled && !inGroup && active
                   ? () => callBot(active)
@@ -1384,8 +1397,7 @@ function SpaceShell() {
           )}
         </div>
         {active || activeGroup ? (
-          // Let messages continue behind the composer's rounded top corners.
-          <div className="pointer-events-none relative z-30 -mt-7">
+          <div className="relative z-30 shrink-0 bg-background">
             {recordingSkill ? (
               <div className="pointer-events-auto bg-background px-6 pb-2 text-center text-[13px] text-destructive">
                 <Trans>Teaching in progress. Stop teaching before sending a new message.</Trans>

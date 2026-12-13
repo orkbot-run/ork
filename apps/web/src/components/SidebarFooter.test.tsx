@@ -131,19 +131,21 @@ it("shows the account image and falls back to the initial after a load error", a
   expect(image.src).toBe("https://example.test/avatar.png");
   await act(async () => image.dispatchEvent(new Event("error")));
   expect(trigger.querySelector("img")).toBeNull();
-  expect(trigger.textContent).toBe("AL");
+  expect(trigger.textContent).toContain("AL");
+  expect(trigger.textContent).toContain("Ada Lovelace");
 });
 
 it("opens integrations and keeps the existing account actions and links", async () => {
   const onIntegrations = vi.fn();
   await render("Demo User", undefined, onIntegrations, vi.fn());
-  const connect = [...host.querySelectorAll("button")].find((button) =>
+  const menu = document.querySelector('[data-slot="popover-content"]')!;
+  const connect = [...menu.querySelectorAll("button")].find((button) =>
     button.textContent?.includes("Connect apps"),
   )!;
   await act(async () => connect.click());
   expect(onIntegrations).toHaveBeenCalledOnce();
-  const menu = document.querySelector('[data-slot="popover-content"]')!;
   expect([...menu.querySelectorAll("button, a")].map((row) => row.textContent)).toEqual([
+    "Connect apps",
     "Settings",
     "Skills",
     "Artifacts",
@@ -176,7 +178,8 @@ it("falls back when app artwork fails and accepts replacement artwork", async ()
   await render("Demo User", undefined, undefined, undefined, [
     { name: "Slack", logo: "https://example.test/slack.svg" },
   ]);
-  const pill = [...host.querySelectorAll("button")].find((button) =>
+  const menu = document.querySelector('[data-slot="popover-content"]')!;
+  const pill = [...menu.querySelectorAll("button")].find((button) =>
     button.textContent?.includes("Connect apps"),
   )!;
   await act(async () => pill.querySelector("img")!.dispatchEvent(new Event("error")));
@@ -242,7 +245,9 @@ it("keeps at most three marks with the same tile and a missing-logo fallback", a
     { name: "GitHub", logo: "https://example.test/github.svg" },
     { name: "Slack" },
   ]);
-  const tiles = [...host.querySelectorAll('span[aria-hidden="true"] > span')];
+  const tiles = [
+    ...document.querySelectorAll('[data-slot="popover-content"] span[aria-hidden="true"] > span'),
+  ];
   expect(tiles).toHaveLength(3);
   expect(new Set(tiles.map((tile) => tile.className)).size).toBe(1);
   expect(tiles[1]!.textContent).toBe("N");
@@ -295,13 +300,19 @@ async function renderOrganizations(
 
 it("shows no organization rows with one organization", async () => {
   const rows = await renderOrganizations([personal]);
-  expect(rows[0]!.textContent).toBe("Settings");
+  expect(rows[0]!.textContent).toBe("Connect apps");
+  expect(rows[1]!.textContent).toBe("Settings");
 });
 
 it("lists two organizations with the active one checked", async () => {
   const onSwitch = vi.fn();
   const rows = await renderOrganizations([personal, work], onSwitch);
-  expect(rows.map((row) => row.textContent).slice(0, 3)).toEqual(["Personal", "Work", "Settings"]);
+  expect(rows.map((row) => row.textContent).slice(0, 4)).toEqual([
+    "Personal",
+    "Work",
+    "Connect apps",
+    "Settings",
+  ]);
   expect(rows[0]!.getAttribute("aria-current")).toBe("true");
   expect(rows[0]!.querySelector("svg")).not.toBeNull();
   expect(rows[1]!.hasAttribute("aria-current")).toBe(false);

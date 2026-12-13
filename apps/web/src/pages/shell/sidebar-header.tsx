@@ -10,6 +10,7 @@ import { BotCreatePicker } from "./bot-picker";
 
 export function SidebarHeader({
   mini = false,
+  hasWorkspaceRail = false,
   createMenuOpen,
   setCreateMenuOpen,
   activityMode,
@@ -26,6 +27,7 @@ export function SidebarHeader({
   canManageWorkspace = true,
 }: {
   mini?: boolean;
+  hasWorkspaceRail?: boolean;
   createMenuOpen: boolean;
   setCreateMenuOpen: (open: boolean) => void;
   activityMode: boolean;
@@ -46,11 +48,11 @@ export function SidebarHeader({
   const toggleLabel = mini ? t`Show bots` : t`Minimize bots`;
   return (
     <div
-      className={`app-drag flex items-center ${mini ? `flex-col gap-2 px-0 pb-2 ${hasWindowChrome ? "pt-4" : "pt-2"}` : "justify-between px-[18px] pb-3 pt-4"}`}
+      className={`app-drag flex items-center ${mini ? `flex-col gap-2 px-0 pb-2 ${hasWindowChrome ? "pt-4" : "pt-2"}` : "justify-between px-4 pb-2.5 pt-4"}`}
     >
-      {!mini || hasWindowChrome ? <WindowChrome /> : null}
-      <div className={`relative flex items-center ${mini ? "flex-col gap-0.5" : "gap-1"}`}>
-        {onSearch ? (
+      {(!mini || hasWindowChrome) && !hasWorkspaceRail ? <WindowChrome /> : null}
+      <div className={`relative flex items-center ${mini ? "flex-col gap-0.5" : "ms-auto gap-1"}`}>
+        {onSearch && mini ? (
           <IconTooltip label={t`Search`}>
             <Button
               variant="ghost"
@@ -59,7 +61,7 @@ export function SidebarHeader({
               aria-pressed={searchOpen}
               data-testid="sidebar-search-trigger"
               onClick={onSearch}
-              className="app-no-drag text-muted-foreground"
+              className="app-no-drag text-faint-foreground hover:text-foreground"
             >
               <Search size={15} strokeWidth={1.8} aria-hidden="true" />
             </Button>
@@ -73,7 +75,7 @@ export function SidebarHeader({
             aria-pressed={activityMode}
             data-activity-mode={activityMode ? "on" : "off"}
             onClick={toggleActivityMode}
-            className={`app-no-drag ${activityMode ? "bg-accent text-foreground" : "text-muted-foreground"}`}
+            className={`app-no-drag ${activityMode ? "bg-accent text-foreground" : "text-faint-foreground hover:text-foreground"}`}
           >
             {/* A filled bell marks Activity on, so on and hovered never look alike. */}
             <Bell
@@ -88,7 +90,7 @@ export function SidebarHeader({
           <Button
             variant="ghost"
             size="icon-sm"
-            className="app-no-drag hidden text-muted-foreground md:inline-flex"
+            className="app-no-drag hidden text-faint-foreground hover:text-foreground md:inline-flex"
             aria-label={toggleLabel}
             data-testid={mini ? "restore-bots-sidebar" : "minimize-bots-sidebar"}
             onClick={() => setBotsSidebarCollapsedPref(!mini)}
@@ -108,13 +110,13 @@ export function SidebarHeader({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    className="app-no-drag text-muted-foreground"
+                    className="app-no-drag text-faint-foreground hover:text-foreground"
                   />
                 }
                 aria-label={t`Create`}
                 data-testid="create-menu-trigger"
               >
-                <Plus size={15} strokeWidth={1.8} aria-hidden="true" />
+                <Plus size={16} strokeWidth={1.8} aria-hidden="true" />
               </PopoverTrigger>
             </IconTooltip>
             {/* Unmount with the state change so the panel it opens never coexists with the menu. */}

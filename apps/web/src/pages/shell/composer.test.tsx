@@ -645,7 +645,7 @@ describe("Composer", () => {
   });
 
   it.each([false, true])(
-    "draws an idle Send button with the primary disabled tokens (running: %s)",
+    "draws an idle Send button with crisp primary surface tokens (running: %s)",
     (running) => {
       renderComposer(vi.fn(), { running });
       const send = container?.querySelector<HTMLButtonElement>('button[aria-label="Send"]');
@@ -654,8 +654,8 @@ describe("Composer", () => {
         expect.arrayContaining([
           "bg-primary",
           "hover:bg-primary-hover",
-          "disabled:bg-primary-disabled",
-          "disabled:text-foreground/30",
+          "disabled:bg-primary/85",
+          "disabled:text-primary-foreground",
           "disabled:opacity-100",
         ]),
       );
