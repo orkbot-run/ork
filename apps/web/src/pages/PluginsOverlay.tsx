@@ -279,6 +279,7 @@ export function PluginsOverlay({
   onClose,
   onOpenMcp,
   onOpenMail,
+  onOpenOrgMail,
   activeBotId,
   canManageWorkspace = true,
   sharedWorkspace = false,
@@ -287,6 +288,7 @@ export function PluginsOverlay({
   onClose: () => void;
   onOpenMcp?: (serverId?: string) => void;
   onOpenMail?: () => void;
+  onOpenOrgMail?: () => void;
   activeBotId?: string;
   canManageWorkspace?: boolean;
   sharedWorkspace?: boolean;
@@ -333,7 +335,9 @@ export function PluginsOverlay({
   const [gmailError, setGmailError] = useState<string | null>(null);
   const [curatedMcpBusy, setCuratedMcpBusy] = useState<string | null>(null);
   const [curatedMcpErrors, setCuratedMcpErrors] = useState<Record<string, string>>({});
+  const [showAllCuratedMcp, setShowAllCuratedMcp] = useState(false);
   const [mcpDetail, setMcpDetail] = useState<McpDetailTarget | null>(null);
+  const [mcpDetailSecret, setMcpDetailSecret] = useState("");
   const [mcpToolQuery, setMcpToolQuery] = useState("");
   const [showAllMcpTools, setShowAllMcpTools] = useState(false);
   const [mcpDetailBusy, setMcpDetailBusy] = useState<string | null>(null);
@@ -370,9 +374,14 @@ export function PluginsOverlay({
   const allAssignments = Array.isArray(allAssignmentsQuery.data) ? allAssignmentsQuery.data : [];
   const allAssignmentsReady = allAssignmentsQuery.isSuccess && !allAssignmentsQuery.isFetching;
   const mailAccounts = Array.isArray(mailAccountsQuery.data) ? mailAccountsQuery.data : [];
+  const personalMailAccounts = mailAccounts.filter(
+    (account) => (account.scope ?? "personal") === "personal",
+  );
+  const orgMailAccounts = mailAccounts.filter((account) => account.scope === "organization");
   const isManagedWorkspace = Boolean(
     modelPolicyQuery.data && !Array.isArray(modelPolicyQuery.data) && modelPolicyQuery.data.managed,
   );
+  const showSplitMailCards = isManagedWorkspace || sharedWorkspace || orgMailAccounts.length > 0;
   useEffect(() => {
     if (!isManagedWorkspace) {
       setOrgIntegrationsUrl(null);
@@ -819,6 +828,7 @@ export function PluginsOverlay({
     setCatalogError(null);
     setPlugin(null);
     setDetailKey(null);
+    setMcpDetailSecret("");
     setMcpToolQuery("");
     setShowAllMcpTools(false);
     setMcpDetailError(null);
@@ -828,6 +838,7 @@ export function PluginsOverlay({
 
   function closeMcpDetail(target: McpDetailTarget) {
     setMcpDetail(null);
+    setMcpDetailSecret("");
     setMcpDetailError(null);
     setConfirmRemoveMcp(false);
     setView(target.returnTo);
@@ -1555,8 +1566,8 @@ export function PluginsOverlay({
     if (mounted.current && origin.isCurrent()) setGmailOverview(updated ?? null);
   }
 
-  function curatedMcpDescription(id: CuratedRemoteMcpId): string {
-    switch (id) {
+  function curatedMcpDescription(preset: CuratedRemoteMcpPreset): string {
+    switch (preset.id) {
       case "notion":
         return t`Search, read, and update Notion pages and databases.`;
       case "figma":
@@ -1569,10 +1580,49 @@ export function PluginsOverlay({
         return t`Look up Stripe customers, payments, invoices, and subscriptions.`;
       case "supabase":
         return t`Query Supabase databases, inspect schemas, and manage projects.`;
+      default:
+        return preset.description;
     }
   }
 
+  async function ensurePresetServer(
+    origin: ReturnType<typeof captureIntent>,
+    preset: CuratedRemoteMcpPreset,
+    secret?: string,
+  ): Promise<McpServer> {
+    let server = findServerForCuratedPreset(preset, mcpServers);
+    if (!server) {
+      try {
+        server = await origin.client.mcp.servers.create({
+          slug: preset.slug,
+          name: preset.name,
+          description: preset.description,
+          transport: preset.transport ?? "streamable_http",
+          endpoint: preset.endpoint,
+          enabled: true,
+          headers: {},
+          ...(secret ? { secret } : {}),
+        });
+      } catch (err) {
+        if (errorCode(err) !== "CONFLICT") throw err;
+        const freshList = await origin.client.mcp.servers.list();
+        server = findServerForCuratedPreset(preset, freshList);
+        if (!server) throw err;
+        if (secret) {
+          server = await origin.client.mcp.servers.update({ id: server.id, secret });
+        }
+      }
+    } else if (secret) {
+      server = await origin.client.mcp.servers.update({ id: server.id, secret });
+    }
+    return server;
+  }
+
   async function handleConnectCuratedMcp(preset: CuratedRemoteMcpPreset) {
+    if (preset.auth === "bearer") {
+      openMcpDetail({ kind: "preset", presetId: preset.id, returnTo: view });
+      return;
+    }
     const origin = captureIntent();
     if (!origin.isCurrent()) return;
     setCuratedMcpBusy(preset.id);
@@ -1582,26 +1632,12 @@ export function PluginsOverlay({
       return rest;
     });
     try {
-      let server = findServerForCuratedPreset(preset, mcpServers);
-      if (!server) {
-        try {
-          server = await origin.client.mcp.servers.create({
-            slug: preset.slug,
-            name: preset.name,
-            description: preset.description,
-            transport: "streamable_http",
-            endpoint: preset.endpoint,
-            enabled: true,
-            headers: {},
-          });
-        } catch (err) {
-          if (errorCode(err) !== "CONFLICT") throw err;
-          const freshList = await origin.client.mcp.servers.list();
-          server = findServerForCuratedPreset(preset, freshList);
-          if (!server) throw err;
-        }
+      const server = await ensurePresetServer(origin, preset);
+      if (preset.auth === "none") {
+        await origin.client.mcp.servers.test({ id: server.id });
+      } else {
+        await connectMcpOauth(server.id);
       }
-      await connectMcpOauth(server.id);
     } catch (err) {
       if (origin.isCurrent()) {
         const message =
@@ -1618,6 +1654,43 @@ export function PluginsOverlay({
       if (origin.isCurrent()) {
         await refresh(origin).catch(() => undefined);
         setCuratedMcpBusy((current) => (current === preset.id ? null : current));
+      }
+    }
+  }
+
+  async function handleSaveCuratedKeyMcp(preset: CuratedRemoteMcpPreset) {
+    const secret = mcpDetailSecret.trim();
+    if (!secret) return;
+    const origin = captureIntent();
+    if (!origin.isCurrent()) return;
+    setMcpDetailBusy("saveKey");
+    setMcpDetailError(null);
+    try {
+      const server = await ensurePresetServer(origin, preset, secret);
+      const tested = await origin.client.mcp.servers.test({ id: server.id });
+      if (!origin.isCurrent()) return;
+      await writeSaved(queryClient, mcpOptions.queryKey, (current) => {
+        const list = current ?? [];
+        return list.some((item) => item.id === tested.id)
+          ? list.map((item) => (item.id === tested.id ? tested : item))
+          : [...list, tested];
+      });
+      await queryClient.invalidateQueries({
+        queryKey: queries.mcp.servers.tools.queryKey({ input: { id: tested.id } }),
+      });
+      setMcpDetailSecret("");
+    } catch (err) {
+      if (origin.isCurrent()) {
+        setMcpDetailError(errorText(err, t`Could not save ${preset.name} key`));
+      }
+    } finally {
+      await queryClient.invalidateQueries({ queryKey: mcpOptions.queryKey }).catch(() => undefined);
+      await queryClient
+        .invalidateQueries({ queryKey: allAssignmentsOptions.queryKey })
+        .catch(() => undefined);
+      if (origin.isCurrent()) {
+        await refresh(origin).catch(() => undefined);
+        setMcpDetailBusy((current) => (current === "saveKey" ? null : current));
       }
     }
   }
@@ -1727,7 +1800,7 @@ export function PluginsOverlay({
     const title = server?.name ?? preset?.name ?? "MCP";
     const endpoint = server?.endpoint ?? preset?.endpoint ?? server?.command ?? null;
     const description = preset
-      ? curatedMcpDescription(preset.id)
+      ? curatedMcpDescription(preset)
       : server?.description?.trim() ||
         t`Connect your bots to tools and context exposed by this MCP server.`;
     const connected = Boolean(
@@ -1791,7 +1864,7 @@ export function PluginsOverlay({
           </div>
           {canManageWorkspace ? (
             <div className="flex flex-wrap items-center gap-2 pt-1.5">
-              {!connected ? (
+              {!connected && preset?.auth !== "bearer" ? (
                 preset ? (
                   <Button
                     type="button"
@@ -1895,6 +1968,59 @@ export function PluginsOverlay({
 
         <section className="space-y-3">
           <p className="text-[14.5px] leading-6 text-muted-foreground">{description}</p>
+          {preset?.auth === "none" ? (
+            <p className="text-[13px] text-muted-foreground">
+              <Trans>No API key or account sign-in required.</Trans>
+            </p>
+          ) : null}
+          {preset?.auth === "bearer" && canManageWorkspace ? (
+            <form
+              data-testid="mcp-detail-key-form"
+              className="space-y-3 rounded-xl border border-border/70 bg-background/40 px-4 py-3.5"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleSaveCuratedKeyMcp(preset);
+              }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <FieldLabel htmlFor="curated-mcp-secret">
+                  {preset.secretLabel ?? t`API key`}
+                </FieldLabel>
+                {preset.secretHelpUrl ? (
+                  <a
+                    href={preset.secretHelpUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-[12.5px] text-muted-foreground hover:text-foreground"
+                  >
+                    <Trans>Get key</Trans>
+                    <ArrowUpRight size={13} />
+                  </a>
+                ) : null}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  id="curated-mcp-secret"
+                  type="password"
+                  autoComplete="off"
+                  value={mcpDetailSecret}
+                  disabled={busy}
+                  onChange={(event) => setMcpDetailSecret(event.target.value)}
+                  placeholder={preset.secretPlaceholder ?? t`Paste key or token`}
+                  className="min-w-0 flex-1"
+                />
+                <Button type="submit" disabled={busy || !mcpDetailSecret.trim()}>
+                  {mcpDetailBusy === "saveKey" ? (
+                    <Trans>Saving…</Trans>
+                  ) : server?.hasSecret ? (
+                    <Trans>Update key</Trans>
+                  ) : (
+                    <Trans>Save &amp; connect</Trans>
+                  )}
+                </Button>
+              </div>
+            </form>
+          ) : null}
           {server ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-background/40 px-4 py-3">
               <div className="min-w-0 space-y-0.5">
@@ -2051,7 +2177,7 @@ export function PluginsOverlay({
                 ) : reconnectRequired ? (
                   <Trans>Reconnect required</Trans>
                 ) : (
-                  curatedMcpDescription(preset.id)
+                  curatedMcpDescription(preset)
                 )}
               </p>
             </div>
@@ -2092,6 +2218,8 @@ export function PluginsOverlay({
                   <Trans>Connecting…</Trans>
                 ) : reconnectRequired ? (
                   <Trans>Reconnect</Trans>
+                ) : preset.auth === "bearer" ? (
+                  <Trans>Add key</Trans>
                 ) : (
                   <Trans>Connect</Trans>
                 )}
@@ -3053,6 +3181,7 @@ export function PluginsOverlay({
                   {(isManagedWorkspace &&
                     (gmailOverview !== undefined || Boolean(orgIntegrationsUrl))) ||
                   onOpenMail ||
+                  onOpenOrgMail ||
                   mailAccounts.length > 0 ? (
                     <section data-testid="core-integrations" className="mb-6 space-y-2.5">
                       <SectionHeading as="h2" className="px-2.5">
@@ -3232,20 +3361,31 @@ export function PluginsOverlay({
                               );
                             })()
                           : null}
-                        {onOpenMail || mailAccounts.length > 0 ? (
-                          <div className="flex min-w-0 items-center gap-3 rounded-xl border border-border/70 bg-background/40 px-3.5 py-3">
+                        {onOpenMail || personalMailAccounts.length > 0 ? (
+                          <div
+                            data-testid="personal-mail-card"
+                            className="flex min-w-0 items-center gap-3 rounded-xl border border-border/70 bg-background/40 px-3.5 py-3"
+                          >
                             <EmailBrandIcon />
                             <div className="min-w-0 flex-1">
                               <div className="truncate text-[15px] font-medium text-foreground">
-                                <Trans>Email (IMAP / SMTP)</Trans>
+                                {showSplitMailCards ? (
+                                  <Trans>Personal Email (IMAP / SMTP)</Trans>
+                                ) : (
+                                  <Trans>Email (IMAP / SMTP)</Trans>
+                                )}
                               </div>
                               <p className="line-clamp-2 text-[13px] text-muted-foreground">
-                                {mailAccounts.length > 0 ? (
+                                {personalMailAccounts.length > 0 ? (
                                   <Plural
-                                    value={mailAccounts.length}
+                                    value={personalMailAccounts.length}
                                     one="# account configured"
                                     other="# accounts configured"
                                   />
+                                ) : showSplitMailCards ? (
+                                  <Trans>
+                                    Connect your personal mailbox using IMAP and SMTP credentials.
+                                  </Trans>
                                 ) : (
                                   <Trans>
                                     Connect any mailbox using IMAP and SMTP credentials.
@@ -3253,7 +3393,7 @@ export function PluginsOverlay({
                                 )}
                               </p>
                             </div>
-                            {canManageWorkspace && onOpenMail ? (
+                            {onOpenMail ? (
                               <Button
                                 type="button"
                                 variant="secondary"
@@ -3261,7 +3401,7 @@ export function PluginsOverlay({
                                 className="shrink-0"
                                 onClick={onOpenMail}
                               >
-                                {mailAccounts.length > 0 ? (
+                                {personalMailAccounts.length > 0 ? (
                                   <Trans>Manage</Trans>
                                 ) : (
                                   <Trans>Configure</Trans>
@@ -3270,18 +3410,119 @@ export function PluginsOverlay({
                             ) : null}
                           </div>
                         ) : null}
+                        {showSplitMailCards && (onOpenOrgMail || orgMailAccounts.length > 0) ? (
+                          <div
+                            data-testid="organization-mail-card"
+                            className="flex min-w-0 items-center gap-3 rounded-xl border border-border/70 bg-background/40 px-3.5 py-3"
+                          >
+                            <EmailBrandIcon />
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-[15px] font-medium text-foreground">
+                                <Trans>Organization Email (IMAP / SMTP)</Trans>
+                              </div>
+                              <p className="line-clamp-2 text-[13px] text-muted-foreground">
+                                {orgMailAccounts.length > 0 ? (
+                                  <Plural
+                                    value={orgMailAccounts.length}
+                                    one="# shared account configured"
+                                    other="# shared accounts configured"
+                                  />
+                                ) : (
+                                  <Trans>
+                                    Connect a shared organization mailbox (IMAP / SMTP) for
+                                    workspace bots.
+                                  </Trans>
+                                )}
+                              </p>
+                            </div>
+                            {canManageWorkspace && onOpenOrgMail ? (
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                className="shrink-0"
+                                onClick={onOpenOrgMail}
+                              >
+                                {orgMailAccounts.length > 0 ? (
+                                  <Trans>Manage</Trans>
+                                ) : (
+                                  <Trans>Configure</Trans>
+                                )}
+                              </Button>
+                            ) : (
+                              <span className="shrink-0 rounded-full border border-border/70 px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                                <Trans>Admin only</Trans>
+                              </span>
+                            )}
+                          </div>
+                        ) : null}
                       </div>
                     </section>
                   ) : null}
 
-                  <section data-testid="curated-mcp-integrations" className="mb-6 space-y-2.5">
-                    <SectionHeading as="h2" className="px-2.5">
-                      <Trans>MCP apps</Trans>
-                    </SectionHeading>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {CURATED_REMOTE_MCP_PRESETS.map(renderCuratedMcpCard)}
-                    </div>
-                  </section>
+                  {(() => {
+                    const appPresets = CURATED_REMOTE_MCP_PRESETS.filter(
+                      (preset) => preset.group !== "api_key",
+                    );
+                    const keyPresets = CURATED_REMOTE_MCP_PRESETS.filter(
+                      (preset) => preset.group === "api_key",
+                    );
+                    const visibleAppPresets = showAllCuratedMcp
+                      ? appPresets
+                      : appPresets.filter(
+                          (preset) =>
+                            preset.featured ||
+                            Boolean(findServerForCuratedPreset(preset, mcpServers)),
+                        );
+                    return (
+                      <>
+                        <section
+                          data-testid="curated-mcp-integrations"
+                          className="mb-6 space-y-2.5"
+                        >
+                          <div className="flex items-center justify-between gap-2 px-2.5">
+                            <SectionHeading as="h2">
+                              <Trans>MCP apps</Trans>
+                            </SectionHeading>
+                            {appPresets.length > visibleAppPresets.length || showAllCuratedMcp ? (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 text-xs text-muted-foreground"
+                                onClick={() => setShowAllCuratedMcp((current) => !current)}
+                              >
+                                {showAllCuratedMcp ? (
+                                  <Trans>Show fewer</Trans>
+                                ) : (
+                                  <Plural
+                                    value={appPresets.length}
+                                    one="Show all # app"
+                                    other="Show all # apps"
+                                  />
+                                )}
+                              </Button>
+                            ) : null}
+                          </div>
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            {visibleAppPresets.map(renderCuratedMcpCard)}
+                          </div>
+                        </section>
+
+                        <section
+                          data-testid="curated-key-mcp-integrations"
+                          className="mb-6 space-y-2.5"
+                        >
+                          <SectionHeading as="h2" className="px-2.5">
+                            <Trans>API key &amp; token integrations</Trans>
+                          </SectionHeading>
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            {keyPresets.map(renderCuratedMcpCard)}
+                          </div>
+                        </section>
+                      </>
+                    );
+                  })()}
 
                   <section data-testid="integrations-hub-actions" className="mb-6 space-y-2.5">
                     <SectionHeading as="h2" className="px-2.5">

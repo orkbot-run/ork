@@ -181,6 +181,7 @@ import {
   MailAccountSchema,
   MailAccountTestResultSchema,
   MailMcpEndpointInfoSchema,
+  MailScopeInputSchema,
   UpdateMailAccountInputSchema,
 } from "./mail.js";
 import { McpAuthorizationUrlSchema } from "./mcp.js";
@@ -1818,14 +1819,14 @@ export const appContract = {
   },
   mail: {
     accounts: {
-      list: oc.output(z.array(MailAccountSchema)),
+      list: oc.input(MailScopeInputSchema).output(z.array(MailAccountSchema)),
       create: oc.input(CreateMailAccountInputSchema).output(MailAccountSchema),
       update: oc.input(UpdateMailAccountInputSchema).output(MailAccountSchema),
       remove: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
       test: oc.input(z.object({ id: Id })).output(MailAccountTestResultSchema),
     },
     mcp: {
-      info: oc.output(MailMcpEndpointInfoSchema),
+      info: oc.input(MailScopeInputSchema).output(MailMcpEndpointInfoSchema),
       createToken: oc.input(CreateMailMcpTokenInputSchema).output(CreateMailMcpTokenOutputSchema),
       revokeToken: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
     },

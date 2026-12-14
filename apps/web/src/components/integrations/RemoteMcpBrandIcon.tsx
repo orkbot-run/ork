@@ -4,7 +4,11 @@
 import { useLinkFavicon } from "@orkbot/chat-ui/web";
 import type { McpServer } from "@orkbot/contracts";
 import {
+  ATLASSIAN_ACCENT_BLUE,
+  DEFAULT_MCP_BRAND_COLORS,
+  EXTRA_MCP_BRAND_COLORS,
   FIGMA_BRAND_COLORS,
+  GITLAB_BRAND_COLORS,
   LINEAR_BRAND_COLORS,
   NOTION_BRAND_COLORS,
   SENTRY_BRAND_COLORS,
@@ -12,7 +16,11 @@ import {
   SUPABASE_BRAND_COLORS,
 } from "./brand-colors";
 import type { CuratedRemoteMcpId, CuratedRemoteMcpPreset } from "./remote-mcp-presets";
-import { findCuratedPresetForServer, mcpServerSiteOrigin } from "./remote-mcp-presets";
+import {
+  CURATED_REMOTE_MCP_PRESETS,
+  findCuratedPresetForServer,
+  mcpServerSiteOrigin,
+} from "./remote-mcp-presets";
 
 export type McpIconSize = "sm" | "md" | "lg";
 
@@ -149,6 +157,123 @@ export function RemoteMcpBrandIcon({
           </svg>
         </div>
       );
+    case "github": {
+      const colors = EXTRA_MCP_BRAND_COLORS.github;
+      return (
+        <div
+          className={`grid ${box} shrink-0 place-items-center`}
+          style={{ backgroundColor: colors.plate }}
+        >
+          <svg viewBox="0 0 24 24" className={svg} aria-hidden="true">
+            <path
+              d="M12 2C6.48 2 2 6.58 2 12.23c0 4.52 2.87 8.35 6.84 9.7.5.09.68-.22.68-.49 0-.24-.01-1.05-.01-1.91-2.51.47-3.16-.62-3.36-1.2-.11-.3-.6-1.2-1.03-1.44-.35-.19-.85-.66-.01-.67.79-.01 1.35.74 1.54 1.05.9 1.55 2.34 1.11 2.91.85.09-.67.35-1.11.64-1.37-2.22-.26-4.55-1.14-4.55-5.06 0-1.12.39-2.04 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.27 2.75 1.05a9.35 9.35 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.71 1.03 1.62 1.03 2.75 0 3.93-2.34 4.8-4.57 5.05.36.32.68.93.68 1.88 0 1.36-.01 2.45-.01 2.79 0 .27.18.59.69.49A10.22 10.22 0 0 0 22 12.23C22 6.58 17.52 2 12 2Z"
+              fill={colors.ink}
+            />
+          </svg>
+        </div>
+      );
+    }
+    case "atlassian": {
+      const colors = EXTRA_MCP_BRAND_COLORS.atlassian;
+      return (
+        <div
+          className={`grid ${box} shrink-0 place-items-center`}
+          style={{ backgroundColor: colors.plate }}
+        >
+          <svg viewBox="0 0 24 24" className={svg} aria-hidden="true">
+            <path
+              d="M7.6 11.4a.8.8 0 0 0-1.35.15l-3.1 6.2a.8.8 0 0 0 .72 1.16h4.45c.33 0 .64-.2.75-.52.9-2.6.46-5.73-1.47-7Z"
+              fill={ATLASSIAN_ACCENT_BLUE}
+            />
+            <path
+              d="M12.7 4.4c-1.4 2.2-1.5 5.1-.35 7.45l2.8 5.9a.8.8 0 0 0 .72.46h4.42a.8.8 0 0 0 .72-1.15l-6.9-12.66a.8.8 0 0 0-1.41 0Z"
+              fill={colors.ink}
+            />
+          </svg>
+        </div>
+      );
+    }
+    case "vercel": {
+      const colors = EXTRA_MCP_BRAND_COLORS.vercel;
+      return (
+        <div
+          className={`grid ${box} shrink-0 place-items-center`}
+          style={{ backgroundColor: colors.plate }}
+        >
+          <svg viewBox="0 0 24 24" className={svg} aria-hidden="true">
+            <path d="M12 4.5 21 19.5H3L12 4.5Z" fill={colors.ink} />
+          </svg>
+        </div>
+      );
+    }
+    case "gitlab":
+      return (
+        <div
+          className={`grid ${box} shrink-0 place-items-center border border-border/60 bg-favicon-plate`}
+        >
+          <svg viewBox="0 0 24 24" className={svg} aria-hidden="true">
+            <path
+              d="M21.4 13.6 20.2 9.9 17.8 2.6a.45.45 0 0 0-.86 0l-2.4 7.3H9.46L7.06 2.6a.45.45 0 0 0-.86 0L3.8 9.9 2.6 13.6a.9.9 0 0 0 .33 1l9.07 6.6 9.07-6.6a.9.9 0 0 0 .33-1Z"
+              fill={GITLAB_BRAND_COLORS.red}
+            />
+            <path d="M12 21.2 14.54 9.9H9.46L12 21.2Z" fill={GITLAB_BRAND_COLORS.orange} />
+          </svg>
+        </div>
+      );
+    case "cloudflare":
+    case "cloudflare-docs": {
+      const colors = EXTRA_MCP_BRAND_COLORS[id];
+      return (
+        <div
+          className={`grid ${box} shrink-0 place-items-center`}
+          style={{ backgroundColor: colors.plate }}
+        >
+          <svg viewBox="0 0 24 24" className={svg} aria-hidden="true">
+            <path
+              d="M16.9 16.8H6.5a2.9 2.9 0 0 1-.4-5.76 4.4 4.4 0 0 1 8.58-.9 3.1 3.1 0 0 1 2.22 6.66Z"
+              fill={colors.ink}
+            />
+          </svg>
+        </div>
+      );
+    }
+    default: {
+      const colors =
+        id in EXTRA_MCP_BRAND_COLORS
+          ? EXTRA_MCP_BRAND_COLORS[id as keyof typeof EXTRA_MCP_BRAND_COLORS]
+          : DEFAULT_MCP_BRAND_COLORS;
+      const label = CURATED_REMOTE_MCP_PRESETS.find((preset) => preset.id === id)?.name ?? id;
+      const letter = label[0]?.toUpperCase() ?? "M";
+      return (
+        <div
+          className={`grid ${box} shrink-0 place-items-center`}
+          style={{ backgroundColor: colors.plate }}
+        >
+          <svg viewBox="0 0 24 24" className={svg} aria-hidden="true">
+            <circle
+              cx="12"
+              cy="12"
+              r="9.5"
+              fill="none"
+              stroke={colors.ink}
+              strokeOpacity="0.3"
+              strokeWidth="1.5"
+            />
+            <text
+              x="12"
+              y="16"
+              textAnchor="middle"
+              fontSize="12"
+              fontWeight="700"
+              fontFamily="system-ui, sans-serif"
+              fill={colors.ink}
+            >
+              {letter}
+            </text>
+          </svg>
+        </div>
+      );
+    }
   }
 }
 

@@ -8,26 +8,43 @@ import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import { hashMailMcpToken, mountMailMcpHttpRoutes } from "./http.js";
 
-function setupHttpTest() {
+function setupHttpTest(opts?: {
+  tokenScope?: "personal" | "organization";
+  accountScope?: "personal" | "organization";
+  accountUserId?: string;
+}) {
   const rawToken = "ork_mail_test_bearer_token_123456";
   const tokenHash = hashMailMcpToken(rawToken);
+  const tokenScope = opts?.tokenScope ?? "personal";
+  const accountScope = opts?.accountScope ?? tokenScope;
+  const accountUserId = opts?.accountUserId ?? "user-mcp";
   const tokenRow = {
     id: "tok-1",
     spaceId: "space-mcp",
     userId: "user-mcp",
+    scope: tokenScope,
     tokenHash,
     lastUsedAt: null as Date | null,
   };
-  const secretRow = {
-    id: "sec-1",
-    spaceId: "space-mcp",
-    userId: "user-mcp",
-    ciphertext: "cipher-1",
-  };
+  const secretRows = [
+    {
+      id: "sec-1",
+      spaceId: "space-mcp",
+      userId: accountUserId,
+      ciphertext: "cipher-1",
+    },
+    {
+      id: "sec-other",
+      spaceId: "space-mcp",
+      userId: "user-mcp",
+      ciphertext: "cipher-other",
+    },
+  ];
   const accountRow = {
     id: "acc-1",
     spaceId: "space-mcp",
-    userId: "user-mcp",
+    userId: accountUserId,
+    scope: accountScope,
     label: "Main Inbox",
     email: "inbox@example.com",
     displayName: "Inbox",
@@ -45,6 +62,17 @@ function setupHttpTest() {
     enabled: true,
     isDefault: true,
   };
+  const personalDistractor = {
+    ...accountRow,
+    id: "acc-personal-other",
+    userId: "user-mcp",
+    scope: "personal",
+    label: "Personal Distractor",
+    email: "personal@example.com",
+    secretId: "sec-other",
+  };
+  const allAccounts =
+    accountScope === "organization" ? [accountRow, personalDistractor] : [accountRow];
 
   const prisma = {
     mailMcpToken: {
@@ -57,20 +85,44 @@ function setupHttpTest() {
       }),
     },
     mailAccount: {
-      findMany: vi.fn(async ({ where }: { where: { spaceId: string; userId: string } }) =>
-        where.spaceId === accountRow.spaceId && where.userId === accountRow.userId
-          ? [accountRow]
-          : [],
+      findMany: vi.fn(
+        async ({
+          where,
+        }: {
+          where: {
+            spaceId: string;
+            userId?: string;
+            scope?: string;
+            OR?: Array<{ scope?: string; userId?: string }>;
+          };
+        }) =>
+          allAccounts.filter((row) => {
+            if (row.spaceId !== where.spaceId) return false;
+            if (where.scope && row.scope !== where.scope) return false;
+            if (where.userId && row.userId !== where.userId) return false;
+            if (
+              where.OR &&
+              !where.OR.some(
+                (branch) =>
+                  (!branch.scope || row.scope === branch.scope) &&
+                  (!branch.userId || row.userId === branch.userId),
+              )
+            ) {
+              return false;
+            }
+            return true;
+          }),
       ),
     },
     secret: {
       findFirst: vi.fn(
-        async ({ where }: { where: { id: string; spaceId: string; userId: string } }) =>
-          where.id === secretRow.id &&
-          where.spaceId === secretRow.spaceId &&
-          where.userId === secretRow.userId
-            ? secretRow
-            : null,
+        async ({ where }: { where: { id: string; spaceId: string; userId?: string } }) =>
+          secretRows.find(
+            (row) =>
+              row.id === where.id &&
+              row.spaceId === where.spaceId &&
+              (where.userId === undefined || row.userId === where.userId),
+          ) ?? null,
       ),
     },
   } as unknown as PrismaClient;
@@ -176,6 +228,55 @@ describe("mail MCP HTTP endpoint", () => {
       result: { content: Array<{ text: string }> };
     };
     expect(callPayload.result.content[0]?.text).toContain("INBOX");
+    expect(mailOperations.listFolders).toHaveBeenCalledTimes(1);
+  });
+
+  it("scopes organization tokens to organization mailboxes across users and excludes personal accounts", async () => {
+    const { app, rawToken, mailOperations } = setupHttpTest({
+      tokenScope: "organization",
+      accountScope: "organization",
+      accountUserId: "user-other-admin",
+    });
+
+    const listAccounts = await mcpRequest(
+      app,
+      {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "mail_list_accounts", arguments: {} },
+      },
+      rawToken,
+    );
+    expect(listAccounts.status).toBe(200);
+    const accountsBody = (await listAccounts.json()) as {
+      result: { content: Array<{ text: string }> };
+    };
+    expect(JSON.parse(accountsBody.result.content[0]!.text)).toEqual({
+      accounts: [
+        {
+          id: "acc-1",
+          scope: "organization",
+          label: "Main Inbox",
+          email: "inbox@example.com",
+          displayName: "Inbox",
+          sendMode: "http_relay",
+          isDefault: true,
+        },
+      ],
+    });
+
+    const listFolders = await mcpRequest(
+      app,
+      {
+        jsonrpc: "2.0",
+        id: 2,
+        method: "tools/call",
+        params: { name: "mail_list_folders", arguments: {} },
+      },
+      rawToken,
+    );
+    expect(listFolders.status).toBe(200);
     expect(mailOperations.listFolders).toHaveBeenCalledTimes(1);
   });
 });

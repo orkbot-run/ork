@@ -74,7 +74,11 @@ import { formatAgentEnvironmentInstruction } from "./agent-environment.js";
 import { createApprovedEffectReplayQueue } from "./approval-effect.js";
 import { PARTIAL_REPLY_NOTE } from "./automated-messages.js";
 import { delegatedFilesInstruction, loadDelegatedFileSource } from "./bot-message-files.js";
-import { loadBotMessageContext, peerRunHistory } from "./bot-messages.js";
+import {
+  isNonInteractiveBotMessageChain,
+  loadBotMessageContext,
+  peerRunHistory,
+} from "./bot-messages.js";
 import {
   commandCredentialRedactions,
   loadBotCommandEnvironment,
@@ -945,12 +949,21 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
           [],
         );
         const connectedPlugins = selectRunConnections(storedConnections, []);
+        const restrictToOrgMail =
+          sharedWorkspace &&
+          (run.trigger === "routine" ||
+            run.trigger === "messaging" ||
+            run.trigger === "tickets" ||
+            run.trigger === "background_helper" ||
+            (run.trigger === "bot_message" &&
+              (await isNonInteractiveBotMessageChain(deps.prisma, run.sourceMessageId))));
         const context = {
           operationId: runId,
           traceId: runId,
           spaceId: run.spaceId,
           userId: run.userId,
           ...(sharedWorkspace ? { sharedWorkspace: true } : {}),
+          ...(restrictToOrgMail ? { mailScope: "organization" as const } : {}),
           botId: bot.id,
           runId,
           screenLeaseId: screenLeaseIdForRun(computerLease, runId, fence),

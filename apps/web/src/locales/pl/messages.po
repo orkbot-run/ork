@@ -24,7 +24,7 @@ msgstr " (nieprzeczytane)"
 msgid "— = not reported"
 msgstr "— = brak danych"
 
-#. placeholder {0}: mailAccounts.length
+#. placeholder {0}: personalMailAccounts.length
 #: src/pages/PluginsOverlay.tsx
 msgid "{0, plural, one {# account configured} other {# accounts configured}}"
 msgstr "{0, plural, one {# skonfigurowane konto} few {# skonfigurowane konta} many {# skonfigurowanych kont} other {# skonfigurowanego konta}}"
@@ -64,6 +64,11 @@ msgstr "{0, plural, one {Połączono # konto Gmail} few {Połączono # konta Gma
 msgid "{0, plural, one {# more} other {# more}}"
 msgstr "{0, plural, one {Jeszcze #} few {Jeszcze #} many {Jeszcze #} other {Jeszcze #}}"
 
+#. placeholder {0}: orgMailAccounts.length
+#: src/pages/PluginsOverlay.tsx
+msgid "{0, plural, one {# shared account configured} other {# shared accounts configured}}"
+msgstr "{0, plural, one {# skonfigurowane współdzielone konto} few {# skonfigurowane współdzielone konta} many {# skonfigurowanych współdzielonych kont} other {# skonfigurowanego współdzielonego konta}}"
+
 #. placeholder {0}: skillCount(install)
 #: src/components/integrations/skills-dialog.tsx
 msgid "{0, plural, one {# skill} other {# skills}}"
@@ -79,6 +84,11 @@ msgstr "{0, plural, one {# przestrzeń} few {# przestrzenie} many {# przestrzeni
 #: src/pages/McpServersOverlay.tsx
 msgid "{0, plural, one {# tool} other {# tools}}"
 msgstr "{0, plural, one {# narzędzie} few {# narzędzia} many {# narzędzi} other {# narzędzia}}"
+
+#. placeholder {0}: appPresets.length
+#: src/pages/PluginsOverlay.tsx
+msgid "{0, plural, one {Show all # app} other {Show all # apps}}"
+msgstr "{0, plural, one {Pokaż # aplikację} few {Pokaż wszystkie # aplikacje} many {Pokaż wszystkie # aplikacji} other {Pokaż # aplikacji}}"
 
 #. placeholder {0}: filteredTools.length
 #: src/pages/PluginsOverlay.tsx
@@ -657,6 +667,10 @@ msgstr "Dodaj nagłówek"
 msgid "Add item"
 msgstr "Dodaj element"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Add key"
+msgstr "Dodaj klucz"
+
 #: src/pages/MailSettingsPanel.tsx
 msgid "Add mail account"
 msgstr "Dodaj konto pocztowe"
@@ -968,10 +982,15 @@ msgstr "Dowolny model z własnym kluczem"
 #: src/pages/model-settings/connection-controls.tsx
 #: src/pages/model-settings/server-ai-account-form.tsx
 #: src/pages/Onboarding.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 #: src/pages/WorkspaceModelPolicy.tsx
 msgid "API key"
 msgstr "Klucz API"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "API key & token integrations"
+msgstr "Integracje przez klucz API i token"
 
 #: src/pages/shell/import-status.ts
 msgid "API key for {provider}"
@@ -2083,6 +2102,10 @@ msgid "Connect a model in Settings before running bots."
 msgstr "Przed uruchomieniem botów połącz model w Ustawieniach."
 
 #: src/pages/PluginsOverlay.tsx
+msgid "Connect a shared organization mailbox (IMAP / SMTP) for workspace bots."
+msgstr "Połącz współdzieloną skrzynkę organizacji (IMAP / SMTP) dla botów w przestrzeni roboczej."
+
+#: src/pages/PluginsOverlay.tsx
 msgid "Connect an MCP server, OpenAPI spec, or GraphQL endpoint with your own key."
 msgstr "Połącz serwer MCP, specyfikację OpenAPI lub endpoint GraphQL z własnym kluczem."
 
@@ -2095,6 +2118,8 @@ msgid "Connect API key"
 msgstr "Połącz klucz API"
 
 #: src/components/SidebarFooter.tsx
+#: src/pages/OrganizationSettingsPanel.tsx
+#: src/pages/SettingsOverlay.tsx
 #: src/pages/Shell.tsx
 #: src/pages/shell/keyboard-shortcuts-dialog.tsx
 msgid "Connect apps"
@@ -2132,6 +2157,10 @@ msgstr "Połącz przez OAuth"
 msgid "Connect organization models"
 msgstr "Podłącz modele organizacji"
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Connect shared organization mailboxes (IMAP and SMTP) used by bots and automated routines in this workspace."
+msgstr "Połącz współdzielone skrzynki pocztowe organizacji (IMAP i SMTP) używane przez boty oraz automatyczne rutyny w tej przestrzeni roboczej."
+
 #: src/pages/PluginsOverlay.tsx
 msgid "Connect this integration to inspect its available tools."
 msgstr "Połącz tę integrację, aby zobaczyć dostępne narzędzia."
@@ -2144,14 +2173,18 @@ msgstr "Najpierw połącz dostawcę tego modelu."
 msgid "Connect your bots to tools and context exposed by this MCP server."
 msgstr "Połącz swoje boty z narzędziami i kontekstem udostępnianymi przez ten serwer MCP."
 
-#: src/pages/MailSettingsPanel.tsx
-msgid "Connect your IMAP and SMTP email accounts so bots and Ork's built-in Mail MCP server can read, triage, draft, and send emails across multiple mailboxes."
-msgstr "Połącz swoje konta e-mail IMAP i SMTP, aby boty oraz wbudowany serwer MCP poczty Orka mogły czytać, porządkować, przygotowywać szkice i wysyłać wiadomości z wielu skrzynek."
-
 #. js-lingui-explicit-id
 #: src/lib/run-error.ts
 msgid "Connect your own API key in Models or choose Ork credits in Billing."
 msgstr "Połącz własny klucz API w Modelach lub wybierz środki Ork w Rozliczeniach."
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Connect your personal IMAP and SMTP email accounts so bots and Ork's built-in Mail MCP server can read, triage, draft, and send emails when you chat."
+msgstr "Połącz swoje osobiste konta e-mail IMAP i SMTP, aby boty oraz wbudowany serwer MCP poczty Orka mogły czytać, porządkować, przygotowywać szkice i wysyłać wiadomości podczas Twoich rozmów."
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect your personal mailbox using IMAP and SMTP credentials."
+msgstr "Połącz swoją osobistą skrzynkę pocztową przy użyciu poświadczeń IMAP i SMTP."
 
 #: src/components/ComputerDeviceSettings.tsx
 #: src/components/integrations/IntegrationSetup.tsx
@@ -2896,6 +2929,11 @@ msgstr "Nie udało się uruchomić rutyny"
 #: src/pages/WorkspaceModelPolicy.tsx
 msgid "Could not save"
 msgstr "Nie udało się zapisać"
+
+#. placeholder {0}: preset.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not save {0} key"
+msgstr "Nie udało się zapisać klucza {0}"
 
 #: src/components/ApprovalRulesSettings.tsx
 msgid "Could not save Auto Review"
@@ -3971,8 +4009,12 @@ msgid "External MCP client"
 msgstr "Zewnętrzny klient MCP"
 
 #: src/pages/MailSettingsPanel.tsx
-msgid "External MCP clients can connect with Authorization: Bearer <token>. Built-in Ork bots access these accounts automatically."
-msgstr "Zewnętrzni klienci MCP mogą łączyć się za pomocą nagłówka Authorization: Bearer <token>. Wbudowane boty Orka mają dostęp do tych kont automatycznie."
+msgid "External MCP clients can connect with Authorization: Bearer <token>. Built-in Ork bots access your personal accounts when you chat."
+msgstr "Zewnętrzni klienci MCP mogą łączyć się za pomocą nagłówka Authorization: Bearer <token>. Wbudowane boty Orka uzyskują dostęp do Twoich kont osobistych podczas Twoich rozmów."
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "External MCP clients can connect with Authorization: Bearer <token>. Organization bots and routines access these mailboxes automatically."
+msgstr "Zewnętrzni klienci MCP mogą łączyć się za pomocą nagłówka Authorization: Bearer <token>. Boty i rutyny organizacji uzyskują dostęp do tych skrzynek automatycznie."
 
 #: src/pages/model-settings/compatible-model-fields.tsx
 msgid "Extra high"
@@ -4175,6 +4217,10 @@ msgstr "Adres URL bramy"
 #: src/pages/SettingsOverlay.tsx
 msgid "General"
 msgstr "Ogólne"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Get key"
+msgstr "Pobierz klucz"
 
 #: src/pages/Auth.tsx
 msgid "Get started"
@@ -5591,6 +5637,10 @@ msgid "No activity yet"
 msgstr "Brak zdarzeń w dzienniku"
 
 #: src/pages/PluginsOverlay.tsx
+msgid "No API key or account sign-in required."
+msgstr "Nie wymaga klucza API ani logowania do konta."
+
+#: src/pages/PluginsOverlay.tsx
 msgid "No apps match your search."
 msgstr "Żadna aplikacja nie pasuje do wyszukiwania."
 
@@ -5906,6 +5956,10 @@ msgstr "Tylko administratorzy przestrzeni roboczej mogą zatwierdzać integracje
 msgid "Only workspace admins can manage integrations."
 msgstr "Tylko administratorzy przestrzeni roboczej mogą zarządzać integracjami."
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Only workspace admins can manage organization mailboxes and MCP tokens."
+msgstr "Tylko administratorzy przestrzeni roboczej mogą zarządzać skrzynkami pocztowymi organizacji i tokenami MCP."
+
 #: src/lib/user-error.ts
 msgid "Only workspace admins can perform this action."
 msgstr "Tylko administratorzy przestrzeni roboczej mogą wykonać tę akcję."
@@ -6040,6 +6094,15 @@ msgstr "Klucz API organizacji"
 #: src/pages/ServerAISettings.tsx
 msgid "Organization connections"
 msgstr "Połączenia organizacji"
+
+#: src/pages/settings-nav.ts
+#: src/pages/SettingsOverlay.tsx
+msgid "Organization email"
+msgstr "Poczta organizacji"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Organization Email (IMAP / SMTP)"
+msgstr "Poczta organizacji (IMAP / SMTP)"
 
 #: src/pages/SettingsOverlay.tsx
 msgid "Organization integrations"
@@ -6228,6 +6291,10 @@ msgstr "Zaległa płatność"
 msgid "Paste a replacement key"
 msgstr "Wklej nowy klucz"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Paste key or token"
+msgstr "Wklej klucz lub token"
+
 #: src/pages/model-settings/compatible-model-fields.tsx
 msgid "Paste the OpenAI-compatible address from your server. Ork adds /v1 if needed."
 msgstr "Wklej ze swojego serwera adres zgodny z OpenAI. Ork doda /v1, jeśli będzie potrzebne."
@@ -6299,6 +6366,10 @@ msgstr "Osobowość"
 #: src/components/SignupSurvey.tsx
 msgid "Personal"
 msgstr "Osobiste"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Personal Email (IMAP / SMTP)"
+msgstr "Poczta osobista (IMAP / SMTP)"
 
 #: src/pages/settings-nav.ts
 msgid "Personal models"
@@ -7212,6 +7283,10 @@ msgstr "sobota"
 msgid "Save"
 msgstr "Zapisz"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Save & connect"
+msgstr "Zapisz i połącz"
+
 #: src/pages/MailSettingsPanel.tsx
 msgid "Save account"
 msgstr "Zapisz konto"
@@ -7265,6 +7340,7 @@ msgstr "Zapisywanie..."
 #: src/pages/model-settings/providers-section.tsx
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/RoutineEditor.tsx
 #: src/pages/shell/dialogs.tsx
 #: src/pages/shell/meetings.tsx
@@ -7592,6 +7668,10 @@ msgstr "Pokaż wszystkie"
 #: src/pages/shell/sidebar-header.tsx
 msgid "Show bots"
 msgstr "Pokaż boty"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Show fewer"
+msgstr "Pokaż mniej"
 
 #: src/pages/Artifacts.tsx
 msgid "Show list"
@@ -8692,6 +8772,10 @@ msgstr "Aktualizacja od {name}: {text}"
 #: src/components/AskCard.tsx
 msgid "Update instructions?"
 msgstr "Zaktualizować instrukcje?"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Update key"
+msgstr "Zaktualizuj klucz"
 
 #: src/lib/client-update.ts
 msgid "Update Ork"

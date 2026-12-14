@@ -452,4 +452,23 @@ describe("following a newly sent reply", () => {
     update(1_050);
     expect(scroller.scrollTop).toBe(1_140);
   });
+
+  it("clears replyFollow when scrolling up so scrolling down later does not snap back up", () => {
+    const { scroller, update } = sendFixture();
+    // Reply starts short (follows tail at 1500), then reader wheels up.
+    update(200);
+    expect(scroller.scrollTop).toBe(1_500);
+    act(() => {
+      scroller.dispatchEvent(new WheelEvent("wheel", { deltaY: -120, bubbles: true }));
+      scroller.scrollTop = 400;
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    // Reader scrolls down near the end while the reply has grown taller than the viewport.
+    act(() => {
+      scroller.scrollTop = 1_450;
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    update(700);
+    expect(scroller.scrollTop).toBe(1_500);
+  });
 });

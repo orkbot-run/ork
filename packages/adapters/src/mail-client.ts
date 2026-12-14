@@ -32,6 +32,7 @@ export interface MailAccountRecord {
   id: string;
   spaceId: string;
   userId: string;
+  scope?: "personal" | "organization";
   label: string;
   email: string;
   displayName: string;

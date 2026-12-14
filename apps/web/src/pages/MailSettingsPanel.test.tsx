@@ -43,14 +43,28 @@ vi.mock("../lib/query", () => ({
     mail: {
       accounts: {
         list: {
-          queryOptions: () => ({ queryKey: ["mail", "accounts", "list"] }),
-          queryKey: () => ["mail", "accounts", "list"],
+          queryOptions: (opts?: { input?: { scope?: string } }) => ({
+            queryKey: ["mail", "accounts", "list", opts?.input?.scope ?? "personal"],
+          }),
+          queryKey: (opts?: { input?: { scope?: string } }) => [
+            "mail",
+            "accounts",
+            "list",
+            opts?.input?.scope ?? "personal",
+          ],
         },
       },
       mcp: {
         info: {
-          queryOptions: () => ({ queryKey: ["mail", "mcp", "info"] }),
-          queryKey: () => ["mail", "mcp", "info"],
+          queryOptions: (opts?: { input?: { scope?: string } }) => ({
+            queryKey: ["mail", "mcp", "info", opts?.input?.scope ?? "personal"],
+          }),
+          queryKey: (opts?: { input?: { scope?: string } }) => [
+            "mail",
+            "mcp",
+            "info",
+            opts?.input?.scope ?? "personal",
+          ],
         },
       },
     },
@@ -119,7 +133,7 @@ vi.mock("@orkbot/ui-web", () => {
   };
 });
 
-async function renderPanel() {
+async function renderPanel(props?: { scope?: "personal" | "organization"; readOnly?: boolean }) {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -130,7 +144,7 @@ async function renderPanel() {
   await act(async () => {
     root.render(
       <QueryClientProvider client={queryClient}>
-        <MailSettingsPanel />
+        <MailSettingsPanel {...props} />
       </QueryClientProvider>,
     );
   });
@@ -254,6 +268,7 @@ describe("MailSettingsPanel", () => {
       await act(async () => findButton(container, "Save account").click());
       expect(mailApi.accounts.create).toHaveBeenCalledWith(
         expect.objectContaining({
+          scope: "personal",
           label: "Personal Drafts",
           email: "me@example.com",
           imapHost: "imap.fastmail.com",
@@ -283,6 +298,102 @@ describe("MailSettingsPanel", () => {
       expect(mailApi.mcp.revokeToken).toHaveBeenCalledWith({ id: "tok-1" });
     } finally {
       await cleanup();
+    }
+  });
+
+  it("scopes RPC calls when scope='organization' and hides mutating actions when readOnly=true", async () => {
+    mailApi.accounts.create.mockResolvedValue({ id: "acc-org-2" });
+    mailApi.mcp.createToken.mockResolvedValue({
+      token: {
+        id: "tok-org-1",
+        scope: "organization",
+        label: "Org CI",
+        tokenPrefix: "ork_mail_org12",
+        lastUsedAt: null,
+        createdAt: "2026-12-04T00:00:00.000Z",
+      },
+      bearerToken: "ork_mail_org1234567890",
+    });
+
+    const { container, cleanup } = await renderPanel({ scope: "organization" });
+    try {
+      await vi.waitFor(() => expect(container.textContent).toContain("work@example.com"));
+      expect(mailApi.accounts.list).toHaveBeenCalledWith({ scope: "organization" });
+      expect(mailApi.mcp.info).toHaveBeenCalledWith({ scope: "organization" });
+
+      await act(async () => findButton(container, "Create token").click());
+      expect(mailApi.mcp.createToken).toHaveBeenCalledWith({
+        scope: "organization",
+        label: "External MCP client",
+      });
+    } finally {
+      await cleanup();
+    }
+
+    vi.clearAllMocks();
+    mailApi.accounts.list.mockResolvedValue([
+      {
+        id: "acc-org-1",
+        spaceId: "space-1",
+        scope: "organization",
+        label: "Support",
+        email: "support@example.com",
+        displayName: "Support",
+        imapHost: "imap.example.com",
+        imapPort: 993,
+        imapSecure: true,
+        imapUsername: "support@example.com",
+        sendMode: "smtp",
+        smtpHost: "smtp.example.com",
+        smtpPort: 465,
+        smtpSecure: true,
+        smtpUsername: "support@example.com",
+        relayUrl: null,
+        hasImapPassword: true,
+        hasSmtpPassword: true,
+        hasRelayApiKey: false,
+        enabled: true,
+        isDefault: false,
+        lastCheckedAt: null,
+        lastStatus: "ok",
+        lastError: null,
+        createdAt: "2026-12-04T00:00:00.000Z",
+        updatedAt: "2026-12-04T00:00:00.000Z",
+      },
+    ]);
+    mailApi.mcp.info.mockResolvedValue({
+      endpointPath: "/api/mcp/mail",
+      tokens: [
+        {
+          id: "tok-org-1",
+          scope: "organization",
+          label: "Org Client",
+          tokenPrefix: "ork_mail_org12",
+          lastUsedAt: null,
+          createdAt: "2026-12-04T00:00:00.000Z",
+        },
+      ],
+    });
+
+    const readOnlyView = await renderPanel({ scope: "organization", readOnly: true });
+    try {
+      await vi.waitFor(() =>
+        expect(readOnlyView.container.textContent).toContain("support@example.com"),
+      );
+      expect(
+        readOnlyView.container.querySelector('[data-testid="mail-readonly-notice"]'),
+      ).not.toBeNull();
+      const buttons = [...readOnlyView.container.querySelectorAll("button")].map(
+        (btn) => btn.textContent,
+      );
+      expect(buttons.some((text) => text?.includes("Add account"))).toBe(false);
+      expect(buttons.some((text) => text?.includes("Test"))).toBe(false);
+      expect(buttons.some((text) => text?.includes("Edit"))).toBe(false);
+      expect(buttons.some((text) => text?.includes("Create token"))).toBe(false);
+      expect(buttons.some((text) => text?.includes("Revoke"))).toBe(false);
+      expect(readOnlyView.container.textContent).toContain("/api/mcp/mail");
+    } finally {
+      await readOnlyView.cleanup();
     }
   });
 });

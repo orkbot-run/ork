@@ -439,7 +439,7 @@ export async function messageBot(
             where: {
               id: target.id,
               spaceId: run.spaceId,
-              userId: run.userId,
+              ...(sharedWorkspace ? {} : { userId: run.userId }),
               archivedAt: null,
             },
             select: { id: true },
@@ -673,4 +673,54 @@ async function markBotOutcomeReturned(prisma: PrismaClient, runId: string) {
     },
     data: { botOutcomeReturnedAt: new Date() },
   });
+}
+
+const NON_INTERACTIVE_TRIGGERS = new Set(["routine", "messaging", "tickets", "background_helper"]);
+
+/**
+ * Trace up to 6 delegation hops back to the originating run so automated/background
+ * shared-workspace runs cannot escalate into a teammate's personal mailbox on Bot B/C.
+ */
+export async function isNonInteractiveBotMessageChain(
+  prisma: PrismaClient,
+  sourceMessageId: string | null | undefined,
+): Promise<boolean> {
+  if (
+    !sourceMessageId ||
+    typeof prisma.message?.findUnique !== "function" ||
+    typeof prisma.run?.findUnique !== "function"
+  ) {
+    return false;
+  }
+  const visited = new Set<string>();
+  let cursor: string | null | undefined = sourceMessageId;
+  for (let depth = 0; depth < 6 && cursor; depth += 1) {
+    if (visited.has(cursor)) break;
+    visited.add(cursor);
+    const inbound = await prisma.message.findUnique({
+      where: { id: cursor },
+      select: { blocks: true },
+    });
+    const context = botMessageContext(
+      Array.isArray(inbound?.blocks) ? (inbound.blocks as MessageBlock[]) : [],
+    );
+    if (!context?.returnToMessageId) return false;
+    const outbound = await prisma.message.findUnique({
+      where: { id: context.returnToMessageId },
+      select: { runId: true },
+    });
+    if (!outbound?.runId) return false;
+    const originRun = await prisma.run.findUnique({
+      where: { id: outbound.runId },
+      select: { trigger: true, sourceMessageId: true },
+    });
+    if (!originRun) return false;
+    if (NON_INTERACTIVE_TRIGGERS.has(originRun.trigger)) return true;
+    if (originRun.trigger === "bot_message") {
+      cursor = originRun.sourceMessageId;
+      continue;
+    }
+    return false;
+  }
+  return false;
 }

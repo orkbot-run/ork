@@ -73,6 +73,9 @@ export function AppOverlays({
             setOverlay(serverId ? { kind: "mcp", serverId } : { kind: "mcp" })
           }
           onOpenMail={() => setOverlay({ kind: "settings", section: "mail", spaceId: null })}
+          onOpenOrgMail={() =>
+            setOverlay({ kind: "settings", section: "organization-mail", spaceId: null })
+          }
         />
       ) : null}
       {overlay?.kind === "skills" ? (
@@ -203,6 +206,7 @@ export function SettingsOverlays({
               void queryClient.resetQueries({ queryKey: voiceStatusKey });
             }
           }}
+          onOpenIntegrations={() => setOverlay({ kind: "integrations" })}
           onClose={() => setOverlay(null)}
         />
       ) : null}

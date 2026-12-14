@@ -8,6 +8,7 @@ const SETTINGS_SECTIONS = [
   "organization-workspaces",
   "organization-models",
   "organization-vault",
+  "organization-mail",
   "organization-activity",
   "space",
   "models",

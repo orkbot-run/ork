@@ -202,6 +202,10 @@ const MAIL_TOOL_SPECS: ReadonlyArray<{
   },
 ];
 
+function normalizeMailScope(value: string | null | undefined): "personal" | "organization" {
+  return value === "organization" ? "organization" : "personal";
+}
+
 export function resolveMailAccount(
   accounts: readonly MailAccountRecord[],
   accountRef?: string,
@@ -211,10 +215,20 @@ export function resolveMailAccount(
     throw new Error("No enabled email accounts are configured in Settings -> Mail.");
   }
   if (!accountRef?.trim()) {
-    const def = enabled.find((account) => account.isDefault);
-    if (def) return def;
+    const defaults = enabled.filter((account) => account.isDefault);
+    if (defaults.length === 1) return defaults[0]!;
+    if (defaults.length > 1) {
+      const summary = defaults
+        .map((item) => `${item.label} <${item.email}> [${normalizeMailScope(item.scope)}]`)
+        .join(", ");
+      throw new Error(
+        `Multiple default email accounts exist (personal and organization). Specify 'account': ${summary}`,
+      );
+    }
     if (enabled.length === 1) return enabled[0]!;
-    const summary = enabled.map((item) => `${item.label} <${item.email}>`).join(", ");
+    const summary = enabled
+      .map((item) => `${item.label} <${item.email}> [${normalizeMailScope(item.scope)}]`)
+      .join(", ");
     throw new Error(
       `Multiple email accounts exist and none is marked default. Specify 'account': ${summary}`,
     );
@@ -225,7 +239,9 @@ export function resolveMailAccount(
     enabled.find((item) => item.email.toLowerCase() === needle) ??
     enabled.find((item) => item.label.toLowerCase() === needle);
   if (!matched) {
-    const summary = enabled.map((item) => `${item.label} <${item.email}>`).join(", ");
+    const summary = enabled
+      .map((item) => `${item.label} <${item.email}> [${normalizeMailScope(item.scope)}]`)
+      .join(", ");
     throw new Error(`Mail account '${accountRef}' not found. Available: ${summary}`);
   }
   return matched;
@@ -239,18 +255,29 @@ function withMailTenant<T>(
   return runAsTenant({ spaceId: scope.spaceId, userId: scope.userId }, fn);
 }
 
-async function listUserMailAccounts(
+async function listMailAccounts(
   prisma: PrismaClient,
-  scope: { spaceId: string; userId: string },
+  scope: { spaceId: string; userId: string; mailScope?: "personal" | "organization" },
 ): Promise<MailAccountRecord[]> {
+  const where =
+    scope.mailScope === "organization"
+      ? { spaceId: scope.spaceId, scope: "organization", enabled: true }
+      : scope.mailScope === "personal"
+        ? { spaceId: scope.spaceId, userId: scope.userId, scope: "personal", enabled: true }
+        : {
+            spaceId: scope.spaceId,
+            enabled: true,
+            OR: [{ scope: "personal", userId: scope.userId }, { scope: "organization" }],
+          };
   return (await withMailTenant(scope, () =>
     prisma.mailAccount.findMany({
-      where: { spaceId: scope.spaceId, userId: scope.userId, enabled: true },
+      where,
       orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
       select: {
         id: true,
         spaceId: true,
         userId: true,
+        scope: true,
         label: true,
         email: true,
         displayName: true,
@@ -278,12 +305,13 @@ async function loadAccountSecrets(
   account: MailAccountRecord,
   signal?: AbortSignal,
 ): Promise<{ secrets: MailAccountSecrets; rawValues: string[] }> {
+  const scope = normalizeMailScope(account.scope);
   const row = await withMailTenant({ spaceId: account.spaceId, userId: account.userId }, () =>
     prisma.secret.findFirst({
       where: {
         id: account.secretId,
         spaceId: account.spaceId,
-        userId: account.userId,
+        ...(scope === "personal" ? { userId: account.userId } : {}),
       },
       select: { id: true, ciphertext: true },
     }),
@@ -298,7 +326,12 @@ async function executeMailToolCall(
   prisma: PrismaClient,
   secretStore: SecretStore,
   mailOps: MailOperations,
-  scope: { spaceId: string; userId: string; signal?: AbortSignal },
+  scope: {
+    spaceId: string;
+    userId: string;
+    mailScope?: "personal" | "organization";
+    signal?: AbortSignal;
+  },
   toolName: string,
   rawArgs: unknown,
 ): Promise<{ data: unknown; secretValues: string[] }> {
@@ -307,7 +340,7 @@ async function executeMailToolCall(
   }
   const typedName = toolName as MailToolName;
   const parsedArgs = MAIL_TOOL_SCHEMAS[typedName].parse(rawArgs ?? {});
-  const accounts = await listUserMailAccounts(prisma, scope);
+  const accounts = await listMailAccounts(prisma, scope);
 
   if (typedName === "mail_list_accounts") {
     return {
@@ -315,6 +348,7 @@ async function executeMailToolCall(
       data: {
         accounts: accounts.map((account) => ({
           id: account.id,
+          scope: normalizeMailScope(account.scope),
           label: account.label,
           email: account.email,
           displayName: account.displayName,
@@ -429,15 +463,16 @@ export class MailMcpConnector implements ConnectorProvider {
   }
 
   async discoverTools(context: AdapterContext): Promise<ConnectorTool[]> {
-    const accounts = await listUserMailAccounts(this.prisma, {
+    const accounts = await listMailAccounts(this.prisma, {
       spaceId: context.spaceId,
       userId: context.userId,
+      mailScope: context.mailScope,
     });
     if (accounts.length === 0) return [];
     const accountsSummary = accounts
       .map(
         (item) =>
-          `${item.label} <${item.email}>${item.isDefault ? " [default]" : ""} (${item.sendMode})`,
+          `${item.label} <${item.email}> [${normalizeMailScope(item.scope)}]${item.isDefault ? " [default]" : ""} (${item.sendMode})`,
       )
       .join(", ");
 
@@ -475,6 +510,7 @@ export class MailMcpConnector implements ConnectorProvider {
         {
           spaceId: context.spaceId,
           userId: context.userId,
+          mailScope: context.mailScope,
           signal: context.signal,
         },
         toolName,
@@ -498,7 +534,7 @@ export async function handleMailMcpHttpRequest(
     allowPrivateEndpoint?: boolean;
     mailOperations?: MailOperations;
   },
-  scope: { spaceId: string; userId: string },
+  scope: { spaceId: string; userId: string; mailScope?: "personal" | "organization" },
 ): Promise<Response> {
   const mailOps =
     deps.mailOperations ??
@@ -521,7 +557,12 @@ export async function handleMailMcpHttpRequest(
             deps.prisma,
             deps.secrets,
             mailOps,
-            { spaceId: scope.spaceId, userId: scope.userId, signal: request.signal },
+            {
+              spaceId: scope.spaceId,
+              userId: scope.userId,
+              mailScope: scope.mailScope,
+              signal: request.signal,
+            },
             spec.name,
             args,
           );

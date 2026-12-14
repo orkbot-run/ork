@@ -34,8 +34,10 @@ import { errorText } from "../lib/user-error";
 /** The organization the app is showing: its name, and, for its owner, renaming and deletion. */
 export function OrganizationSettingsPanel({
   onBusyChange,
+  onOpenIntegrations,
 }: {
   onBusyChange?: (busy: boolean) => void;
+  onOpenIntegrations?: () => void;
 }) {
   const { organizations, activeOrganizationId } = useOrganizations();
   const organization = organizations.find((candidate) => candidate.id === activeOrganizationId);
@@ -45,6 +47,7 @@ export function OrganizationSettingsPanel({
       key={organization.id}
       organization={organization}
       onBusyChange={onBusyChange}
+      onOpenIntegrations={onOpenIntegrations}
     />
   );
 }
@@ -52,9 +55,11 @@ export function OrganizationSettingsPanel({
 function OrganizationSettings({
   organization,
   onBusyChange,
+  onOpenIntegrations,
 }: {
   organization: Organization;
   onBusyChange?: (busy: boolean) => void;
+  onOpenIntegrations?: () => void;
 }) {
   const userId = useQueryUserId();
   const nameId = useId();
@@ -136,6 +141,11 @@ function OrganizationSettings({
         </SettingsRow>
       </SettingsGroup>
       <div className="flex flex-wrap gap-2">
+        {onOpenIntegrations ? (
+          <Button variant="outline" className="rounded-full" onClick={onOpenIntegrations}>
+            <Trans>Connect apps</Trans>
+          </Button>
+        ) : null}
         <Button variant="outline" className="rounded-full" onClick={() => setCreating(true)}>
           <Plus aria-hidden="true" />
           <Trans>Create organization</Trans>

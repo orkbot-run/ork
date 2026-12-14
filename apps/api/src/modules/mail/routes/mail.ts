@@ -13,23 +13,26 @@ import {
   sanitizeConnectorError,
 } from "@orkbot/adapters";
 import type {
+  Actor,
   MailAccount,
+  MailAccountScope,
   MailAccountStatus,
   MailAccountTestResult,
   MailMcpToken,
   MailSendMode,
 } from "@orkbot/contracts";
-import { isUniqueViolation } from "@orkbot/db";
+import { canManageWorkspace, isUniqueViolation } from "@orkbot/db";
 import { ORPCError } from "@orpc/server";
 import { hashMailMcpToken } from "#modules/mail/http";
 import { mayUsePrivateEndpoint } from "#modules/mcp/mcp-servers";
 import type { RouterContext } from "#modules/platform/routes/context";
-import { computerContext } from "#modules/platform/routes/shared";
+import { computerContext, requireWorkspaceAdmin } from "#modules/platform/routes/shared";
 
 interface MailAccountRowWithSecret {
   id: string;
   spaceId: string;
   userId: string;
+  scope?: string;
   label: string;
   email: string;
   displayName: string;
@@ -65,6 +68,16 @@ function normalizeSendMode(value: string): MailSendMode {
   return "smtp";
 }
 
+function normalizeMailScope(value: string | undefined): MailAccountScope {
+  return value === "organization" ? "organization" : "personal";
+}
+
+function scopeDefaultWhere(actor: Actor, scope: MailAccountScope) {
+  return scope === "organization"
+    ? { spaceId: actor.spaceId, scope: "organization" }
+    : { spaceId: actor.spaceId, userId: actor.userId, scope: "personal" };
+}
+
 function normalizeAccountStatus(value: string): MailAccountStatus {
   if (value === "ok" || value === "error") return value;
   return "unknown";
@@ -82,6 +95,7 @@ function toMailAccountDto(row: MailAccountRowWithSecret, flags: SecretFlags): Ma
   return {
     id: row.id,
     spaceId: row.spaceId,
+    scope: normalizeMailScope(row.scope),
     label: row.label,
     email: row.email,
     displayName: row.displayName,
@@ -113,6 +127,7 @@ function toMailAccountRecord(row: MailAccountRowWithSecret): MailAccountRecord {
     id: row.id,
     spaceId: row.spaceId,
     userId: row.userId,
+    scope: normalizeMailScope(row.scope),
     label: row.label,
     email: row.email,
     displayName: row.displayName,
@@ -134,6 +149,7 @@ function toMailAccountRecord(row: MailAccountRowWithSecret): MailAccountRecord {
 
 function toMailMcpTokenDto(row: {
   id: string;
+  scope?: string;
   label: string;
   tokenPrefix: string;
   lastUsedAt: Date | null;
@@ -141,6 +157,7 @@ function toMailMcpTokenDto(row: {
 }): MailMcpToken {
   return {
     id: row.id,
+    scope: normalizeMailScope(row.scope),
     label: row.label,
     tokenPrefix: row.tokenPrefix,
     lastUsedAt: row.lastUsedAt ? row.lastUsedAt.toISOString() : null,
@@ -231,12 +248,50 @@ function summarizeTestError(result: MailAccountTestResult): string | null {
 export function mailRoutes(ctx: RouterContext) {
   const { authed, deps } = ctx;
 
+  const findManageableAccount = async (actor: Actor, id: string) => {
+    const existing = (await deps.prisma.mailAccount.findFirst({
+      where: {
+        id,
+        spaceId: actor.spaceId,
+        OR: [{ scope: "personal", userId: actor.userId }, { scope: "organization" }],
+      },
+      include: { secret: { select: { id: true, ciphertext: true } } },
+    })) as MailAccountRowWithSecret | null;
+    if (!existing) {
+      throw new ORPCError("NOT_FOUND", { message: "Mail account not found" });
+    }
+    const scope = normalizeMailScope(existing.scope);
+    if (scope === "organization") {
+      requireWorkspaceAdmin(actor);
+    } else if (existing.userId !== actor.userId) {
+      throw new ORPCError("NOT_FOUND", { message: "Mail account not found" });
+    }
+    return { existing, scope };
+  };
+
   return {
     mail: {
       accounts: {
-        list: authed.mail.accounts.list.handler(async ({ context }) => {
+        list: authed.mail.accounts.list.handler(async ({ context, input }) => {
+          const requestedScope = input?.scope;
+          const where =
+            requestedScope === "personal"
+              ? {
+                  spaceId: context.actor.spaceId,
+                  userId: context.actor.userId,
+                  scope: "personal",
+                }
+              : requestedScope === "organization"
+                ? { spaceId: context.actor.spaceId, scope: "organization" }
+                : {
+                    spaceId: context.actor.spaceId,
+                    OR: [
+                      { scope: "personal", userId: context.actor.userId },
+                      { scope: "organization" },
+                    ],
+                  };
           const rows = (await deps.prisma.mailAccount.findMany({
-            where: { spaceId: context.actor.spaceId, userId: context.actor.userId },
+            where,
             include: { secret: { select: { id: true, ciphertext: true } } },
             orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
           })) as MailAccountRowWithSecret[];
@@ -250,6 +305,10 @@ export function mailRoutes(ctx: RouterContext) {
         }),
 
         create: authed.mail.accounts.create.handler(async ({ context, input }) => {
+          const scope = input.scope;
+          if (scope === "organization") {
+            requireWorkspaceAdmin(context.actor);
+          }
           const email = input.email.trim().toLowerCase();
           const smtpHost = input.smtpHost?.trim() || null;
           const smtpPort = input.smtpPort ?? null;
@@ -274,23 +333,18 @@ export function mailRoutes(ctx: RouterContext) {
           );
 
           try {
+            const defaultScope = scopeDefaultWhere(context.actor, scope);
             const created = await persistPreparedSecret(
               deps.prisma,
               deps.secrets,
               stored,
               async () =>
                 deps.prisma.$transaction(async (tx) => {
-                  const existingCount = await tx.mailAccount.count({
-                    where: { spaceId: context.actor.spaceId, userId: context.actor.userId },
-                  });
+                  const existingCount = await tx.mailAccount.count({ where: defaultScope });
                   const shouldBeDefault = input.isDefault || existingCount === 0;
                   if (shouldBeDefault && existingCount > 0) {
                     await tx.mailAccount.updateMany({
-                      where: {
-                        spaceId: context.actor.spaceId,
-                        userId: context.actor.userId,
-                        isDefault: true,
-                      },
+                      where: { ...defaultScope, isDefault: true },
                       data: { isDefault: false },
                     });
                   }
@@ -309,6 +363,7 @@ export function mailRoutes(ctx: RouterContext) {
                     data: {
                       spaceId: context.actor.spaceId,
                       userId: context.actor.userId,
+                      scope,
                       label: input.label.trim(),
                       email,
                       displayName: input.displayName.trim(),
@@ -334,7 +389,10 @@ export function mailRoutes(ctx: RouterContext) {
           } catch (error) {
             if (isUniqueViolation(error)) {
               throw new ORPCError("CONFLICT", {
-                message: "This email address is already configured in this workspace",
+                message:
+                  scope === "organization"
+                    ? "This email address is already configured for this organization"
+                    : "This email address is already configured in your personal mailboxes",
               });
             }
             throw error;
@@ -342,17 +400,7 @@ export function mailRoutes(ctx: RouterContext) {
         }),
 
         update: authed.mail.accounts.update.handler(async ({ context, input }) => {
-          const existing = (await deps.prisma.mailAccount.findFirst({
-            where: {
-              id: input.id,
-              spaceId: context.actor.spaceId,
-              userId: context.actor.userId,
-            },
-            include: { secret: { select: { id: true, ciphertext: true } } },
-          })) as MailAccountRowWithSecret | null;
-          if (!existing) {
-            throw new ORPCError("NOT_FOUND", { message: "Mail account not found" });
-          }
+          const { existing, scope } = await findManageableAccount(context.actor, input.id);
           if (!existing.secret) {
             throw new ORPCError("BAD_REQUEST", {
               message: "Stored mail credentials are missing; re-enter your passwords",
@@ -414,6 +462,7 @@ export function mailRoutes(ctx: RouterContext) {
             : undefined;
 
           try {
+            const defaultScope = scopeDefaultWhere(context.actor, scope);
             const updated = await persistPreparedSecret(
               deps.prisma,
               deps.secrets,
@@ -423,8 +472,7 @@ export function mailRoutes(ctx: RouterContext) {
                   if (input.isDefault === true) {
                     await tx.mailAccount.updateMany({
                       where: {
-                        spaceId: context.actor.spaceId,
-                        userId: context.actor.userId,
+                        ...defaultScope,
                         isDefault: true,
                         id: { not: existing.id },
                       },
@@ -479,7 +527,7 @@ export function mailRoutes(ctx: RouterContext) {
                       where: {
                         id: existing.secretId,
                         spaceId: context.actor.spaceId,
-                        userId: context.actor.userId,
+                        ...(scope === "personal" ? { userId: existing.userId } : {}),
                       },
                     });
                   }
@@ -498,7 +546,10 @@ export function mailRoutes(ctx: RouterContext) {
           } catch (error) {
             if (isUniqueViolation(error)) {
               throw new ORPCError("CONFLICT", {
-                message: "This email address is already configured in this workspace",
+                message:
+                  scope === "organization"
+                    ? "This email address is already configured for this organization"
+                    : "This email address is already configured in your personal mailboxes",
               });
             }
             throw error;
@@ -506,12 +557,13 @@ export function mailRoutes(ctx: RouterContext) {
         }),
 
         remove: authed.mail.accounts.remove.handler(async ({ context, input }) => {
+          const { scope } = await findManageableAccount(context.actor, input.id);
           const removedSecret = await deps.prisma.$transaction(async (tx) => {
             const existing = await tx.mailAccount.findFirst({
               where: {
                 id: input.id,
                 spaceId: context.actor.spaceId,
-                userId: context.actor.userId,
+                ...(scope === "personal" ? { userId: context.actor.userId } : {}),
               },
               include: { secret: { select: { id: true, ciphertext: true } } },
             });
@@ -524,13 +576,13 @@ export function mailRoutes(ctx: RouterContext) {
               where: {
                 id: existing.secretId,
                 spaceId: context.actor.spaceId,
-                userId: context.actor.userId,
+                ...(scope === "personal" ? { userId: existing.userId } : {}),
               },
             });
 
             if (existing.isDefault) {
               const replacement = await tx.mailAccount.findFirst({
-                where: { spaceId: context.actor.spaceId, userId: context.actor.userId },
+                where: scopeDefaultWhere(context.actor, scope),
                 orderBy: [{ enabled: "desc" }, { createdAt: "asc" }],
                 select: { id: true },
               });
@@ -555,17 +607,7 @@ export function mailRoutes(ctx: RouterContext) {
         }),
 
         test: authed.mail.accounts.test.handler(async ({ context, input }) => {
-          const existing = (await deps.prisma.mailAccount.findFirst({
-            where: {
-              id: input.id,
-              spaceId: context.actor.spaceId,
-              userId: context.actor.userId,
-            },
-            include: { secret: { select: { id: true, ciphertext: true } } },
-          })) as MailAccountRowWithSecret | null;
-          if (!existing) {
-            throw new ORPCError("NOT_FOUND", { message: "Mail account not found" });
-          }
+          const { existing } = await findManageableAccount(context.actor, input.id);
           if (!existing.secret) {
             throw new ORPCError("BAD_REQUEST", { message: "Mail account credentials are missing" });
           }
@@ -622,12 +664,24 @@ export function mailRoutes(ctx: RouterContext) {
       },
 
       mcp: {
-        info: authed.mail.mcp.info.handler(async ({ context }) => {
+        info: authed.mail.mcp.info.handler(async ({ context, input }) => {
+          const scope = input?.scope ?? "personal";
+          if (scope === "organization" && !canManageWorkspace(context.actor)) {
+            return {
+              endpointPath: "/api/mcp/mail" as const,
+              tokens: [],
+            };
+          }
           const tokens = await deps.prisma.mailMcpToken.findMany({
-            where: { spaceId: context.actor.spaceId, userId: context.actor.userId },
+            where: {
+              spaceId: context.actor.spaceId,
+              scope,
+              ...(scope === "personal" ? { userId: context.actor.userId } : {}),
+            },
             orderBy: { createdAt: "desc" },
             select: {
               id: true,
+              scope: true,
               label: true,
               tokenPrefix: true,
               lastUsedAt: true,
@@ -642,6 +696,10 @@ export function mailRoutes(ctx: RouterContext) {
         }),
 
         createToken: authed.mail.mcp.createToken.handler(async ({ context, input }) => {
+          const scope = input.scope;
+          if (scope === "organization") {
+            requireWorkspaceAdmin(context.actor);
+          }
           const bearerToken = `ork_mail_${randomBytes(24).toString("base64url")}`;
           const tokenPrefix = bearerToken.slice(0, 14);
           const tokenHash = hashMailMcpToken(bearerToken);
@@ -650,12 +708,14 @@ export function mailRoutes(ctx: RouterContext) {
             data: {
               spaceId: context.actor.spaceId,
               userId: context.actor.userId,
+              scope,
               label: input.label.trim(),
               tokenPrefix,
               tokenHash,
             },
             select: {
               id: true,
+              scope: true,
               label: true,
               tokenPrefix: true,
               lastUsedAt: true,
@@ -670,11 +730,25 @@ export function mailRoutes(ctx: RouterContext) {
         }),
 
         revokeToken: authed.mail.mcp.revokeToken.handler(async ({ context, input }) => {
+          const matches = await deps.prisma.mailMcpToken.findMany({
+            where: { id: input.id, spaceId: context.actor.spaceId },
+            select: { id: true, userId: true, scope: true },
+          });
+          const existing = matches[0];
+          if (!existing) {
+            throw new ORPCError("NOT_FOUND", { message: "Token not found" });
+          }
+          const scope = normalizeMailScope(existing.scope);
+          if (scope === "organization") {
+            requireWorkspaceAdmin(context.actor);
+          } else if (existing.userId !== context.actor.userId) {
+            throw new ORPCError("NOT_FOUND", { message: "Token not found" });
+          }
           const deleted = await deps.prisma.mailMcpToken.deleteMany({
             where: {
-              id: input.id,
+              id: existing.id,
               spaceId: context.actor.spaceId,
-              userId: context.actor.userId,
+              ...(scope === "personal" ? { userId: context.actor.userId } : {}),
             },
           });
           if (deleted.count === 0) {

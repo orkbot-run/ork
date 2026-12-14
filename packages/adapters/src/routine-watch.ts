@@ -385,7 +385,7 @@ function context(routine: RoutineWatchTarget, sharedWorkspace = false): AdapterC
     traceId: operationId,
     spaceId: routine.spaceId,
     userId: routine.userId,
-    ...(sharedWorkspace ? { sharedWorkspace: true } : {}),
+    ...(sharedWorkspace ? { sharedWorkspace: true, mailScope: "organization" as const } : {}),
     botId: routine.botId,
     signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
   };

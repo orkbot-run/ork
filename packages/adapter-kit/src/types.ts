@@ -22,6 +22,8 @@ export interface AdapterContext {
   spaceId: string;
   userId: string;
   sharedWorkspace?: boolean;
+  /** Restrict MailMcpConnector to a single mailbox scope when a run originates from automated shared work. */
+  mailScope?: "personal" | "organization";
   botId?: string;
   runId?: string;
   /** Opaque fence for releasing a graphical screen without tearing down its replacement. */

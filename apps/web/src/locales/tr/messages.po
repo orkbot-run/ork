@@ -24,7 +24,7 @@ msgstr " (okunmadı)"
 msgid "— = not reported"
 msgstr ""
 
-#. placeholder {0}: mailAccounts.length
+#. placeholder {0}: personalMailAccounts.length
 #: src/pages/PluginsOverlay.tsx
 msgid "{0, plural, one {# account configured} other {# accounts configured}}"
 msgstr ""
@@ -64,6 +64,11 @@ msgstr ""
 msgid "{0, plural, one {# more} other {# more}}"
 msgstr "{0, plural, one {# tane daha} other {# tane daha}}"
 
+#. placeholder {0}: orgMailAccounts.length
+#: src/pages/PluginsOverlay.tsx
+msgid "{0, plural, one {# shared account configured} other {# shared accounts configured}}"
+msgstr ""
+
 #. placeholder {0}: skillCount(install)
 #: src/components/integrations/skills-dialog.tsx
 msgid "{0, plural, one {# skill} other {# skills}}"
@@ -79,6 +84,11 @@ msgstr "{0, plural, one {# alan} other {# alan}}"
 #: src/pages/McpServersOverlay.tsx
 msgid "{0, plural, one {# tool} other {# tools}}"
 msgstr "{0, plural, one {# araç} other {# araç}}"
+
+#. placeholder {0}: appPresets.length
+#: src/pages/PluginsOverlay.tsx
+msgid "{0, plural, one {Show all # app} other {Show all # apps}}"
+msgstr ""
 
 #. placeholder {0}: filteredTools.length
 #: src/pages/PluginsOverlay.tsx
@@ -657,6 +667,10 @@ msgstr "Üstbilgi ekle"
 msgid "Add item"
 msgstr "Öğe ekle"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Add key"
+msgstr ""
+
 #: src/pages/MailSettingsPanel.tsx
 msgid "Add mail account"
 msgstr ""
@@ -968,10 +982,15 @@ msgstr "Herhangi bir model, kendi anahtarınla"
 #: src/pages/model-settings/connection-controls.tsx
 #: src/pages/model-settings/server-ai-account-form.tsx
 #: src/pages/Onboarding.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 #: src/pages/WorkspaceModelPolicy.tsx
 msgid "API key"
 msgstr "API anahtarı"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "API key & token integrations"
+msgstr ""
 
 #: src/pages/shell/import-status.ts
 msgid "API key for {provider}"
@@ -2083,6 +2102,10 @@ msgid "Connect a model in Settings before running bots."
 msgstr "Botları çalıştırmadan önce Ayarlar'dan bir model bağlayın."
 
 #: src/pages/PluginsOverlay.tsx
+msgid "Connect a shared organization mailbox (IMAP / SMTP) for workspace bots."
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
 msgid "Connect an MCP server, OpenAPI spec, or GraphQL endpoint with your own key."
 msgstr ""
 
@@ -2095,6 +2118,8 @@ msgid "Connect API key"
 msgstr "API anahtarıyla bağlan"
 
 #: src/components/SidebarFooter.tsx
+#: src/pages/OrganizationSettingsPanel.tsx
+#: src/pages/SettingsOverlay.tsx
 #: src/pages/Shell.tsx
 #: src/pages/shell/keyboard-shortcuts-dialog.tsx
 msgid "Connect apps"
@@ -2132,6 +2157,10 @@ msgstr "OAuth ile bağlan"
 msgid "Connect organization models"
 msgstr ""
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Connect shared organization mailboxes (IMAP and SMTP) used by bots and automated routines in this workspace."
+msgstr ""
+
 #: src/pages/PluginsOverlay.tsx
 msgid "Connect this integration to inspect its available tools."
 msgstr ""
@@ -2144,14 +2173,18 @@ msgstr "Önce bu modelin sağlayıcısını bağla."
 msgid "Connect your bots to tools and context exposed by this MCP server."
 msgstr ""
 
-#: src/pages/MailSettingsPanel.tsx
-msgid "Connect your IMAP and SMTP email accounts so bots and Ork's built-in Mail MCP server can read, triage, draft, and send emails across multiple mailboxes."
-msgstr ""
-
 #. js-lingui-explicit-id
 #: src/lib/run-error.ts
 msgid "Connect your own API key in Models or choose Ork credits in Billing."
 msgstr "Modeller bölümünde kendi API anahtarınızı bağlayın veya Faturalandırma'da Ork kredilerini seçin."
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Connect your personal IMAP and SMTP email accounts so bots and Ork's built-in Mail MCP server can read, triage, draft, and send emails when you chat."
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Connect your personal mailbox using IMAP and SMTP credentials."
+msgstr ""
 
 #: src/components/ComputerDeviceSettings.tsx
 #: src/components/integrations/IntegrationSetup.tsx
@@ -2896,6 +2929,11 @@ msgstr "Rutin çalıştırılamadı"
 #: src/pages/WorkspaceModelPolicy.tsx
 msgid "Could not save"
 msgstr "Kaydedilemedi"
+
+#. placeholder {0}: preset.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not save {0} key"
+msgstr ""
 
 #: src/components/ApprovalRulesSettings.tsx
 msgid "Could not save Auto Review"
@@ -3971,7 +4009,11 @@ msgid "External MCP client"
 msgstr ""
 
 #: src/pages/MailSettingsPanel.tsx
-msgid "External MCP clients can connect with Authorization: Bearer <token>. Built-in Ork bots access these accounts automatically."
+msgid "External MCP clients can connect with Authorization: Bearer <token>. Built-in Ork bots access your personal accounts when you chat."
+msgstr ""
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "External MCP clients can connect with Authorization: Bearer <token>. Organization bots and routines access these mailboxes automatically."
 msgstr ""
 
 #: src/pages/model-settings/compatible-model-fields.tsx
@@ -4175,6 +4217,10 @@ msgstr "Ağ geçidi URL'si"
 #: src/pages/SettingsOverlay.tsx
 msgid "General"
 msgstr "Genel"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Get key"
+msgstr ""
 
 #: src/pages/Auth.tsx
 msgid "Get started"
@@ -5591,6 +5637,10 @@ msgid "No activity yet"
 msgstr ""
 
 #: src/pages/PluginsOverlay.tsx
+msgid "No API key or account sign-in required."
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
 msgid "No apps match your search."
 msgstr "Aramanla eşleşen uygulama yok."
 
@@ -5906,6 +5956,10 @@ msgstr ""
 msgid "Only workspace admins can manage integrations."
 msgstr ""
 
+#: src/pages/MailSettingsPanel.tsx
+msgid "Only workspace admins can manage organization mailboxes and MCP tokens."
+msgstr ""
+
 #: src/lib/user-error.ts
 msgid "Only workspace admins can perform this action."
 msgstr ""
@@ -6039,6 +6093,15 @@ msgstr "Kuruluş API anahtarı"
 
 #: src/pages/ServerAISettings.tsx
 msgid "Organization connections"
+msgstr ""
+
+#: src/pages/settings-nav.ts
+#: src/pages/SettingsOverlay.tsx
+msgid "Organization email"
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Organization Email (IMAP / SMTP)"
 msgstr ""
 
 #: src/pages/SettingsOverlay.tsx
@@ -6228,6 +6291,10 @@ msgstr "Gecikmiş"
 msgid "Paste a replacement key"
 msgstr "Yeni bir anahtar yapıştır"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Paste key or token"
+msgstr ""
+
 #: src/pages/model-settings/compatible-model-fields.tsx
 msgid "Paste the OpenAI-compatible address from your server. Ork adds /v1 if needed."
 msgstr "Sunucundaki OpenAI uyumlu adresi yapıştır. Gerekirse Ork /v1 ekler."
@@ -6299,6 +6366,10 @@ msgstr "Kişilik"
 #: src/components/SignupSurvey.tsx
 msgid "Personal"
 msgstr "Kişisel"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Personal Email (IMAP / SMTP)"
+msgstr ""
 
 #: src/pages/settings-nav.ts
 msgid "Personal models"
@@ -7212,6 +7283,10 @@ msgstr "Cumartesi"
 msgid "Save"
 msgstr "Kaydet"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Save & connect"
+msgstr ""
+
 #: src/pages/MailSettingsPanel.tsx
 msgid "Save account"
 msgstr ""
@@ -7265,6 +7340,7 @@ msgstr "Kaydediliyor..."
 #: src/pages/model-settings/providers-section.tsx
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/OrganizationWorkspacesSettings.tsx
+#: src/pages/PluginsOverlay.tsx
 #: src/pages/RoutineEditor.tsx
 #: src/pages/shell/dialogs.tsx
 #: src/pages/shell/meetings.tsx
@@ -7592,6 +7668,10 @@ msgstr "Tümünü göster"
 #: src/pages/shell/sidebar-header.tsx
 msgid "Show bots"
 msgstr "Botları göster"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Show fewer"
+msgstr ""
 
 #: src/pages/Artifacts.tsx
 msgid "Show list"
@@ -8692,6 +8772,10 @@ msgstr "{name} tarafından güncelleme: {text}"
 #: src/components/AskCard.tsx
 msgid "Update instructions?"
 msgstr "Talimatlar güncellensin mi?"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Update key"
+msgstr ""
 
 #: src/lib/client-update.ts
 msgid "Update Ork"

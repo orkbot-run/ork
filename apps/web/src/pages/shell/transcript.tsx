@@ -693,6 +693,12 @@ export const Transcript = memo(function Transcript({
         aria-busy={showSkeleton || undefined}
         onPointerDown={(event) => {
           if (prependAnchor) setPrependAnchor(null);
+          const held = replyFollow.current?.held;
+          const targetMessageId =
+            event.target instanceof Element
+              ? event.target.closest("[data-message-id]")?.getAttribute("data-message-id")
+              : null;
+          if (!held || targetMessageId !== held.id) replyFollow.current = null;
           windowScroll.current?.cancel();
           lastScrollTop.current = event.currentTarget.scrollTop;
           autoScrolling.current = false;
@@ -700,6 +706,12 @@ export const Transcript = memo(function Transcript({
         }}
         onTouchStart={(event) => {
           if (prependAnchor) setPrependAnchor(null);
+          const held = replyFollow.current?.held;
+          const targetMessageId =
+            event.target instanceof Element
+              ? event.target.closest("[data-message-id]")?.getAttribute("data-message-id")
+              : null;
+          if (!held || targetMessageId !== held.id) replyFollow.current = null;
           windowScroll.current?.cancel();
           lastScrollTop.current = event.currentTarget.scrollTop;
           autoScrolling.current = false;
@@ -723,6 +735,7 @@ export const Transcript = memo(function Transcript({
           if (prependAnchor) setPrependAnchor(null);
           if (event.deltaY && replyFollow.current?.held) replyFollow.current = null;
           if (event.deltaY < 0) {
+            replyFollow.current = null;
             windowScroll.current?.cancel();
             lastScrollTop.current = event.currentTarget.scrollTop;
             autoScrolling.current = false;

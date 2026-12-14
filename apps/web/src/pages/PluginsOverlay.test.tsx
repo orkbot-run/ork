@@ -1103,3 +1103,179 @@ it("opens the MCP detail page when clicking a curated MCP card body on browse", 
   await act(async () => (backBtn as HTMLButtonElement).click());
   expect(container.querySelector('[data-testid="curated-mcp-integrations"]')).not.toBeNull();
 });
+
+it("expands all MCP apps, connects zero-auth docs via test, and saves bearer keys", async () => {
+  const createdDocs = {
+    id: "srv-context7-1",
+    name: "Context7 Docs",
+    slug: "context7",
+    transport: "streamable_http",
+    endpoint: "https://mcp.context7.com/mcp",
+    installId: null,
+    allBots: true,
+    availability: "space",
+    enabled: true,
+    oauthStatus: "none",
+    hasSecret: false,
+    hasArgs: false,
+    headerKeys: [],
+    envKeys: [],
+    fileKeys: [],
+    verbatimResults: false,
+    health: { status: "ok", message: null, toolCount: 2, checkedAt: "2026-01-01" },
+    createdAt: "2026-01-01",
+  };
+  const createdGithub = {
+    id: "srv-github-1",
+    name: "GitHub (PAT)",
+    slug: "github",
+    transport: "streamable_http",
+    endpoint: "https://api.githubcopilot.com/mcp/",
+    installId: null,
+    allBots: true,
+    availability: "space",
+    enabled: true,
+    oauthStatus: "none",
+    hasSecret: true,
+    hasArgs: false,
+    headerKeys: [],
+    envKeys: [],
+    fileKeys: [],
+    verbatimResults: false,
+    health: { status: "ok", message: null, toolCount: 10, checkedAt: "2026-01-01" },
+    createdAt: "2026-01-01",
+  };
+  let servers: unknown[] = [];
+  const original = state.call.getMockImplementation()!;
+  state.call.mockImplementation(async (path: string, input: unknown) => {
+    if (path === "mcp/servers/list") return servers;
+    if (path === "mcp/servers/create") {
+      const payload = input as { slug?: string };
+      const created = payload.slug === "context7" ? createdDocs : createdGithub;
+      servers = [...servers, created];
+      return created;
+    }
+    if (path === "mcp/servers/test") {
+      const { id } = input as { id: string };
+      return id === createdDocs.id ? createdDocs : createdGithub;
+    }
+    if (path === "mcp/servers/tools") return [];
+    return original(path, input);
+  });
+
+  await render();
+  expect(container.querySelector('[data-testid="curated-mcp-card-monday"]')).toBeNull();
+  const showAllBtn = [...container.querySelectorAll("button")].find((node) =>
+    node.textContent?.startsWith("Show all"),
+  );
+  expect(showAllBtn).toBeDefined();
+  await act(async () => showAllBtn!.click());
+  expect(container.querySelector('[data-testid="curated-mcp-card-monday"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="curated-mcp-card-aws-knowledge"]')).not.toBeNull();
+
+  const docsCard = container.querySelector('[data-testid="curated-mcp-card-context7"]');
+  const docsConnect = [...(docsCard?.querySelectorAll("button") ?? [])].find(
+    (node) => node.textContent === "Connect",
+  );
+  expect(docsConnect).toBeDefined();
+  await act(async () => docsConnect!.click());
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(state.call).toHaveBeenCalledWith("mcp/servers/test", { id: "srv-context7-1" });
+  expect(state.connectMcpOauth).not.toHaveBeenCalled();
+
+  const keySection = container.querySelector('[data-testid="curated-key-mcp-integrations"]');
+  const githubCard = keySection?.querySelector('[data-testid="curated-mcp-card-github"]');
+  const addKeyBtn = [...(githubCard?.querySelectorAll("button") ?? [])].find(
+    (node) => node.textContent === "Add key",
+  );
+  expect(addKeyBtn).toBeDefined();
+  await act(async () => addKeyBtn!.click());
+
+  const keyForm = container.querySelector<HTMLFormElement>('[data-testid="mcp-detail-key-form"]');
+  expect(keyForm).not.toBeNull();
+  const secretInput = keyForm!.querySelector<HTMLInputElement>("input")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+      secretInput,
+      "github_pat_secret",
+    );
+    secretInput.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const saveBtn = [...keyForm!.querySelectorAll("button")].find((node) =>
+    node.textContent?.includes("Save"),
+  );
+  expect(saveBtn).toBeDefined();
+  await act(async () => saveBtn!.click());
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(state.call).toHaveBeenCalledWith(
+    "mcp/servers/create",
+    expect.objectContaining({
+      slug: "github",
+      endpoint: "https://api.githubcopilot.com/mcp/",
+      secret: "github_pat_secret",
+    }),
+  );
+  expect(state.call).toHaveBeenCalledWith("mcp/servers/test", { id: "srv-github-1" });
+  expect(state.connectMcpOauth).not.toHaveBeenCalled();
+});
+
+it("splits personal and organization Email cards in shared workspaces and lets members configure personal mail", async () => {
+  const onOpenMail = vi.fn();
+  const onOpenOrgMail = vi.fn();
+  await render({
+    sharedWorkspace: true,
+    canManageWorkspace: false,
+    onOpenMail,
+    onOpenOrgMail,
+  });
+
+  const personalCard = container.querySelector('[data-testid="personal-mail-card"]');
+  const orgCard = container.querySelector('[data-testid="organization-mail-card"]');
+  expect(personalCard?.textContent).toContain("Personal Email (IMAP / SMTP)");
+  const personalBtn = [...(personalCard?.querySelectorAll("button") ?? [])].find(
+    (node) => node.textContent === "Configure",
+  );
+  expect(personalBtn).toBeDefined();
+  await act(async () => personalBtn!.click());
+  expect(onOpenMail).toHaveBeenCalledTimes(1);
+
+  expect(orgCard?.textContent).toContain("Organization Email (IMAP / SMTP)");
+  expect(orgCard?.textContent).toContain("Admin only");
+  expect(orgCard?.querySelectorAll("button")).toHaveLength(0);
+  expect(onOpenOrgMail).not.toHaveBeenCalled();
+
+  const original = state.call.getMockImplementation()!;
+  state.call.mockImplementation((path: string, input: unknown) => {
+    if (path === "mail/accounts/list") {
+      return Promise.resolve([
+        { id: "p-1", scope: "personal", email: "me@example.com" },
+        { id: "o-1", scope: "organization", email: "team@example.com" },
+        { id: "o-2", scope: "organization", email: "billing@example.com" },
+      ]);
+    }
+    return original(path, input);
+  });
+
+  client.clear();
+  await render({
+    sharedWorkspace: true,
+    canManageWorkspace: true,
+    onOpenMail,
+    onOpenOrgMail,
+  });
+
+  const adminPersonalCard = container.querySelector('[data-testid="personal-mail-card"]');
+  const adminOrgCard = container.querySelector('[data-testid="organization-mail-card"]');
+  expect(adminPersonalCard?.textContent).toContain("1 account configured");
+  expect(adminOrgCard?.textContent).toContain("2 shared accounts configured");
+  const orgManageBtn = [...(adminOrgCard?.querySelectorAll("button") ?? [])].find(
+    (node) => node.textContent === "Manage",
+  );
+  expect(orgManageBtn).toBeDefined();
+  await act(async () => orgManageBtn!.click());
+  expect(onOpenOrgMail).toHaveBeenCalledTimes(1);
+});

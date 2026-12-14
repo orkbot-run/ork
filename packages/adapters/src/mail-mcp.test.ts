@@ -105,6 +105,9 @@ describe("mail-mcp & mail-client", () => {
     expect(resolveMailAccount([a, b], "help@co.test")).toBe(b);
     expect(resolveMailAccount([a, b], "acc-2")).toBe(b);
     expect(() => resolveMailAccount([{ ...a, isDefault: false }, b])).toThrow(/Specify 'account'/);
+    expect(() => resolveMailAccount([a, { ...b, scope: "organization", isDefault: true }])).toThrow(
+      /Multiple default email accounts exist \(personal and organization\)/,
+    );
     expect(() => resolveMailAccount([{ ...a, enabled: false }])).toThrow(/No enabled/);
   });
 
@@ -368,5 +371,107 @@ describe("mail-mcp & mail-client", () => {
       userId: "outer-user",
       personalDeviceId: undefined,
     });
+  });
+
+  it("enforces mailScope='organization' and loads org credentials owned by another admin", async () => {
+    const findManyCalls: Array<unknown> = [];
+    const secretWhereCalls: Array<unknown> = [];
+    const orgAccount = makeAccount({
+      id: "acc-org",
+      userId: "user-admin",
+      scope: "organization",
+      label: "Team",
+      email: "team@company.test",
+      secretId: "sec-org",
+    });
+    const prisma = {
+      mailAccount: {
+        findMany: vi.fn(async (arg: unknown) => {
+          findManyCalls.push(arg);
+          return [orgAccount];
+        }),
+      },
+      secret: {
+        findFirst: vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
+          secretWhereCalls.push(where);
+          return { id: "sec-org", ciphertext: "cipher-org" };
+        }),
+      },
+    } as never;
+    const secrets = {
+      save: vi.fn(),
+      load: vi.fn(async () => JSON.stringify({ imapPassword: "imap-secret-password" })),
+      remove: vi.fn(),
+    } as unknown as SecretStore;
+    const listFolders = vi.fn(async () => [
+      { path: "INBOX", name: "INBOX", specialUse: "\\Inbox" },
+    ]);
+    const mailOps = {
+      listFolders,
+    } as unknown as MailOperations;
+    const connector = new MailMcpConnector(prisma, secrets, { mailOperations: mailOps });
+
+    const orgCtx: AdapterContext = {
+      ...CONTEXT,
+      userId: "user-member",
+      sharedWorkspace: true,
+      mailScope: "organization",
+    };
+
+    const runTool = async (tool: string) => {
+      const events: ConnectorEvent[] = [];
+      for await (const event of connector.execute(
+        {
+          tool,
+          args: {},
+          executionId: `exec-${tool}`,
+          route: { connectorId: "mail-mcp", toolName: tool },
+        },
+        orgCtx,
+      )) {
+        events.push(event);
+      }
+      return events;
+    };
+
+    const listedEvents = await runTool("mail_list_accounts");
+    expect(findManyCalls[0]).toMatchObject({
+      where: {
+        spaceId: "space-1",
+        scope: "organization",
+        enabled: true,
+      },
+    });
+    expect(listedEvents).toEqual([
+      {
+        type: "result",
+        data: {
+          accounts: [
+            {
+              id: "acc-org",
+              scope: "organization",
+              label: "Team",
+              email: "team@company.test",
+              displayName: "Alice Work",
+              sendMode: "smtp",
+              isDefault: true,
+            },
+          ],
+        },
+      },
+    ]);
+
+    const folderEvents = await runTool("mail_list_folders");
+    expect(folderEvents[0]).toMatchObject({
+      type: "result",
+      data: {
+        account: "team@company.test",
+      },
+    });
+    expect(secretWhereCalls[0]).toEqual({
+      id: "sec-org",
+      spaceId: "space-1",
+    });
+    expect(listFolders).toHaveBeenCalledTimes(1);
   });
 });
