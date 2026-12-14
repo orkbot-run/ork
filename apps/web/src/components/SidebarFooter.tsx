@@ -183,15 +183,6 @@ export function SidebarFooter({
                 <AppMarkStack marks={logos.slice(0, 3)} ringClassName="ring-popover" />
               ) : null}
             </Button>
-            <Button
-              variant="ghost"
-              className="h-9 w-full justify-start gap-2.5 font-normal"
-              aria-label={t`Settings`}
-              onClick={onSettings}
-            >
-              <Settings className="text-muted-foreground" strokeWidth={1.75} />
-              <Trans>Settings</Trans>
-            </Button>
             {onOrganizationSettings ? (
               <Button
                 variant="ghost"
@@ -202,6 +193,15 @@ export function SidebarFooter({
                 <Trans>Organization settings</Trans>
               </Button>
             ) : null}
+            <Button
+              variant="ghost"
+              className="h-9 w-full justify-start gap-2.5 font-normal"
+              aria-label={t`Settings`}
+              onClick={onSettings}
+            >
+              <Settings className="text-muted-foreground" strokeWidth={1.75} />
+              <Trans>Settings</Trans>
+            </Button>
             <Button
               variant="ghost"
               className="h-9 w-full justify-start gap-2.5 font-normal"

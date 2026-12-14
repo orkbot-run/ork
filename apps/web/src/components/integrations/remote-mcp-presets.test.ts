@@ -42,17 +42,50 @@ function fakeServer(overrides: Partial<McpServer>): McpServer {
 }
 
 describe("curated remote MCP presets", () => {
-  it("defines unique slugs and HTTPS endpoints for every curated preset", () => {
+  it("defines unique slugs, normalized HTTPS endpoints, and valid auth metadata", () => {
     const slugs = new Set<string>();
     const endpoints = new Set<string>();
     for (const preset of CURATED_REMOTE_MCP_PRESETS) {
       expect(preset.endpoint.startsWith("https://")).toBe(true);
+      expect(["oauth", "none", "bearer"]).toContain(preset.auth);
+      expect(["oauth", "docs", "api_key"]).toContain(preset.group);
+      if (preset.transport) {
+        expect(["streamable_http", "sse"]).toContain(preset.transport);
+      }
       expect(slugs.has(preset.slug)).toBe(false);
       expect(endpoints.has(normalizeMcpEndpoint(preset.endpoint))).toBe(false);
       slugs.add(preset.slug);
       endpoints.add(normalizeMcpEndpoint(preset.endpoint));
     }
-    expect(slugs).toEqual(new Set(["notion", "figma", "linear", "sentry", "stripe", "supabase"]));
+    for (const expected of [
+      "notion",
+      "figma",
+      "linear",
+      "sentry",
+      "stripe",
+      "supabase",
+      "atlassian",
+      "cloudflare",
+      "vercel",
+      "gitlab",
+      "square",
+      "context7",
+      "deepwiki",
+      "github",
+      "render",
+      "pagerduty",
+      "exa",
+      "firecrawl",
+    ]) {
+      expect(slugs.has(expected)).toBe(true);
+    }
+    // Stage 2 Closed OAuth apps remain deferred.
+    for (const deferred of ["slack", "hubspot", "asana", "box"]) {
+      expect(slugs.has(deferred)).toBe(false);
+    }
+    expect(CURATED_REMOTE_MCP_PRESETS.find((preset) => preset.id === "square")?.transport).toBe(
+      "sse",
+    );
   });
 
   it("normalizes endpoints ignoring host case and trailing slashes", () => {
@@ -90,10 +123,14 @@ describe("curated remote MCP presets", () => {
   it("matches queries across name, slug, description, and keywords", () => {
     const figma = CURATED_REMOTE_MCP_PRESETS.find((preset) => preset.id === "figma")!;
     const supabase = CURATED_REMOTE_MCP_PRESETS.find((preset) => preset.id === "supabase")!;
+    const context7 = CURATED_REMOTE_MCP_PRESETS.find((preset) => preset.id === "context7")!;
+    const github = CURATED_REMOTE_MCP_PRESETS.find((preset) => preset.id === "github")!;
     expect(matchesCuratedMcpQuery(figma, "fig")).toBe(true);
     expect(matchesCuratedMcpQuery(figma, "design")).toBe(true);
     expect(matchesCuratedMcpQuery(supabase, "postgres")).toBe(true);
     expect(matchesCuratedMcpQuery(figma, "postgres")).toBe(false);
+    expect(matchesCuratedMcpQuery(context7, "documentation")).toBe(true);
+    expect(matchesCuratedMcpQuery(github, "pat")).toBe(true);
   });
 
   it("reverse-matches curated presets from server records and extracts site origins", () => {

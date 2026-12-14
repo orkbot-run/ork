@@ -216,7 +216,7 @@ test("adds an MCP server with a pre-registered OAuth client", async ({ page }, t
 
   await page.getByLabel("Server name").fill("Gmail");
   await page.getByLabel("Server URL").fill("https://gmailmcp.example.test/mcp/v1");
-  await page.getByText("Advanced", { exact: true }).click();
+  await page.getByRole("button", { name: "Advanced", exact: true }).click();
   await expect(page.getByLabel("Redirect URI")).toBeHidden();
   await page.getByLabel("OAuth client ID (optional)").fill("client-1.apps.example.test");
   await page.getByLabel("OAuth client secret (optional)").fill("client-secret");
@@ -227,7 +227,7 @@ test("adds an MCP server with a pre-registered OAuth client", async ({ page }, t
   await expect(page.getByText("Gmail", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Connect OAuth", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Add server", exact: true }).click();
-  await page.getByText("Advanced", { exact: true }).click();
+  await page.getByRole("button", { name: "Advanced", exact: true }).click();
   await expect(page.getByLabel("OAuth client ID (optional)")).toHaveValue("");
   await expect(page.getByLabel("OAuth client secret (optional)")).toHaveValue("");
 });

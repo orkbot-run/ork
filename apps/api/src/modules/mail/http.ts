@@ -39,7 +39,7 @@ export function mountMailMcpHttpRoutes(app: Hono, deps: MailMcpHttpDeps) {
     const token = await runAsSystem("authenticate mail mcp bearer token", async () => {
       const row = await deps.prisma.mailMcpToken.findUnique({
         where: { tokenHash },
-        select: { id: true, spaceId: true, userId: true },
+        select: { id: true, spaceId: true, userId: true, scope: true },
       });
       if (!row) return null;
       if (typeof deps.prisma.spaceMember?.findUnique === "function") {
@@ -55,11 +55,17 @@ export function mountMailMcpHttpRoutes(app: Hono, deps: MailMcpHttpDeps) {
       return c.json({ error: "Unauthorized" }, 401);
     }
 
+    const mailScope =
+      token.scope === "organization" ? ("organization" as const) : ("personal" as const);
     return runAsTenant({ spaceId: token.spaceId, userId: token.userId }, async () => {
       if (typeof deps.prisma.mailMcpToken.updateMany === "function") {
         await deps.prisma.mailMcpToken
           .updateMany({
-            where: { id: token.id, spaceId: token.spaceId, userId: token.userId },
+            where: {
+              id: token.id,
+              spaceId: token.spaceId,
+              ...(mailScope === "personal" ? { userId: token.userId } : {}),
+            },
             data: { lastUsedAt: new Date() },
           })
           .catch(() => undefined);
@@ -68,6 +74,7 @@ export function mountMailMcpHttpRoutes(app: Hono, deps: MailMcpHttpDeps) {
       return handleMailMcpHttpRequest(c.req.raw, deps, {
         spaceId: token.spaceId,
         userId: token.userId,
+        mailScope,
       });
     });
   });

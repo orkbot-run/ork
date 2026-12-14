@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ork contributors
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
-import type { Range } from "@tanstack/react-virtual";
-import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
+import type { Range, VirtualItem, Virtualizer } from "@tanstack/react-virtual";
+import { defaultRangeExtractor, elementScroll, useVirtualizer } from "@tanstack/react-virtual";
 import type { ReactNode, RefObject } from "react";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 
@@ -10,6 +10,26 @@ const OVERSCAN = 6;
 const WINDOW_THRESHOLD = 32;
 const INITIAL_RECT = { width: 0, height: 600 };
 const estimateSize = () => 80;
+
+/**
+ * Normal flex flow (`marginTop: spaceBefore`) renders mounted items at their real DOM height
+ * immediately. Never yank the viewport upward while scrolling down, even if deferred
+ * ResizeObserver measurements arrive for shorter or shrunken rows above the fold.
+ */
+function shouldAdjustScrollOnItemResize(
+  item: VirtualItem,
+  _delta: number,
+  instance: Virtualizer<HTMLElement, HTMLElement>,
+): boolean {
+  if (instance.scrollDirection === "forward") return false;
+  const scrollOffset = instance.scrollOffset ?? 0;
+  const isFirstMeasure = !instance.itemSizeCache.has(item.key);
+  if (isFirstMeasure) {
+    return item.start < scrollOffset;
+  }
+  return item.end <= scrollOffset && instance.scrollDirection !== "backward";
+}
+
 export type ChatWindowScroll = {
   toEnd: (behavior: "auto" | "smooth") => void;
   cancel: () => void;
@@ -48,6 +68,23 @@ export function VirtualChatRows<Row>({
   const indexes = useMemo(() => new Map(keys.map((key, index) => [key, index])), [keys]);
   const getItemKey = useCallback((index: number) => keys[index]!, [keys]);
   const getScrollElement = useCallback(() => listRef.current?.parentElement ?? null, []);
+  const scrollToFn = useCallback(
+    (
+      offset: number,
+      options: { adjustments?: number; behavior?: ScrollBehavior },
+      instance: Virtualizer<HTMLElement, HTMLElement>,
+    ) => {
+      const element = instance.scrollElement;
+      if (element && options.adjustments && options.behavior !== "smooth") {
+        // Apply item-resize deltas relative to the live scrollTop so deferred rAF measurements
+        // never overwrite active wheel/trackpad progress with an older cached offset.
+        element.scrollTop = Math.max(0, element.scrollTop + options.adjustments);
+        return;
+      }
+      elementScroll(offset, options, instance);
+    },
+    [],
+  );
   const rangeExtractor = useCallback(
     (range: Range) => {
       const visible = new Set(defaultRangeExtractor(range));
@@ -97,11 +134,31 @@ export function VirtualChatRows<Row>({
     // The main transcript owns tail-following and can deliberately keep a
     // jump close to the end pinned to its message instead of the tail.
     scrollEndThreshold: scrollControllerRef ? -1 : 1,
+    scrollToFn,
     useAnimationFrameWithResizeObserver: true,
     overscan: OVERSCAN,
     rangeExtractor,
     gap,
   });
+  virtualizer.shouldAdjustScrollPositionOnItemSizeChange = shouldAdjustScrollOnItemResize;
+  const measureRow = useCallback(
+    (node: HTMLDivElement | null) => {
+      virtualizer.measureElement(node);
+      if (!node?.isConnected) return;
+      const index = virtualizer.indexFromElement(node);
+      if (index < 0 || index >= keys.length) return;
+      const key = keys[index]!;
+      // TanStack Virtual skips synchronous mount measurement while isScrolling is true,
+      // relying on a deferred ResizeObserver rAF. A newly mounted overscan row in normal
+      // flex flow can shift scrollTop and unmount on the next frame before that rAF fires,
+      // oscillating between its real height and its 80px estimate. Cache its first layout
+      // height immediately so unmounting preserves downstream offsets.
+      if (virtualizer.itemSizeCache.has(key)) return;
+      const height = node.offsetHeight;
+      if (height > 0) virtualizer.resizeItem(index, height);
+    },
+    [keys, virtualizer],
+  );
   useLayoutEffect(() => {
     if (!windowed || !scrollControllerRef) return;
     scrollControllerRef.current = {
@@ -149,7 +206,7 @@ export function VirtualChatRows<Row>({
       {mounted.map(({ index, spaceBefore }) => (
         <div
           key={keys[index]}
-          ref={enabled ? virtualizer.measureElement : undefined}
+          ref={enabled ? measureRow : undefined}
           data-index={index}
           data-chat-row={keys[index]}
           className="flex min-w-0 flex-col gap-2"

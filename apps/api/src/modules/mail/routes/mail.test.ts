@@ -23,6 +23,7 @@ interface MailAccountRow {
   id: string;
   spaceId: string;
   userId: string;
+  scope: string;
   label: string;
   email: string;
   displayName: string;
@@ -50,6 +51,7 @@ interface MailTokenRow {
   id: string;
   spaceId: string;
   userId: string;
+  scope: string;
   label: string;
   tokenPrefix: string;
   tokenHash: string;
@@ -64,8 +66,14 @@ function createFakeState() {
   const accounts: MailAccountRow[] = [];
   const tokens: MailTokenRow[] = [];
 
-  const matches = <T extends Record<string, unknown>>(row: T, where: Record<string, unknown>) =>
+  const matches = <T extends Record<string, unknown>>(
+    row: T,
+    where: Record<string, unknown>,
+  ): boolean =>
     Object.entries(where).every(([key, value]) => {
+      if (key === "OR" && Array.isArray(value)) {
+        return value.some((branch) => matches(row, branch as Record<string, unknown>));
+      }
       if (value && typeof value === "object" && "not" in value) {
         return row[key] !== (value as { not: unknown }).not;
       }
@@ -146,13 +154,16 @@ function createFakeState() {
       }: {
         data: Omit<
           MailAccountRow,
-          "id" | "lastCheckedAt" | "lastStatus" | "lastError" | "createdAt" | "updatedAt"
-        >;
+          "id" | "scope" | "lastCheckedAt" | "lastStatus" | "lastError" | "createdAt" | "updatedAt"
+        > & { scope?: string };
       }) => {
-        const duplicate = accounts.some(
-          (row) =>
-            row.spaceId === data.spaceId && row.userId === data.userId && row.email === data.email,
-        );
+        const scope = data.scope ?? "personal";
+        const duplicate = accounts.some((row) => {
+          if (row.spaceId !== data.spaceId || row.scope !== scope || row.email !== data.email) {
+            return false;
+          }
+          return scope === "organization" ? true : row.userId === data.userId;
+        });
         if (duplicate) {
           throw Object.assign(new Error("Unique constraint failed"), { code: "P2002" });
         }
@@ -160,6 +171,7 @@ function createFakeState() {
         const now = new Date(1_700_000_000_000 + seq * 1_000);
         const row: MailAccountRow = {
           ...data,
+          scope,
           id: `mail-acc-${seq}`,
           lastCheckedAt: null,
           lastStatus: "unknown",
@@ -198,8 +210,9 @@ function createFakeState() {
             (row) =>
               row.id !== target.id &&
               row.spaceId === target.spaceId &&
-              row.userId === target.userId &&
-              row.email === data.email,
+              row.scope === target.scope &&
+              row.email === data.email &&
+              (target.scope === "organization" || row.userId === target.userId),
           );
           if (duplicate) {
             throw Object.assign(new Error("Unique constraint failed"), { code: "P2002" });
@@ -225,10 +238,15 @@ function createFakeState() {
         .map((row) => ({ ...row })),
     ),
     create: vi.fn(
-      async ({ data }: { data: Omit<MailTokenRow, "id" | "lastUsedAt" | "createdAt"> }) => {
+      async ({
+        data,
+      }: {
+        data: Omit<MailTokenRow, "id" | "scope" | "lastUsedAt" | "createdAt"> & { scope?: string };
+      }) => {
         seq += 1;
         const row: MailTokenRow = {
           ...data,
+          scope: data.scope ?? "personal",
           id: `mail-tok-${seq}`,
           lastUsedAt: null,
           createdAt: new Date(1_700_000_000_000 + seq * 1_000),
@@ -305,7 +323,7 @@ function createMailClient(opts?: { mailOperations?: MailOperations }) {
     dataDir: "/tmp/ork-mail-route-test",
   } as unknown as RouterDeps;
 
-  const clientFor = (userId: string, spaceId = "space-1") =>
+  const clientFor = (userId: string, spaceId = "space-1", actorOverrides?: Partial<Actor>) =>
     createRouterClient(createRouter(deps), {
       context: {
         actor: {
@@ -313,6 +331,7 @@ function createMailClient(opts?: { mailOperations?: MailOperations }) {
           spaceId,
           email: `${userId}@orkbot.test`,
           isDeploymentOwner: false,
+          ...actorOverrides,
         } satisfies Actor,
       } as never,
     }).mail;
@@ -469,5 +488,115 @@ describe("mail RPC routes", () => {
     await expect(bob.mcp.revokeToken({ id: issued.token.id })).rejects.toThrow("Token not found");
     await alice.mcp.revokeToken({ id: issued.token.id });
     expect((await alice.mcp.info()).tokens).toEqual([]);
+  });
+
+  it("isolates personal and organization mailboxes and restricts organization edits to admins", async () => {
+    const testConnection = vi.fn(async () => ({
+      ok: true,
+      imap: { ok: true, folders: 3 },
+      send: { ok: true, mode: "imap_draft" as const },
+    }));
+    const { clientFor } = createMailClient({
+      mailOperations: { testConnection } as unknown as MailOperations,
+    });
+    const admin = clientFor("user-admin", "space-shared", {
+      sharedWorkspace: true,
+      workspaceRole: "admin",
+    });
+    const member = clientFor("user-member", "space-shared", {
+      sharedWorkspace: true,
+      workspaceRole: "member",
+    });
+
+    const memberPersonal = await member.accounts.create({
+      scope: "personal",
+      label: "Member Personal",
+      email: "shared@example.com",
+      imapHost: "imap.example.com",
+      imapUsername: "member@example.com",
+      imapPassword: "member-password",
+      sendMode: "imap_draft",
+    });
+    expect(memberPersonal.scope).toBe("personal");
+    expect(memberPersonal.isDefault).toBe(true);
+
+    const memberPersonalToken = await member.mcp.createToken({
+      scope: "personal",
+      label: "Member Desktop",
+    });
+    expect(memberPersonalToken.token.scope).toBe("personal");
+
+    // Same email may coexist across personal and organization scopes; defaults stay independent.
+    const orgAccount = await admin.accounts.create({
+      scope: "organization",
+      label: "Org Support",
+      email: "shared@example.com",
+      imapHost: "imap.example.com",
+      imapUsername: "support@example.com",
+      imapPassword: "org-password",
+      sendMode: "imap_draft",
+    });
+    expect(orgAccount.scope).toBe("organization");
+    expect(orgAccount.isDefault).toBe(true);
+
+    // Non-admin member cannot create, modify, test, remove org accounts or create/revoke org tokens.
+    await expect(
+      member.accounts.create({
+        scope: "organization",
+        label: "Rogue Org",
+        email: "rogue@example.com",
+        imapHost: "imap.example.com",
+        imapUsername: "rogue@example.com",
+        imapPassword: "pw",
+        sendMode: "imap_draft",
+      }),
+    ).rejects.toThrow("Only workspace admins");
+    await expect(member.accounts.update({ id: orgAccount.id, label: "Hacked" })).rejects.toThrow(
+      "Only workspace admins",
+    );
+    await expect(member.accounts.test({ id: orgAccount.id })).rejects.toThrow(
+      "Only workspace admins",
+    );
+    await expect(member.accounts.remove({ id: orgAccount.id })).rejects.toThrow(
+      "Only workspace admins",
+    );
+    await expect(
+      member.mcp.createToken({ scope: "organization", label: "Member Org Token" }),
+    ).rejects.toThrow("Only workspace admins");
+
+    const orgToken = await admin.mcp.createToken({
+      scope: "organization",
+      label: "Org Automation",
+    });
+    expect(orgToken.token.scope).toBe("organization");
+
+    await expect(member.mcp.revokeToken({ id: orgToken.token.id })).rejects.toThrow(
+      "Only workspace admins",
+    );
+
+    // Non-admins can view org mailboxes (e.g. to see what workspace bots use) without seeing org tokens.
+    const memberAll = await member.accounts.list();
+    expect(memberAll.map((item) => [item.id, item.scope])).toEqual([
+      [memberPersonal.id, "personal"],
+      [orgAccount.id, "organization"],
+    ]);
+    expect((await member.accounts.list({ scope: "personal" })).map((item) => item.id)).toEqual([
+      memberPersonal.id,
+    ]);
+    expect((await member.accounts.list({ scope: "organization" })).map((item) => item.id)).toEqual([
+      orgAccount.id,
+    ]);
+    expect((await admin.accounts.list({ scope: "personal" })).map((item) => item.id)).toEqual([]);
+
+    expect((await member.mcp.info({ scope: "organization" })).tokens).toEqual([]);
+    expect((await admin.mcp.info({ scope: "organization" })).tokens.map((item) => item.id)).toEqual(
+      [orgToken.token.id],
+    );
+    expect((await member.mcp.info({ scope: "personal" })).tokens.map((item) => item.id)).toEqual([
+      memberPersonalToken.token.id,
+    ]);
+
+    await admin.accounts.remove({ id: orgAccount.id });
+    expect(await admin.accounts.list({ scope: "organization" })).toEqual([]);
   });
 });

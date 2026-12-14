@@ -372,14 +372,14 @@ export const Transcript = memo(function Transcript({
     // Restore after the new page commits, when the header and measured rows
     // have their new geometry. Measuring newly visible rows can change it again.
     let frame: number;
-    let framesLeft = 6;
+    let framesLeft = 12;
     let stableFrames = 0;
     const restore = () => {
       const element = scrollRef.current;
       const row = element?.querySelector(`[data-message-id="${CSS.escape(prependAnchor.id)}"]`);
       if (element && row) {
         const delta = row.getBoundingClientRect().top - prependAnchor.top;
-        if (Math.abs(delta) > 1) {
+        if (Math.abs(delta) > 0.5) {
           element.scrollTop += delta;
           stableFrames = 0;
         } else {
@@ -693,6 +693,12 @@ export const Transcript = memo(function Transcript({
         aria-busy={showSkeleton || undefined}
         onPointerDown={(event) => {
           if (prependAnchor) setPrependAnchor(null);
+          const held = replyFollow.current?.held;
+          const targetMessageId =
+            event.target instanceof Element
+              ? event.target.closest("[data-message-id]")?.getAttribute("data-message-id")
+              : null;
+          if (!held || targetMessageId !== held.id) replyFollow.current = null;
           windowScroll.current?.cancel();
           lastScrollTop.current = event.currentTarget.scrollTop;
           autoScrolling.current = false;
@@ -700,6 +706,12 @@ export const Transcript = memo(function Transcript({
         }}
         onTouchStart={(event) => {
           if (prependAnchor) setPrependAnchor(null);
+          const held = replyFollow.current?.held;
+          const targetMessageId =
+            event.target instanceof Element
+              ? event.target.closest("[data-message-id]")?.getAttribute("data-message-id")
+              : null;
+          if (!held || targetMessageId !== held.id) replyFollow.current = null;
           windowScroll.current?.cancel();
           lastScrollTop.current = event.currentTarget.scrollTop;
           autoScrolling.current = false;
@@ -723,6 +735,7 @@ export const Transcript = memo(function Transcript({
           if (prependAnchor) setPrependAnchor(null);
           if (event.deltaY && replyFollow.current?.held) replyFollow.current = null;
           if (event.deltaY < 0) {
+            replyFollow.current = null;
             windowScroll.current?.cancel();
             lastScrollTop.current = event.currentTarget.scrollTop;
             autoScrolling.current = false;

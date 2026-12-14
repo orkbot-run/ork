@@ -182,7 +182,7 @@ const link = createRpcLink<RpcClientContext>({
     const current = () => !call.context.isCurrent || call.context.isCurrent();
     if (!current()) throw new DOMException("Session changed", "AbortError");
     if (response.ok) {
-      if (typeof window !== "undefined") {
+      if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
         window.dispatchEvent(new Event(RPC_AUTHENTICATED_OK_EVENT));
       }
       void Promise.resolve()

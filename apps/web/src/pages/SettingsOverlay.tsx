@@ -72,6 +72,7 @@ export function SettingsOverlay({
   paymentWalletProvider = null,
   memoryConfig,
   onMemoryConfigChange,
+  onOpenIntegrations,
   onClose,
   onVoiceStatusMaybeChanged,
 }: {
@@ -102,6 +103,7 @@ export function SettingsOverlay({
   paymentWalletProvider?: { id: string; name: string } | null;
   memoryConfig: SpaceMemoryConfig | null | undefined;
   onMemoryConfigChange: (config: SpaceMemoryConfig | null) => void;
+  onOpenIntegrations?: () => void;
   onClose: () => void;
   onVoiceStatusMaybeChanged?: () => void | Promise<void>;
 }) {
@@ -223,6 +225,7 @@ export function SettingsOverlay({
       section === "organization-workspaces" ||
       section === "organization-models" ||
       section === "organization-vault" ||
+      section === "organization-mail" ||
       section === "organization-activity");
   const navItems = modelPolicy.data?.managed
     ? allNavItems.filter((item) =>
@@ -230,11 +233,13 @@ export function SettingsOverlay({
           ? item.id === "organization" ||
             item.id === "organization-workspaces" ||
             item.id === "organization-models" ||
-            item.id === "organization-vault"
+            item.id === "organization-vault" ||
+            item.id === "organization-mail"
           : item.id !== "organization" &&
             item.id !== "organization-workspaces" &&
             item.id !== "organization-models" &&
-            item.id !== "organization-vault",
+            item.id !== "organization-vault" &&
+            item.id !== "organization-mail",
       )
     : allNavItems;
 
@@ -551,6 +556,13 @@ export function SettingsOverlay({
                               window.open(accountsUrl, "_blank", "noopener,noreferrer");
                           }}
                         >{t`Open Ork Accounts`}</Button>
+                        {onOpenIntegrations ? (
+                          <Button
+                            variant="outline"
+                            className="w-fit"
+                            onClick={onOpenIntegrations}
+                          >{t`Connect apps`}</Button>
+                        ) : null}
                         <Button
                           variant="outline"
                           className="w-fit"
@@ -571,9 +583,17 @@ export function SettingsOverlay({
                           className="w-fit"
                           onClick={() => onSectionChange("organization-models")}
                         >{t`Organization models`}</Button>
+                        <Button
+                          variant="outline"
+                          className="w-fit"
+                          onClick={() => onSectionChange("organization-mail")}
+                        >{t`Organization email`}</Button>
                       </div>
                     ) : (
-                      <OrganizationSettingsPanel onBusyChange={setVoiceBusy} />
+                      <OrganizationSettingsPanel
+                        onBusyChange={setVoiceBusy}
+                        onOpenIntegrations={onOpenIntegrations}
+                      />
                     )
                   ) : null}
                   {section === "organization-workspaces" && modelPolicy.data?.managed ? (
@@ -584,6 +604,9 @@ export function SettingsOverlay({
                   ) : null}
                   {section === "organization-vault" && modelPolicy.data?.managed ? (
                     <OrganizationVaultSettings />
+                  ) : null}
+                  {section === "organization-mail" ? (
+                    <MailSettingsPanel scope="organization" readOnly={!canManageWorkspace} />
                   ) : null}
                   {section === "organization-activity" && !auditForbidden ? (
                     <AuditLog
@@ -604,7 +627,7 @@ export function SettingsOverlay({
                   ) : null}
                   {section === "confirmations" ? <ApprovalRulesSettings scope="account" /> : null}
                   {section === "vault" ? <VaultSettings scope="account" /> : null}
-                  {section === "mail" ? <MailSettingsPanel /> : null}
+                  {section === "mail" ? <MailSettingsPanel scope="personal" /> : null}
                   {section === "messaging" && messagingEnabled ? <MessagingSettingsPanel /> : null}
                   {section === "wallet" && paymentWalletProvider ? (
                     <PaymentWalletSettingsPanel provider={paymentWalletProvider} />

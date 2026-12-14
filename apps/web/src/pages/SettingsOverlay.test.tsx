@@ -122,10 +122,12 @@ vi.mock("./SpaceSettingsPanel", () => ({
     </button>
   ),
 }));
-const { scopes, recordScope } = vi.hoisted(() => {
+const { scopes, recordScope, mailPanels } = vi.hoisted(() => {
   const scopes: string[] = [];
+  const mailPanels: Array<{ scope: string; readOnly: boolean }> = [];
   return {
     scopes,
+    mailPanels,
     recordScope:
       (name: string) =>
       ({ scope }: { scope: string }) => {
@@ -134,6 +136,18 @@ const { scopes, recordScope } = vi.hoisted(() => {
       },
   };
 });
+vi.mock("./MailSettingsPanel", () => ({
+  MailSettingsPanel: ({
+    scope = "personal",
+    readOnly = false,
+  }: {
+    scope?: string;
+    readOnly?: boolean;
+  }) => {
+    mailPanels.push({ scope, readOnly });
+    return null;
+  },
+}));
 vi.mock("./ModelSettingsOverlay", () => ({ ModelSettingsOverlay: recordScope("models") }));
 vi.mock("./VoiceSettingsOverlay", () => ({ VoiceSettingsOverlay: recordScope("voice") }));
 vi.mock("../components/ApprovalRulesSettings", () => ({
@@ -266,6 +280,28 @@ it("opens the current central organization's dashboard", async () => {
   } finally {
     open.mockRestore();
     Reflect.deleteProperty(window, "orkbotDesktop");
+    policyState.managed = false;
+    await cleanup();
+  }
+});
+
+it("offers Connect apps in managed organization settings", async () => {
+  policyState.managed = true;
+  const onOpenIntegrations = vi.fn();
+  const { container, cleanup } = await render({ section: "organization", onOpenIntegrations });
+  try {
+    await vi.waitFor(() => {
+      const btn = [...container.querySelectorAll("button")].find(
+        (button) => button.textContent === "Connect apps",
+      );
+      expect(btn).toBeDefined();
+    });
+    const btn = [...container.querySelectorAll("button")].find(
+      (button) => button.textContent === "Connect apps",
+    )!;
+    await act(async () => btn.click());
+    expect(onOpenIntegrations).toHaveBeenCalledOnce();
+  } finally {
     policyState.managed = false;
     await cleanup();
   }
@@ -443,6 +479,54 @@ it("offers Updates for an authorized supported server without a desktop updater"
     expect(updaterStatus).not.toHaveBeenCalled();
   } finally {
     serverUpdatesVisibility.available = false;
+    await cleanup();
+  }
+});
+
+it("wires organization-mail in managed organization view and mail in personal view", async () => {
+  policyState.managed = true;
+  mailPanels.length = 0;
+  const onSectionChange = vi.fn();
+  const { container, rerender, cleanup } = await render({
+    section: "organization",
+    onSectionChange,
+    canManageWorkspace: false,
+  });
+  try {
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector('[data-testid="settings-nav-organization-mail"]'),
+      ).not.toBeNull(),
+    );
+    const orgMailBtn = [...container.querySelectorAll("button")].find(
+      (btn) => btn.textContent === "Organization email",
+    );
+    expect(orgMailBtn).toBeDefined();
+    await act(async () => orgMailBtn!.click());
+    expect(onSectionChange).toHaveBeenCalledWith("organization-mail");
+
+    await rerender({
+      section: "organization-mail",
+      onSectionChange,
+      canManageWorkspace: false,
+    });
+    expect(mailPanels.at(-1)).toEqual({ scope: "organization", readOnly: true });
+
+    await rerender({
+      section: "organization-mail",
+      onSectionChange,
+      canManageWorkspace: true,
+    });
+    expect(mailPanels.at(-1)).toEqual({ scope: "organization", readOnly: false });
+
+    await rerender({
+      section: "mail",
+      onSectionChange,
+      canManageWorkspace: false,
+    });
+    expect(mailPanels.at(-1)).toEqual({ scope: "personal", readOnly: false });
+  } finally {
+    policyState.managed = false;
     await cleanup();
   }
 });

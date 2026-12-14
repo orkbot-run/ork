@@ -1945,6 +1945,7 @@ model MailAccount {
   space         Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   userId        String
   user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scope         String    @default("personal")
   label         String
   email         String
   displayName   String    @default("")
@@ -1968,8 +1969,8 @@ model MailAccount {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  @@unique([spaceId, userId, email])
   @@index([spaceId, userId])
+  @@index([spaceId, scope])
   @@map("mail_accounts")
 }
 
@@ -1979,6 +1980,7 @@ model MailMcpToken {
   space       Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   userId      String
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scope       String    @default("personal")
   label       String    @default("Default")
   tokenPrefix String
   tokenHash   String    @unique
@@ -1986,6 +1988,7 @@ model MailMcpToken {
   createdAt   DateTime  @default(now())
 
   @@index([spaceId, userId])
+  @@index([spaceId, scope])
   @@map("mail_mcp_tokens")
 }
 

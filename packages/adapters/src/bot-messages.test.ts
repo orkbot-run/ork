@@ -8,6 +8,7 @@ import { RunHistoryWriteError } from "@orkbot/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   currentBotMessageHop,
+  isNonInteractiveBotMessageChain,
   loadBotMessageContext,
   messageBot,
   peerRunHistory,
@@ -1044,5 +1045,80 @@ describe("automatic outcome return", () => {
       },
       data: { botOutcomeReturnedAt: expect.any(Date) },
     });
+  });
+
+  it("addresses shared-workspace bots created by another user without filtering stillAddressable by userId", async () => {
+    const harness = deps();
+    const sent = await messageBot(
+      harness.deps,
+      { ...run, sharedWorkspace: true, userId: "teammate-user" },
+      sender,
+      { bot_id: "bot-target", message: "Delegate task B in shared workspace" },
+    );
+    expect(sent).toMatchObject({ ok: true, botId: "bot-target" });
+    expect(harness.tx.bot.findFirst).toHaveBeenCalledWith({
+      where: { id: "bot-target", spaceId: run.spaceId, archivedAt: null },
+      select: { id: true },
+    });
+  });
+
+  it("distinguishes routine-originated delegation chains from user-originated chains", async () => {
+    const prisma = {
+      message: {
+        findUnique: vi.fn(async ({ where }: { where: { id: string } }) => {
+          if (where.id === "msg-inbound-c") {
+            return {
+              blocks: [
+                {
+                  kind: "bot_message_received",
+                  fromBotId: "bot-b",
+                  fromBotName: "Bot B",
+                  text: "subtask",
+                  returnToMessageId: "msg-outbound-b",
+                },
+              ],
+            };
+          }
+          if (where.id === "msg-outbound-b") return { runId: "run-b" };
+          if (where.id === "msg-inbound-b") {
+            return {
+              blocks: [
+                {
+                  kind: "bot_message_received",
+                  fromBotId: "bot-a",
+                  fromBotName: "Bot A",
+                  text: "task",
+                  returnToMessageId: "msg-outbound-a",
+                },
+              ],
+            };
+          }
+          if (where.id === "msg-outbound-a") return { runId: "run-a" };
+          return null;
+        }),
+      },
+      run: {
+        findUnique: vi.fn(async ({ where }: { where: { id: string } }) => {
+          if (where.id === "run-b")
+            return { trigger: "bot_message", sourceMessageId: "msg-inbound-b" };
+          if (where.id === "run-a") return { trigger: "routine", sourceMessageId: null };
+          return null;
+        }),
+      },
+    } as unknown as PrismaClient;
+
+    await expect(isNonInteractiveBotMessageChain(prisma, "msg-inbound-c")).resolves.toBe(true);
+
+    vi.mocked(prisma.run.findUnique).mockImplementation((async ({
+      where,
+    }: {
+      where: { id: string };
+    }) => {
+      if (where.id === "run-b") return { trigger: "bot_message", sourceMessageId: "msg-inbound-b" };
+      if (where.id === "run-a") return { trigger: "user", sourceMessageId: null };
+      return null;
+    }) as never);
+
+    await expect(isNonInteractiveBotMessageChain(prisma, "msg-inbound-c")).resolves.toBe(false);
   });
 });

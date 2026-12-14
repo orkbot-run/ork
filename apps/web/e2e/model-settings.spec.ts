@@ -540,7 +540,7 @@ test("connects, lists, and uses an OpenAI-compatible endpoint", async ({ page },
     await page.getByRole("button", { name: "Find models" }).click();
     await expect(page.getByRole("checkbox", { name: LOCAL_MODEL_ID })).toBeChecked();
     await page.getByRole("checkbox", { name: SECOND_MODEL_ID }).check();
-    await page.getByText("Advanced", { exact: true }).click();
+    await page.getByRole("button", { name: "Advanced", exact: true }).click();
     await page.getByRole("button", { name: "Add header", exact: true }).click();
     await page.getByRole("textbox", { name: "Header name", exact: true }).fill("x-session");
     await page.getByLabel("Header value", { exact: true }).fill("fake-session-secret");

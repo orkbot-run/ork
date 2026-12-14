@@ -271,6 +271,7 @@ const work = {
 async function renderOrganizations(
   organizations: (typeof personal)[],
   onSwitchOrganization = vi.fn(),
+  onOrganizationSettings?: () => void,
 ) {
   await act(async () =>
     root.render(
@@ -285,6 +286,7 @@ async function renderOrganizations(
           onSkills={() => {}}
           onArtifacts={() => {}}
           onSettings={() => {}}
+          onOrganizationSettings={onOrganizationSettings}
           onLogOut={() => {}}
           signingOut={false}
           logOutError={null}
@@ -302,6 +304,18 @@ it("shows no organization rows with one organization", async () => {
   const rows = await renderOrganizations([personal]);
   expect(rows[0]!.textContent).toBe("Connect apps");
   expect(rows[1]!.textContent).toBe("Settings");
+});
+
+it("orders Connect apps and Organization settings first when inside an organization", async () => {
+  const onOrganizationSettings = vi.fn();
+  const rows = await renderOrganizations([personal], vi.fn(), onOrganizationSettings);
+  expect(rows.map((row) => row.textContent).slice(0, 3)).toEqual([
+    "Connect apps",
+    "Organization settings",
+    "Settings",
+  ]);
+  await act(async () => rows[1]!.click());
+  expect(onOrganizationSettings).toHaveBeenCalledOnce();
 });
 
 it("lists two organizations with the active one checked", async () => {

@@ -235,7 +235,8 @@ export function BotSettings({
   // Shared with the model and voice settings, so a revisit paints at once and refreshes behind.
   const queries = useSpaceQueries();
   const meetingsStatus = useQuery(queries.meetings.status.queryOptions());
-  const refresh = { refetchOnMount: "always" } as const;
+  const settingsOpen = tab === "settings";
+  const refresh = { enabled: settingsOpen, refetchOnMount: "always", staleTime: 0 } as const;
   const voices = useQuery({ ...queries.voice.voices.queryOptions({ input: {} }), ...refresh }).data;
   const credentialsQuery = useQuery({ ...queries.models.credentials.queryOptions(), ...refresh });
   const catalogQuery = useQuery({ ...queries.models.list.queryOptions(), ...refresh });

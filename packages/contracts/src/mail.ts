@@ -49,6 +49,13 @@ export const MailRelayUrlSchema = z
 export const MailSendModeSchema = z.enum(["smtp", "http_relay", "imap_draft"]);
 export type MailSendMode = z.infer<typeof MailSendModeSchema>;
 
+export const MailAccountScopeSchema = z.enum(["personal", "organization"]);
+export type MailAccountScope = z.infer<typeof MailAccountScopeSchema>;
+
+export const MailScopeInputSchema = z
+  .object({ scope: MailAccountScopeSchema.optional() })
+  .optional();
+
 export const MailAccountStatusSchema = z.enum(["unknown", "ok", "error"]);
 export type MailAccountStatus = z.infer<typeof MailAccountStatusSchema>;
 
@@ -78,6 +85,7 @@ const MailUsernameSchema = z
 export const MailAccountSchema = z.object({
   id: Id,
   spaceId: Id,
+  scope: MailAccountScopeSchema,
   label: z.string(),
   email: z.string(),
   displayName: z.string(),
@@ -106,6 +114,7 @@ export type MailAccount = z.infer<typeof MailAccountSchema>;
 
 export const CreateMailAccountInputSchema = z
   .object({
+    scope: MailAccountScopeSchema.default("personal"),
     label: MailLabelSchema,
     email: z.string().trim().email("Enter a valid email address").max(320),
     displayName: MailDisplayNameSchema.default(""),
@@ -199,6 +208,7 @@ export type MailAccountTestResult = z.infer<typeof MailAccountTestResultSchema>;
 
 export const MailMcpTokenSchema = z.object({
   id: Id,
+  scope: MailAccountScopeSchema,
   label: z.string(),
   tokenPrefix: z.string(),
   lastUsedAt: IsoDate.nullable(),
@@ -213,6 +223,7 @@ export const MailMcpEndpointInfoSchema = z.object({
 export type MailMcpEndpointInfo = z.infer<typeof MailMcpEndpointInfoSchema>;
 
 export const CreateMailMcpTokenInputSchema = z.object({
+  scope: MailAccountScopeSchema.default("personal"),
   label: z
     .string()
     .trim()

@@ -2,7 +2,12 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 import { useLingui } from "@lingui/react/macro";
-import type { MailAccount, MailAccountTestResult, MailSendMode } from "@orkbot/contracts";
+import type {
+  MailAccount,
+  MailAccountScope,
+  MailAccountTestResult,
+  MailSendMode,
+} from "@orkbot/contracts";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -168,7 +173,13 @@ function parsePort(value: string, fallback: number): number {
   return parsed;
 }
 
-export function MailSettingsPanel() {
+export function MailSettingsPanel({
+  scope = "personal",
+  readOnly = false,
+}: {
+  scope?: MailAccountScope;
+  readOnly?: boolean;
+} = {}) {
   const { t } = useLingui();
   const boundSpace = useBoundSpaceId();
   const boundClient = useSpaceRpc();
@@ -179,14 +190,15 @@ export function MailSettingsPanel() {
   const rpc = owner.client;
   const queries = useSpaceQueries();
   const queryClient = useQueryClient();
+  const isOrganization = scope === "organization";
 
   const accountsQuery = useQuery({
-    ...queries.mail.accounts.list.queryOptions(),
-    queryFn: () => rpc.mail.accounts.list(),
+    ...queries.mail.accounts.list.queryOptions({ input: { scope } }),
+    queryFn: () => rpc.mail.accounts.list({ scope }),
   });
   const mcpQuery = useQuery({
-    ...queries.mail.mcp.info.queryOptions(),
-    queryFn: () => rpc.mail.mcp.info(),
+    ...queries.mail.mcp.info.queryOptions({ input: { scope } }),
+    queryFn: () => rpc.mail.mcp.info({ scope }),
   });
 
   const [formOpen, setFormOpen] = useState(false);
@@ -211,7 +223,7 @@ export function MailSettingsPanel() {
     setRemovingAccount(null);
     setTestResults({});
     setRevealedToken(null);
-  }, [owner]);
+  }, [owner, scope]);
 
   const accounts = accountsQuery.data ?? [];
   const mcpInfo = mcpQuery.data ?? null;
@@ -221,12 +233,16 @@ export function MailSettingsPanel() {
       : (mcpInfo?.endpointPath ?? "/api/mcp/mail");
 
   async function refreshAccounts() {
-    await queryClient.invalidateQueries({ queryKey: queries.mail.accounts.list.queryKey() });
+    await queryClient.invalidateQueries({
+      queryKey: queries.mail.accounts.list.queryKey({ input: { scope } }),
+    });
     await accountsQuery.refetch();
   }
 
   async function refreshMcpInfo() {
-    await queryClient.invalidateQueries({ queryKey: queries.mail.mcp.info.queryKey() });
+    await queryClient.invalidateQueries({
+      queryKey: queries.mail.mcp.info.queryKey({ input: { scope } }),
+    });
     await mcpQuery.refetch();
   }
 
@@ -309,6 +325,7 @@ export function MailSettingsPanel() {
         });
       } else {
         await rpc.mail.accounts.create({
+          scope,
           label: form.label.trim(),
           email: form.email.trim(),
           displayName: form.displayName.trim(),
@@ -398,7 +415,7 @@ export function MailSettingsPanel() {
     setCreatingToken(true);
     try {
       const label = tokenLabel.trim() || t`External MCP client`;
-      const result = await rpc.mail.mcp.createToken({ label });
+      const result = await rpc.mail.mcp.createToken({ scope, label });
       setRevealedToken(result.bearerToken);
       setTokenLabel("");
       await refreshMcpInfo();
@@ -440,13 +457,22 @@ export function MailSettingsPanel() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-sm text-muted-foreground">
-              {t`Connect your IMAP and SMTP email accounts so bots and Ork's built-in Mail MCP server can read, triage, draft, and send emails across multiple mailboxes.`}
+              {isOrganization
+                ? t`Connect shared organization mailboxes (IMAP and SMTP) used by bots and automated routines in this workspace.`
+                : t`Connect your personal IMAP and SMTP email accounts so bots and Ork's built-in Mail MCP server can read, triage, draft, and send emails when you chat.`}
             </p>
+            {readOnly ? (
+              <p data-testid="mail-readonly-notice" className="mt-1 text-xs text-muted-foreground">
+                {t`Only workspace admins can manage organization mailboxes and MCP tokens.`}
+              </p>
+            ) : null}
           </div>
-          <Button size="sm" onClick={openCreateDialog}>
-            <PlusIcon className="mr-1.5 size-4" />
-            {t`Add account`}
-          </Button>
+          {!readOnly ? (
+            <Button size="sm" onClick={openCreateDialog}>
+              <PlusIcon className="mr-1.5 size-4" />
+              {t`Add account`}
+            </Button>
+          ) : null}
         </div>
 
         {accountsQuery.isPending ? (
@@ -491,50 +517,52 @@ export function MailSettingsPanel() {
                     </div>
                   }
                   control={
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={isBusy}
-                        onClick={() => void handleTestAccount(account)}
-                      >
-                        <RefreshCwIcon className="mr-1.5 size-3.5" />
-                        {isBusy ? t`Testing…` : t`Test`}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={isBusy}
-                        onClick={() => openEditDialog(account)}
-                      >
-                        {t`Edit`}
-                      </Button>
-                      {!account.isDefault ? (
+                    readOnly ? undefined : (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={isBusy}
+                          onClick={() => void handleTestAccount(account)}
+                        >
+                          <RefreshCwIcon className="mr-1.5 size-3.5" />
+                          {isBusy ? t`Testing…` : t`Test`}
+                        </Button>
                         <Button
                           variant="ghost"
                           size="sm"
                           disabled={isBusy}
-                          onClick={() => void handleSetDefault(account)}
+                          onClick={() => openEditDialog(account)}
                         >
-                          {t`Set default`}
+                          {t`Edit`}
                         </Button>
-                      ) : null}
-                      <Switch
-                        aria-label={t`Enable ${account.label}`}
-                        checked={account.enabled}
-                        disabled={isBusy}
-                        onCheckedChange={(checked) => void handleToggleEnabled(account, checked)}
-                      />
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={t`Remove ${account.label}`}
-                        disabled={isBusy}
-                        onClick={() => setRemovingAccount(account)}
-                      >
-                        <Trash2Icon className="size-4 text-destructive" />
-                      </Button>
-                    </div>
+                        {!account.isDefault ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={isBusy}
+                            onClick={() => void handleSetDefault(account)}
+                          >
+                            {t`Set default`}
+                          </Button>
+                        ) : null}
+                        <Switch
+                          aria-label={t`Enable ${account.label}`}
+                          checked={account.enabled}
+                          disabled={isBusy}
+                          onCheckedChange={(checked) => void handleToggleEnabled(account, checked)}
+                        />
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={t`Remove ${account.label}`}
+                          disabled={isBusy}
+                          onClick={() => setRemovingAccount(account)}
+                        >
+                          <Trash2Icon className="size-4 text-destructive" />
+                        </Button>
+                      </div>
+                    )
                   }
                 >
                   {latestTest ? (
@@ -570,7 +598,9 @@ export function MailSettingsPanel() {
               <span className="font-medium text-foreground">{t`Streamable HTTP endpoint`}</span>
               <p className="font-mono text-xs break-all text-muted-foreground">{endpointUrl}</p>
               <p className="text-xs text-muted-foreground">
-                {t`External MCP clients can connect with Authorization: Bearer <token>. Built-in Ork bots access these accounts automatically.`}
+                {isOrganization
+                  ? t`External MCP clients can connect with Authorization: Bearer <token>. Organization bots and routines access these mailboxes automatically.`
+                  : t`External MCP clients can connect with Authorization: Bearer <token>. Built-in Ork bots access your personal accounts when you chat.`}
               </p>
             </div>
           }
@@ -590,50 +620,52 @@ export function MailSettingsPanel() {
           }
         />
 
-        <SettingsRow
-          label={
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                value={tokenLabel}
-                onChange={(event) => setTokenLabel(event.target.value)}
-                placeholder={t`Token label (e.g. Claude Desktop)`}
-                className="w-64"
-                aria-label={t`New MCP token label`}
-              />
-            </div>
-          }
-          control={
-            <Button size="sm" disabled={creatingToken} onClick={() => void handleCreateToken()}>
-              {creatingToken ? t`Creating…` : t`Create token`}
-            </Button>
-          }
-        >
-          {revealedToken ? (
-            <div
-              data-testid="mail-mcp-revealed-token"
-              className="mt-3 grid gap-2 rounded-lg border border-border bg-muted/50 p-3 text-xs"
-            >
-              <p className="font-medium text-foreground">
-                {t`Copy this Bearer token now — it will not be shown again:`}
-              </p>
+        {!readOnly ? (
+          <SettingsRow
+            label={
               <div className="flex flex-wrap items-center gap-2">
-                <code className="flex-1 rounded bg-background px-2 py-1 font-mono break-all">
-                  {revealedToken}
-                </code>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void copyText("mcp-token", revealedToken)}
-                >
-                  {copiedKey === "mcp-token" ? t`Copied` : t`Copy token`}
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setRevealedToken(null)}>
-                  {t`Dismiss`}
-                </Button>
+                <Input
+                  value={tokenLabel}
+                  onChange={(event) => setTokenLabel(event.target.value)}
+                  placeholder={t`Token label (e.g. Claude Desktop)`}
+                  className="w-64"
+                  aria-label={t`New MCP token label`}
+                />
               </div>
-            </div>
-          ) : null}
-        </SettingsRow>
+            }
+            control={
+              <Button size="sm" disabled={creatingToken} onClick={() => void handleCreateToken()}>
+                {creatingToken ? t`Creating…` : t`Create token`}
+              </Button>
+            }
+          >
+            {revealedToken ? (
+              <div
+                data-testid="mail-mcp-revealed-token"
+                className="mt-3 grid gap-2 rounded-lg border border-border bg-muted/50 p-3 text-xs"
+              >
+                <p className="font-medium text-foreground">
+                  {t`Copy this Bearer token now — it will not be shown again:`}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <code className="flex-1 rounded bg-background px-2 py-1 font-mono break-all">
+                    {revealedToken}
+                  </code>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void copyText("mcp-token", revealedToken)}
+                  >
+                    {copiedKey === "mcp-token" ? t`Copied` : t`Copy token`}
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setRevealedToken(null)}>
+                    {t`Dismiss`}
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+          </SettingsRow>
+        ) : null}
 
         {(mcpInfo?.tokens ?? []).map((token) => (
           <SettingsRow
@@ -652,14 +684,16 @@ export function MailSettingsPanel() {
               </div>
             }
             control={
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={revokingTokenId === token.id}
-                onClick={() => void handleRevokeToken(token.id)}
-              >
-                {t`Revoke`}
-              </Button>
+              readOnly ? undefined : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={revokingTokenId === token.id}
+                  onClick={() => void handleRevokeToken(token.id)}
+                >
+                  {t`Revoke`}
+                </Button>
+              )
             }
           />
         ))}

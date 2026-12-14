@@ -46,6 +46,7 @@ export function useSettingsNavItems(available: {
           { id: "organization-workspaces" as const, label: t`Workspaces`, icon: Layers },
           { id: "organization-models" as const, label: t`Organization models`, icon: Cpu },
           { id: "organization-vault" as const, label: t`Organization vault`, icon: KeyRound },
+          { id: "organization-mail" as const, label: t`Organization email`, icon: Mail },
         ]
       : []),
     {
