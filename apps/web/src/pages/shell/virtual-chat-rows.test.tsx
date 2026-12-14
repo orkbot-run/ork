@@ -106,8 +106,14 @@ function triggerResize(target: Element, height: number) {
   flushFrames();
 }
 
-function setupList(heights: Map<number, number>) {
-  const rows = Array.from({ length: 45 }, (_, index) => ({ id: `row-${index}` }));
+function setupList(
+  heights: Map<number, number>,
+  options?: {
+    estimateRowSize?: (row: { id: string; index: number }) => number;
+    renderAll?: boolean;
+  },
+) {
+  const rows = Array.from({ length: 45 }, (_, index) => ({ id: `row-${index}`, index }));
   const scrollController = { current: null as ChatWindowScroll | null };
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (
     this: HTMLElement,
@@ -127,7 +133,7 @@ function setupList(heights: Map<number, number>) {
     return this.dataset.testid === "scroller" ? 4_000 : 0;
   });
   let scroller!: HTMLDivElement;
-  act(() => {
+  const renderList = (renderAll = false) =>
     root.render(
       <div
         ref={(node) => {
@@ -138,22 +144,27 @@ function setupList(heights: Map<number, number>) {
         <VirtualChatRows
           rows={rows}
           getKey={(row) => row.id}
+          estimateRowSize={options?.estimateRowSize}
+          renderAll={renderAll}
           scrollControllerRef={scrollController}
         >
           {(row) => <div>{row.id}</div>}
         </VirtualChatRows>
       </div>,
     );
+  act(() => {
+    renderList(options?.renderAll ?? false);
   });
   flushFrames(8);
-  return scroller;
+  return { scroller, renderList };
 }
 
 describe("VirtualChatRows scroll stability", () => {
-  it("never pulls scrollTop upward when scrolling down past shorter or shrunken rows", () => {
+  it("compensates above-fold growth while never pulling scrollTop upward on shrink during forward scroll", () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const heights = new Map<number, number>();
     for (let i = 0; i < 45; i++) heights.set(i, 40);
-    const scroller = setupList(heights);
+    const { scroller } = setupList(heights);
 
     // Move up into history so top rows mount and establish scrollOffset.
     act(() => {
@@ -175,18 +186,20 @@ describe("VirtualChatRows scroll stability", () => {
     expect(aboveFoldRow).toBeDefined();
     expect(mountedRows.length).toBeLessThan(45);
 
-    // A short 40px row (delta = -40 from 80px estimate) or a row shrinking from 240px -> 40px
-    // arrives via deferred ResizeObserver while scrolling forward.
+    // Positive growth (+200px: 40 -> 240) above scrollOffset adjusts scrollTop forward so
+    // visible content does not jump upward, while shrinking (-200px: 240 -> 40) never pulls back.
     triggerResize(aboveFoldRow!, 240);
-    expect(scroller.scrollTop).toBe(1_320);
+    expect(scroller.scrollTop).toBe(1_520);
     triggerResize(aboveFoldRow!, 40);
-    expect(scroller.scrollTop).toBe(1_320);
+    expect(scroller.scrollTop).toBe(1_520);
+    expect(errorSpy).not.toHaveBeenCalled();
   });
 
   it("compensates above-fold first-time expansion relative to live scrollTop when scrolling up", () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const heights = new Map<number, number>();
     for (let i = 0; i < 45; i++) heights.set(i, 80);
-    const scroller = setupList(heights);
+    const { scroller } = setupList(heights);
 
     // Move to 1,400 (rows ~11..30 mounted), then scroll up to 1,000 ("backward") so row 8 mounts fresh.
     act(() => {
@@ -204,12 +217,14 @@ describe("VirtualChatRows scroll stability", () => {
     // First measurement expands row 8 from 80 -> 240 (+160) while user is scrolling up.
     triggerResize(targetRow!, 240);
     expect(scroller.scrollTop).toBe(1_160);
+    expect(errorSpy).not.toHaveBeenCalled();
   });
 
-  it("caches initial row height immediately while scrolling so unmounting preserves downstream offsets", () => {
+  it("caches initial row height without lifecycle errors so unmounting preserves downstream offsets", () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const heights = new Map<number, number>();
     for (let i = 0; i < 45; i++) heights.set(i, 80);
-    const scroller = setupList(heights);
+    const { scroller } = setupList(heights);
 
     // Move to 1,400 so rows ~10..27 are mounted and row 8 is unmounted.
     act(() => {
@@ -241,6 +256,65 @@ describe("VirtualChatRows scroll stability", () => {
     expect(firstMounted).not.toBeNull();
     const firstIndex = Number(firstMounted!.dataset.index);
     expect(firstIndex).toBeGreaterThan(8);
-    expect(firstMounted!.style.marginTop).toBe(`${firstIndex * 88 + 62}px`);
+    expect(firstMounted!.style.top).toBe(`${firstIndex * 88 + 62}px`);
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it("compensates an unmeasured tall row growing above scrollTop when scrolling down", () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const heights = new Map<number, number>();
+    for (let i = 0; i < 45; i++) heights.set(i, 80);
+    const { scroller } = setupList(heights);
+
+    // Move to 400 so rows ~0..16 are mounted and row 20 is still unmounted/unmeasured.
+    act(() => {
+      scroller.scrollTop = 400;
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    flushFrames();
+    expect(scroller.querySelector('[data-index="20"]')).toBeNull();
+
+    // Give unmounted row 20 a much taller real height (600px vs 80px estimate),
+    // then scroll fast down past row 20 so it mounts above scrollOffset while moving forward.
+    heights.set(20, 600);
+    act(() => {
+      scroller.scrollTop = 2_000;
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    flushFrames();
+
+    // Row 20 grew by +520px above scrollOffset during a forward scroll; scrollTop must
+    // compensate upward (+520) rather than pushing downstream content down into view.
+    expect(scroller.scrollTop).toBe(2_520);
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it("switches cleanly between virtual absolute layout and expanded flex layout when renderAll toggles", () => {
+    const heights = new Map<number, number>();
+    for (let i = 0; i < 45; i++) heights.set(i, 80);
+    const { scroller, renderList } = setupList(heights);
+
+    const listEl = scroller.querySelector<HTMLElement>("[data-chat-window]")!;
+    expect(listEl.dataset.chatWindow).toBe("virtual");
+    expect(listEl.style.height).not.toBe("");
+    const virtualRow = scroller.querySelector<HTMLElement>("[data-chat-row]")!;
+    expect(virtualRow.className).toContain("absolute");
+    expect(virtualRow.style.top).not.toBe("");
+
+    act(() => renderList(true));
+    flushFrames();
+    expect(listEl.dataset.chatWindow).toBe("expanded");
+    expect(listEl.style.height).toBe("");
+    const expandedRows = scroller.querySelectorAll<HTMLElement>("[data-chat-row]");
+    expect(expandedRows).toHaveLength(45);
+    expect(expandedRows[0]!.className).not.toContain("absolute");
+    expect(expandedRows[0]!.style.top).toBe("");
+    expect(expandedRows[1]!.style.marginTop).toBe("8px");
+
+    act(() => renderList(false));
+    flushFrames();
+    expect(listEl.dataset.chatWindow).toBe("virtual");
+    expect(listEl.style.height).not.toBe("");
+    expect(scroller.querySelector<HTMLElement>("[data-chat-row]")!.className).toContain("absolute");
   });
 });

@@ -45,6 +45,7 @@ import type { createSpaceRpc } from "../../lib/rpc";
 import { messageHasVisibleBlocks } from "../../lib/tool-activity-view";
 import { CHAT_USER_TEXT_SURFACE, TRANSCRIPT_CONTENT_PADDING } from "../../lib/transcript-layout";
 import {
+  estimateTranscriptRowHeight,
   firstVisibleTranscriptRow,
   longReplyScrollTop,
   transcriptIsNearEnd,
@@ -343,6 +344,20 @@ export const Transcript = memo(function Transcript({
     return { exchanges, rows, rowOf, shownMessages, separatorIds: timeSeparatorIds(shownMessages) };
   }, [reactionView.visibleMessages, showToolActivity, transcript]);
   const unreadDividerId = unreadDividerMessageId(shownMessages, unreadAfterSeq, olderCursor);
+  const estimateRowSize = useCallback(
+    (item: ThreadItem<ThreadMessage>) => {
+      const firstId = item.kind === "voiceChat" ? item.messages[0]?.id : item.message.id;
+      return estimateTranscriptRowHeight(item, {
+        hasSeparator: Boolean(firstId && separatorIds.has(firstId)),
+        hasUnreadDivider:
+          item.kind === "voiceChat"
+            ? voiceChatHoldsMessage(item, unreadDividerId)
+            : item.message.id === unreadDividerId,
+        showToolActivity,
+      });
+    },
+    [separatorIds, unreadDividerId, showToolActivity],
+  );
   const workingLabel = liveActivityLine(messages) ?? t`Thinking…`;
   const [quoteDraft, setQuoteDraft] = useState<{
     message: ThreadMessage;
@@ -796,6 +811,7 @@ export const Transcript = memo(function Transcript({
         <VirtualChatRows
           rows={rows}
           getKey={transcriptRowKey}
+          estimateRowSize={estimateRowSize}
           layoutKey={`${showSkeleton}:${olderCursor != null}`}
           renderAll={findOpen}
           startAtEnd={!jumpRowKey}

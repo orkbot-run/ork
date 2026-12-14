@@ -4,26 +4,30 @@
 import type { Range, VirtualItem, Virtualizer } from "@tanstack/react-virtual";
 import { defaultRangeExtractor, elementScroll, useVirtualizer } from "@tanstack/react-virtual";
 import type { ReactNode, RefObject } from "react";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 const OVERSCAN = 6;
 const WINDOW_THRESHOLD = 32;
 const INITIAL_RECT = { width: 0, height: 600 };
-const estimateSize = () => 80;
+const DEFAULT_ROW_ESTIMATE = 80;
 
 /**
- * Normal flex flow (`marginTop: spaceBefore`) renders mounted items at their real DOM height
- * immediately. Never yank the viewport upward while scrolling down, even if deferred
- * ResizeObserver measurements arrive for shorter or shrunken rows above the fold.
+ * Compensate positive growth above the viewport even while scrolling down so expanding
+ * unmeasured or resized messages never push visible content downward (teleporting the reader
+ * up). Never pull `scrollTop` upward (`delta < 0`) during a forward scroll.
  */
 function shouldAdjustScrollOnItemResize(
   item: VirtualItem,
-  _delta: number,
+  delta: number,
   instance: Virtualizer<HTMLElement, HTMLElement>,
 ): boolean {
-  if (instance.scrollDirection === "forward") return false;
   const scrollOffset = instance.scrollOffset ?? 0;
   const isFirstMeasure = !instance.itemSizeCache.has(item.key);
+  if (instance.scrollDirection === "forward") {
+    if (delta < 0) return false;
+    return isFirstMeasure ? item.start < scrollOffset : item.end <= scrollOffset;
+  }
   if (isFirstMeasure) {
     return item.start < scrollOffset;
   }
@@ -35,10 +39,11 @@ export type ChatWindowScroll = {
   cancel: () => void;
 };
 
-/** Measure whole message rows, including dividers, and keep unmounted rows' space in the flow. */
+/** Measure whole message rows, including dividers, and keep unmounted rows' space cleanly positioned. */
 export function VirtualChatRows<Row>({
   rows,
   getKey,
+  estimateRowSize,
   layoutKey,
   renderAll = false,
   startAtEnd = true,
@@ -49,6 +54,7 @@ export function VirtualChatRows<Row>({
 }: {
   rows: readonly Row[];
   getKey: (row: Row) => string;
+  estimateRowSize?: (row: Row) => number;
   layoutKey?: string;
   renderAll?: boolean;
   startAtEnd?: boolean;
@@ -66,8 +72,39 @@ export function VirtualChatRows<Row>({
   const windowed = enabled && !renderAll;
   const keys = useMemo(() => rows.map(getKey), [rows, getKey]);
   const indexes = useMemo(() => new Map(keys.map((key, index) => [key, index])), [keys]);
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+  const estimateRowSizeRef = useRef(estimateRowSize);
+  estimateRowSizeRef.current = estimateRowSize;
+  const estimateRowHeight = useCallback((index: number) => {
+    const row = rowsRef.current[index];
+    const estimator = estimateRowSizeRef.current;
+    if (!row || !estimator) return DEFAULT_ROW_ESTIMATE;
+    const estimated = estimator(row);
+    return Number.isFinite(estimated) && estimated > 0
+      ? Math.round(estimated)
+      : DEFAULT_ROW_ESTIMATE;
+  }, []);
   const getItemKey = useCallback((index: number) => keys[index]!, [keys]);
   const getScrollElement = useCallback(() => listRef.current?.parentElement ?? null, []);
+  const [, forceSyncRender] = useReducer((count: number) => count + 1, 0);
+  const inReactLifecycleRef = useRef(false);
+  const initialOffset = useCallback(() => {
+    if (positioned.current) {
+      return listRef.current?.parentElement?.scrollTop ?? 0;
+    }
+    if (!startAtEnd) return 0;
+    let total = 0;
+    for (let index = 0; index < rowsRef.current.length; index += 1) {
+      total += estimateRowHeight(index) + (index > 0 ? gap : 0);
+    }
+    return Math.max(0, total - INITIAL_RECT.height);
+  }, [estimateRowHeight, gap, startAtEnd]);
+  const onVirtualizerChange = useCallback((_instance: unknown, sync: boolean) => {
+    if (sync && !inReactLifecycleRef.current) {
+      flushSync(forceSyncRender);
+    }
+  }, []);
   const scrollToFn = useCallback(
     (
       offset: number,
@@ -76,9 +113,11 @@ export function VirtualChatRows<Row>({
     ) => {
       const element = instance.scrollElement;
       if (element && options.adjustments && options.behavior !== "smooth") {
-        // Apply item-resize deltas relative to the live scrollTop so deferred rAF measurements
-        // never overwrite active wheel/trackpad progress with an older cached offset.
-        element.scrollTop = Math.max(0, element.scrollTop + options.adjustments);
+        // Apply item-resize deltas relative to live scrollTop and sync instance.scrollOffset
+        // so deferred rAF measurements stay aligned with active wheel/trackpad progress.
+        const liveTop = element.scrollTop;
+        element.scrollTop = Math.max(0, liveTop + options.adjustments);
+        instance.scrollOffset = liveTop;
         return;
       }
       elementScroll(offset, options, instance);
@@ -127,7 +166,8 @@ export function VirtualChatRows<Row>({
     enabled,
     getScrollElement,
     getItemKey,
-    estimateSize,
+    estimateSize: estimateRowHeight,
+    initialOffset,
     initialRect: INITIAL_RECT,
     scrollMargin,
     anchorTo: "end",
@@ -135,29 +175,25 @@ export function VirtualChatRows<Row>({
     // jump close to the end pinned to its message instead of the tail.
     scrollEndThreshold: scrollControllerRef ? -1 : 1,
     scrollToFn,
+    useFlushSync: false,
+    onChange: onVirtualizerChange,
     useAnimationFrameWithResizeObserver: true,
     overscan: OVERSCAN,
     rangeExtractor,
     gap,
   });
   virtualizer.shouldAdjustScrollPositionOnItemSizeChange = shouldAdjustScrollOnItemResize;
-  const measureRow = useCallback(
+  const measureRowRef = useCallback(
     (node: HTMLDivElement | null) => {
-      virtualizer.measureElement(node);
-      if (!node?.isConnected) return;
-      const index = virtualizer.indexFromElement(node);
-      if (index < 0 || index >= keys.length) return;
-      const key = keys[index]!;
-      // TanStack Virtual skips synchronous mount measurement while isScrolling is true,
-      // relying on a deferred ResizeObserver rAF. A newly mounted overscan row in normal
-      // flex flow can shift scrollTop and unmount on the next frame before that rAF fires,
-      // oscillating between its real height and its 80px estimate. Cache its first layout
-      // height immediately so unmounting preserves downstream offsets.
-      if (virtualizer.itemSizeCache.has(key)) return;
-      const height = node.offsetHeight;
-      if (height > 0) virtualizer.resizeItem(index, height);
+      const wasInLifecycle = inReactLifecycleRef.current;
+      inReactLifecycleRef.current = true;
+      try {
+        virtualizer.measureElement(node);
+      } finally {
+        inReactLifecycleRef.current = wasInLifecycle;
+      }
     },
-    [keys, virtualizer],
+    [virtualizer],
   );
   useLayoutEffect(() => {
     if (!windowed || !scrollControllerRef) return;
@@ -172,29 +208,57 @@ export function VirtualChatRows<Row>({
   useLayoutEffect(() => {
     if (positioned.current || !hasRows) return;
     positioned.current = true;
-    // The first committed spacer gives the browser a scroll range before its
-    // visible rows have been measured. Reconcile the end as those sizes arrive.
-    if (windowed && startAtEnd) virtualizer.scrollToEnd();
+    // The first committed layout gives the browser a scroll range before all
+    // visible rows have been measured. Reconcile the end without triggering flushSync.
+    if (windowed && startAtEnd) {
+      const wasInLifecycle = inReactLifecycleRef.current;
+      inReactLifecycleRef.current = true;
+      try {
+        virtualizer.scrollToEnd();
+      } finally {
+        inReactLifecycleRef.current = wasInLifecycle;
+      }
+    }
   }, [hasRows, startAtEnd, virtualizer, windowed]);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!windowed || !list) return;
+    const unmeasured: Array<{ index: number; key: string; height: number }> = [];
+    for (const child of list.children) {
+      if (!(child instanceof HTMLElement)) continue;
+      const attr = child.getAttribute("data-index");
+      if (attr === null) continue;
+      const index = Number(attr);
+      if (index < 0 || index >= keys.length) continue;
+      const key = keys[index]!;
+      if (virtualizer.itemSizeCache.has(key)) continue;
+      const height = child.offsetHeight;
+      if (height > 0) unmeasured.push({ index, key, height });
+    }
+    if (unmeasured.length === 0) return;
+    const wasInLifecycle = inReactLifecycleRef.current;
+    inReactLifecycleRef.current = true;
+    try {
+      for (const { index, key, height } of unmeasured) {
+        virtualizer.resizeItem(index, height);
+        if (!virtualizer.itemSizeCache.has(key)) {
+          virtualizer.itemSizeCache.set(key, height);
+        }
+        virtualizer.getTotalSize();
+      }
+    } finally {
+      inReactLifecycleRef.current = wasInLifecycle;
+    }
+  });
   if (!hasRows) return null;
 
-  let previousEnd = scrollMargin;
   const windowRows = windowed ? virtualizer.getVirtualItems() : [];
-  const mounted = windowed
-    ? windowRows.map(({ index, start, end }) => {
-        const spaceBefore = Math.max(0, start - previousEnd);
-        previousEnd = end;
-        return { index, spaceBefore };
-      })
-    : rows.map((_, index) => ({ index, spaceBefore: index === 0 ? 0 : gap }));
-  const remaining = windowed
-    ? Math.max(0, virtualizer.getTotalSize() + scrollMargin - previousEnd)
-    : 0;
 
   return (
     <div
       ref={listRef}
-      className="flex shrink-0 flex-col"
+      className={windowed ? "relative shrink-0" : "flex shrink-0 flex-col"}
+      style={windowed ? { height: virtualizer.getTotalSize() } : undefined}
       data-chat-window={windowed ? "virtual" : "expanded"}
       onFocusCapture={(event) => {
         setFocusedKey(event.target.closest<HTMLElement>("[data-chat-row]")?.dataset.chatRow);
@@ -203,19 +267,31 @@ export function VirtualChatRows<Row>({
         if (!event.currentTarget.contains(event.relatedTarget)) setFocusedKey(undefined);
       }}
     >
-      {mounted.map(({ index, spaceBefore }) => (
-        <div
-          key={keys[index]}
-          ref={enabled ? measureRow : undefined}
-          data-index={index}
-          data-chat-row={keys[index]}
-          className="flex min-w-0 flex-col gap-2"
-          style={{ marginTop: spaceBefore }}
-        >
-          {children(rows[index]!)}
-        </div>
-      ))}
-      {remaining > 0 ? <div aria-hidden="true" style={{ height: remaining }} /> : null}
+      {windowed
+        ? windowRows.map(({ index, start }) => (
+            <div
+              key={keys[index]}
+              ref={enabled ? measureRowRef : undefined}
+              data-index={index}
+              data-chat-row={keys[index]}
+              className="absolute inset-x-0 flex min-w-0 flex-col gap-2"
+              style={{ top: Math.max(0, start - scrollMargin) }}
+            >
+              {children(rows[index]!)}
+            </div>
+          ))
+        : rows.map((row, index) => (
+            <div
+              key={keys[index]}
+              ref={enabled ? measureRowRef : undefined}
+              data-index={index}
+              data-chat-row={keys[index]}
+              className="flex min-w-0 flex-col gap-2"
+              style={{ marginTop: index === 0 ? 0 : gap }}
+            >
+              {children(row)}
+            </div>
+          ))}
     </div>
   );
 }
