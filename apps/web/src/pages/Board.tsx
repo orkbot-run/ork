@@ -26,6 +26,7 @@ import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Link } from "react-router-dom";
+import { desktopBridge } from "../lib/desktop";
 import { useSpaceQueries } from "../lib/query";
 import { formatRelativeTime } from "../lib/relative-time";
 import { rpc } from "../lib/rpc";
@@ -107,11 +108,11 @@ export function BoardPage() {
 
   return (
     <div className="flex h-full min-w-0 flex-col overflow-hidden bg-background text-foreground">
-      <WindowChrome />
-      <header className="flex items-center gap-3 border-b px-4 py-3">
+      <header className="app-drag flex items-center gap-3 border-b px-4 py-3">
+        {desktopBridge() ? <WindowChrome /> : null}
         <Link
           to="/app"
-          className={buttonVariants({ variant: "ghost", size: "icon" })}
+          className={`app-no-drag ${buttonVariants({ variant: "ghost", size: "icon" })}`}
           aria-label={t`Back`}
         >
           <ChevronLeft />
@@ -119,7 +120,11 @@ export function BoardPage() {
         <h1 className="flex-1 font-medium">
           <Trans>Board</Trans>
         </h1>
-        <Button onClick={() => setSelected("new")} disabled={bots.length === 0}>
+        <Button
+          className="app-no-drag"
+          onClick={() => setSelected("new")}
+          disabled={bots.length === 0}
+        >
           <Trans>New ticket</Trans>
         </Button>
       </header>
@@ -213,9 +218,7 @@ function TicketDialog({
           id: ticket.id,
           ...(title !== ticket.title ? { title } : {}),
           ...(description !== (ticket.description ?? "") ? { description } : {}),
-          ...(owner !== (ticket.assigneeBotId ?? bots[0]?.id ?? "")
-            ? { assigneeBotId: owner }
-            : {}),
+          ...(owner !== (ticket.assigneeBotId ?? "") ? { assigneeBotId: owner } : {}),
           ...(status !== ticket.status ? { status } : {}),
           ...(priority !== ticket.priority ? { priority } : {}),
         });

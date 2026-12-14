@@ -27,6 +27,14 @@ export function normalizeUiLocale(raw: string | null | undefined): UiLocale {
   return matchUiLocale(raw, UI_LOCALES);
 }
 
+/** True when `raw` names English or maps onto a shipped non-English mobile catalog. */
+export function uiLocaleSupportsTag(raw: string): boolean {
+  const trimmed = raw.trim().toLowerCase().replace(/_/g, "-");
+  if (!trimmed) return false;
+  const primary = trimmed.split("-")[0];
+  return primary === "en" || normalizeUiLocale(trimmed) !== "en";
+}
+
 export type ResolveUiLocaleOptions = {
   stored?: string | null;
   envDefault?: string | null;

@@ -121,7 +121,12 @@ describe("locked-device declines", () => {
     expect(tx.message.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          thread: { userId: actor.userId, groupId: null, bot: { userId: actor.userId } },
+          thread: {
+            OR: [{ userId: actor.userId }, { runs: { some: { userId: actor.userId } } }],
+            groupId: null,
+            space: { deletingAt: null, memberships: { some: { userId: actor.userId } } },
+            bot: { archivedAt: null },
+          },
         }),
       }),
     );

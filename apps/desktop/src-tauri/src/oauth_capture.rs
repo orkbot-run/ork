@@ -41,6 +41,14 @@ fn safe(url: &Url) -> bool {
         && url.fragment().is_none()
 }
 
+fn navigation_allowed(url: &Url) -> bool {
+    url.as_str() == "about:blank"
+        || (url.scheme() == "https"
+            && url.host_str().is_some()
+            && url.username().is_empty()
+            && url.password().is_none())
+}
+
 impl Attempt {
     fn parse(input: &str, expected_state: &str) -> Result<Self, String> {
         if input.len() > 16_384 || !(16..=256).contains(&expected_state.len()) {
@@ -131,7 +139,7 @@ pub async fn capture(
                 }
                 return false;
             }
-            safe(url) && url.scheme() == "https"
+            navigation_allowed(url)
         })
         .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
         .build()

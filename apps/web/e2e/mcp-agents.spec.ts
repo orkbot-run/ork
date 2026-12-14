@@ -3,7 +3,14 @@
 // Inherited Apache-2.0 tests are preserved. Native renderer entry selection is an Ork addition.
 
 import type { McpServer } from "@orkbot/contracts";
-import { captureScreenshot, completeOnboarding, openIntegrationsAdd, rpc, signup } from "./helpers";
+import {
+  captureScreenshot,
+  completeOnboarding,
+  openIntegrations,
+  openIntegrationsAdd,
+  rpc,
+  signup,
+} from "./helpers";
 import { expect, test } from "./renderer-test";
 
 const server: McpServer = {
@@ -75,7 +82,7 @@ test("a server the user adds reaches every bot until they pick some", async ({
     });
   });
 
-  await page.getByRole("button", { name: "Connect apps", exact: true }).click();
+  await openIntegrations(page);
   await openIntegrationsAdd(page, "Manage MCP servers");
   await page.getByLabel("Server name").fill("Search Console");
   await page.getByLabel("Server URL").fill(server.endpoint!);
@@ -180,7 +187,7 @@ test("shows each server's bots and state with several bots", async ({ page }, te
     }),
   );
 
-  await page.getByRole("button", { name: "Connect apps", exact: true }).click();
+  await openIntegrations(page);
   await openIntegrationsAdd(page, "Manage MCP servers");
   const rows = page.getByTestId("mcp-server");
   await expect(rows).toHaveCount(servers.length);

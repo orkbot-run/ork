@@ -7,13 +7,16 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const { spaceSettings, rpcForSpace, panels } = vi.hoisted(() => {
+const { spaceSettings, organizationVault, rpcForSpace, panels } = vi.hoisted(() => {
   const spaceSettings = { overrides: vi.fn(), setOverride: vi.fn() };
+  const organizationVault = { context: vi.fn() };
   return {
     spaceSettings,
+    organizationVault,
     // The other namespaces are only refreshed after a change.
     rpcForSpace: vi.fn((_spaceId: string) => ({
       spaceSettings,
+      organizationVault,
       models: {},
       me: vi.fn(),
       voice: {},
@@ -142,6 +145,7 @@ beforeEach(() => {
   panels.length = 0;
   spaceSettings.overrides.mockReset();
   spaceSettings.setOverride.mockReset();
+  organizationVault.context.mockReset().mockResolvedValue({ kind: "personal" });
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -246,4 +250,12 @@ it("keeps the row as it was when customizing fails", async () => {
   await vi.waitFor(() => expect(container.textContent).toContain("Space is unavailable"));
   expect(button("Customize Models")).not.toBeNull();
   expect(panels).toEqual([]);
+});
+
+it("hides per-space Vault override in shared or unverified workspaces", async () => {
+  spaceSettings.overrides.mockResolvedValue([]);
+  organizationVault.context.mockResolvedValue({ kind: "shared" });
+  await render();
+  await vi.waitFor(() => expect(button("Customize Models")).not.toBeNull());
+  expect(container.querySelector('[data-testid="space-setting-credentials"]')).toBeNull();
 });

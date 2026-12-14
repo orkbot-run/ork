@@ -638,4 +638,44 @@ describe("roster invalidations", () => {
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(refreshRoster).not.toHaveBeenCalled();
   });
+
+  it("recovers from a transient 401 after an authenticated RPC response and still stops on 426", async () => {
+    let attempt = 0;
+    currentRpc = {
+      notifications: {
+        subscribe: async (input: unknown, options: { signal: AbortSignal }) => {
+          subscribeInputs.push(input);
+          signals.push(options.signal);
+          attempt += 1;
+          if (attempt === 1) {
+            throw Object.assign(new Error("Unauthorized"), { status: 401 });
+          }
+          if (attempt === 2) {
+            return stream();
+          }
+          throw Object.assign(new Error("Update required"), { status: 426 });
+        },
+      },
+    } as unknown as Pick<RpcClient, "notifications">;
+
+    await open({});
+    expect(subscribeInputs).toHaveLength(1);
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(subscribeInputs).toHaveLength(1);
+
+    window.dispatchEvent(new Event("orkbot:rpc-authenticated-ok"));
+    await act(() => vi.advanceTimersByTimeAsync(999));
+    expect(subscribeInputs).toHaveLength(1);
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(subscribeInputs).toHaveLength(2);
+
+    // A permanent 426 update-required status must not restart even after an OK RPC response.
+    streams[0]!.fail(new Error("dropped"));
+    await flush();
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(subscribeInputs).toHaveLength(3);
+    window.dispatchEvent(new Event("orkbot:rpc-authenticated-ok"));
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(subscribeInputs).toHaveLength(3);
+  });
 });

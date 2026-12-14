@@ -21,8 +21,68 @@ import {
 } from "@orkbot/contracts";
 import { logoAvatarTraits, seededLogoAvatarColor } from "@orkbot/core/logo-avatar-traits";
 import { createPersonalOrkId, isPersonalOrkId } from "@orkbot/core/personal-ork";
+import { DE_MESSAGES } from "./locales/de.js";
+import { ES_MESSAGES } from "./locales/es.js";
+import { FR_MESSAGES } from "./locales/fr.js";
+import { HE_MESSAGES } from "./locales/he.js";
+import { HI_MESSAGES } from "./locales/hi.js";
+import { JA_MESSAGES } from "./locales/ja.js";
+import { KO_MESSAGES } from "./locales/ko.js";
+import { NL_MESSAGES } from "./locales/nl.js";
 import { PL_MESSAGES } from "./locales/pl.js";
+import { PT_BR_MESSAGES } from "./locales/pt-BR.js";
+import { RU_MESSAGES } from "./locales/ru.js";
+import { TR_MESSAGES } from "./locales/tr.js";
+import { ZH_CN_MESSAGES } from "./locales/zh-CN.js";
+import { ZH_TW_MESSAGES } from "./locales/zh-TW.js";
 import { desktopWorkspaceRoute, renderWorkspacePicker } from "./workspace-picker.js";
+
+const SETUP_LOCALE_CATALOGS: Record<string, Record<string, string>> = {
+  en: {},
+  de: DE_MESSAGES,
+  es: ES_MESSAGES,
+  fr: FR_MESSAGES,
+  he: HE_MESSAGES,
+  hi: HI_MESSAGES,
+  ja: JA_MESSAGES,
+  ko: KO_MESSAGES,
+  nl: NL_MESSAGES,
+  pl: PL_MESSAGES,
+  "pt-BR": PT_BR_MESSAGES,
+  ru: RU_MESSAGES,
+  tr: TR_MESSAGES,
+  "zh-CN": ZH_CN_MESSAGES,
+  "zh-TW": ZH_TW_MESSAGES,
+};
+
+const LEGACY_LOCALE_PRIMARY: Record<string, string> = {
+  iw: "he",
+  in: "id",
+  ji: "yi",
+};
+
+function resolveSetupLocale(candidates: readonly string[]): string {
+  for (const raw of candidates) {
+    if (typeof raw !== "string" || !raw.trim()) continue;
+    const parts = raw.trim().replace(/_/g, "-").split("-").filter(Boolean);
+    const first = parts[0]?.toLowerCase();
+    if (!first) continue;
+    const primary = LEGACY_LOCALE_PRIMARY[first] ?? first;
+    if (primary === "zh") {
+      const upperParts = parts.slice(1).map((p) => p.toLowerCase());
+      const traditional =
+        upperParts.includes("hant") ||
+        upperParts.includes("tw") ||
+        upperParts.includes("hk") ||
+        upperParts.includes("mo");
+      return traditional ? "zh-TW" : "zh-CN";
+    }
+    if (primary === "pt") return "pt-BR";
+    const exact = primary in SETUP_LOCALE_CATALOGS ? primary : undefined;
+    if (exact) return exact;
+  }
+  return "en";
+}
 
 type WorkspaceLink = Pick<WorkspaceTarget, "organizationId" | "serverId" | "workspaceId">;
 const workspaceLinkSchema = WorkspaceTargetSchema.pick({
@@ -71,17 +131,38 @@ export interface SetupTransport {
 export function mountSetup(doc: Document, transport: SetupTransport) {
   const win = doc.defaultView;
   if (!win) throw new Error("Setup window unavailable");
-  const preferPolish = (() => {
-    const candidates = [
-      ...(Array.isArray(win.navigator.languages) ? win.navigator.languages : []),
-      ...(typeof win.navigator.language === "string" ? [win.navigator.language] : []),
-    ]
-      .map((tag) => (typeof tag === "string" ? tag.trim().toLowerCase() : ""))
-      .filter(Boolean);
-    const matched = candidates.find((tag) => tag.startsWith("pl") || tag.startsWith("en"));
-    return Boolean(matched?.startsWith("pl"));
-  })();
-  const t = (text: string) => (preferPolish ? (PL_MESSAGES[text] ?? text) : text);
+  const cleanups: (() => void)[] = [];
+  const syncTheme = (matchesLight: boolean) => {
+    doc.documentElement.dataset.theme = matchesLight ? "light" : "dark";
+  };
+  const lightMedia =
+    typeof win.matchMedia === "function" ? win.matchMedia("(prefers-color-scheme: light)") : null;
+  if (lightMedia) {
+    syncTheme(lightMedia.matches);
+    const onThemeChange = (event: MediaQueryListEvent) => syncTheme(event.matches);
+    lightMedia.addEventListener("change", onThemeChange);
+    cleanups.push(() => lightMedia.removeEventListener("change", onThemeChange));
+  }
+  const browserLocales = () => [
+    ...(typeof win.navigator.language === "string" ? [win.navigator.language] : []),
+    ...(Array.isArray(win.navigator.languages) ? win.navigator.languages : []),
+  ];
+  let activeLocale = resolveSetupLocale(browserLocales());
+  let activeCatalog = SETUP_LOCALE_CATALOGS[activeLocale] ?? {};
+  const t = (text: string) => activeCatalog[text] ?? text;
+  const applyLocale = (preferred: readonly string[]) => {
+    activeLocale = resolveSetupLocale(preferred);
+    activeCatalog = SETUP_LOCALE_CATALOGS[activeLocale] ?? {};
+    doc.documentElement.lang = activeLocale;
+    doc.documentElement.dir = activeLocale === "he" ? "rtl" : "ltr";
+    for (const node of doc.querySelectorAll<HTMLElement>("[data-copy]")) {
+      node.textContent = t(node.dataset.copy ?? "");
+    }
+    for (const node of doc.querySelectorAll<HTMLElement>("[aria-label]")) {
+      node.dataset.ariaLabelKey ??= node.getAttribute("aria-label") ?? "";
+      node.setAttribute("aria-label", t(node.dataset.ariaLabelKey));
+    }
+  };
   const element = <T extends HTMLElement>(id: string): T => {
     const found = doc.getElementById(id);
     if (!found) throw new Error(`Setup element missing: ${id}`);
@@ -136,18 +217,11 @@ export function mountSetup(doc: Document, transport: SetupTransport) {
   let directoryOwner: Account | null = null;
   let directoryPolling = false;
   let directorySnapshot = "";
-  const cleanups: (() => void)[] = [];
   const current = (version: number) => !disposed && generation === version;
   const selectedOrganization = () =>
     workspaceCatalog?.organizations.find((row) => row.id === selectedOrganizationId);
 
-  for (const node of doc.querySelectorAll<HTMLElement>("[data-copy]")) {
-    node.textContent = t(node.dataset.copy ?? "");
-  }
-  doc.documentElement.lang = preferPolish ? "pl" : "en";
-  for (const node of doc.querySelectorAll<HTMLElement>("[aria-label]")) {
-    node.setAttribute("aria-label", t(node.getAttribute("aria-label") ?? ""));
-  }
+  applyLocale(browserLocales());
   const welcomeOrk = createPersonalOrkId();
   function renderOrk(seed: string) {
     const identity = isPersonalOrkId(seed) ? seed : welcomeOrk;
@@ -1434,14 +1508,30 @@ export function mountSetup(doc: Document, transport: SetupTransport) {
         return;
       }
       cleanups.push(stopWorkspaceLinks);
+      const stopLocale = await transport.listen<string>("desktop-locale-changed", ({ payload }) => {
+        if (!disposed && typeof payload === "string" && payload.trim()) {
+          applyLocale([payload]);
+          controls();
+        }
+      });
+      if (!current(version)) {
+        stopLocale();
+        return;
+      }
+      cleanups.push(stopLocale);
       const state = await transport.invoke<{
         serverUrl?: string | null;
         startup?: Startup;
+        locale?: string;
         pendingServer?: string;
         pendingWorkspace?: WorkspaceLink;
         initializingServer?: string;
       } | null>("setup_state");
       if (!current(version)) return;
+      if (state?.locale) {
+        applyLocale([state.locale]);
+        controls();
+      }
       receivePendingServer({
         origin: state?.pendingServer,
         initialize: state?.initializingServer === state?.pendingServer,

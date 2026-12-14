@@ -13,7 +13,7 @@ import {
   Sidebar,
 } from "@orkbot/ui-web";
 import { useQuery } from "@tanstack/react-query";
-import { Search, SlidersHorizontal } from "lucide-react";
+import { Search, SlidersHorizontal, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";
 import { InviteDialog } from "../../components/InviteDialog";
@@ -196,61 +196,84 @@ export function ShellSidebar({
               setCreateBotOpen={setCreateBotOpen}
               canManageWorkspace={canManageWorkspace}
             />
-            {mini ? null : (
-              <InputGroup
-                data-testid="sidebar-search"
-                className="mx-3 mb-2.5 h-9 w-auto rounded-[10px] border border-sidebar-border bg-secondary text-[13.5px] text-muted-foreground focus-within:border-ring"
-              >
-                <InputGroupAddon>
-                  <Search size={14.5} strokeWidth={1.8} aria-hidden="true" />
-                </InputGroupAddon>
-                <InputGroupInput
-                  value={activityMode ? activityFilters.query : query}
-                  onChange={(e) => {
-                    if (activityMode)
-                      setActivityFilters({ ...activityFilters, query: e.target.value });
-                    else setQuery(e.target.value);
-                  }}
-                  onKeyDown={(event) => {
-                    if (
-                      event.key !== "Escape" ||
-                      event.nativeEvent.isComposing ||
-                      event.keyCode === 229
-                    )
-                      return;
+            {mini
+              ? null
+              : (() => {
+                  const activeQuery = activityMode ? activityFilters.query : query;
+                  const clearSearch = () => {
                     if (activityMode) setActivityFilters({ ...activityFilters, query: "" });
                     else setQuery("");
-                    setSearchOpen(false);
-                  }}
-                  placeholder={activityMode ? t`Search runs` : t`Search`}
-                  aria-label={activityMode ? t`Search runs` : t`Search`}
-                  autoComplete="off"
-                  name="sidebar-search"
-                  className="text-[13.5px] placeholder:text-faint-foreground"
-                />
-                {activityMode ? (
-                  <InputGroupAddon align="inline-end">
-                    <InputGroupButton
-                      size="icon-sm"
-                      aria-label={t`Filters`}
-                      aria-expanded={activityFiltersExpanded}
-                      aria-controls={activityFiltersId}
-                      onClick={() => setActivityFiltersExpanded((expanded) => !expanded)}
-                      className="relative rounded-lg"
+                  };
+                  return (
+                    <InputGroup
+                      data-testid="sidebar-search"
+                      className="mx-2 mb-2.5 h-9 w-auto rounded-[10px] border border-sidebar-border bg-secondary text-[13.5px] text-muted-foreground focus-within:border-ring"
                     >
-                      <SlidersHorizontal size={16} aria-hidden="true" />
-                      {activityFilterCount > 0 ? (
-                        <span
-                          data-testid="activity-filter-indicator"
-                          aria-hidden="true"
-                          className="absolute end-1 top-1 size-1.5 rounded-full bg-primary"
-                        />
+                      <InputGroupAddon>
+                        <Search size={14.5} strokeWidth={1.8} aria-hidden="true" />
+                      </InputGroupAddon>
+                      <InputGroupInput
+                        value={activeQuery}
+                        onChange={(e) => {
+                          if (activityMode)
+                            setActivityFilters({ ...activityFilters, query: e.target.value });
+                          else setQuery(e.target.value);
+                        }}
+                        onKeyDown={(event) => {
+                          if (
+                            event.key !== "Escape" ||
+                            event.nativeEvent.isComposing ||
+                            event.keyCode === 229
+                          )
+                            return;
+                          clearSearch();
+                          setSearchOpen(false);
+                        }}
+                        placeholder={activityMode ? t`Search runs` : t`Search`}
+                        aria-label={activityMode ? t`Search runs` : t`Search`}
+                        autoComplete="off"
+                        name="sidebar-search"
+                        className="text-[13.5px] placeholder:text-faint-foreground"
+                      />
+                      {activeQuery.length > 0 || activityMode ? (
+                        <InputGroupAddon align="inline-end">
+                          {activeQuery.length > 0 ? (
+                            <InputGroupButton
+                              size="icon-xs"
+                              aria-label={t`Clear`}
+                              onClick={() => {
+                                clearSearch();
+                                focusSidebarSearch();
+                              }}
+                              className="rounded-md"
+                            >
+                              <X size={14} aria-hidden="true" />
+                            </InputGroupButton>
+                          ) : null}
+                          {activityMode ? (
+                            <InputGroupButton
+                              size="icon-sm"
+                              aria-label={t`Filters`}
+                              aria-expanded={activityFiltersExpanded}
+                              aria-controls={activityFiltersId}
+                              onClick={() => setActivityFiltersExpanded((expanded) => !expanded)}
+                              className="relative rounded-lg"
+                            >
+                              <SlidersHorizontal size={16} aria-hidden="true" />
+                              {activityFilterCount > 0 ? (
+                                <span
+                                  data-testid="activity-filter-indicator"
+                                  aria-hidden="true"
+                                  className="absolute end-1 top-1 size-1.5 rounded-full bg-primary"
+                                />
+                              ) : null}
+                            </InputGroupButton>
+                          ) : null}
+                        </InputGroupAddon>
                       ) : null}
-                    </InputGroupButton>
-                  </InputGroupAddon>
-                ) : null}
-              </InputGroup>
-            )}
+                    </InputGroup>
+                  );
+                })()}
             <SidebarScrollContext.Provider value={scrollRef}>
               <div
                 ref={scrollRef}

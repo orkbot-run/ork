@@ -11,7 +11,7 @@ import { inboundRoutineModelPin } from "@orkbot/adapters";
 import type { MessageBlock } from "@orkbot/contracts";
 import { escapePromptData, inboundRoutineBlock, messageBlockForArtifact } from "@orkbot/core";
 import type { PrismaClient } from "@orkbot/db";
-import { SpaceDeletionInProgressError } from "@orkbot/db";
+import { isSharedSpace, SpaceDeletionInProgressError } from "@orkbot/db";
 import { getLogger } from "@orkbot/logging";
 import { HTTPException } from "hono/http-exception";
 
@@ -220,8 +220,8 @@ export async function loadWebhookTarget(
   if (
     !secret ||
     secret.kind !== WEBHOOK_SECRET_KIND ||
-    secret.userId !== bot.userId ||
-    secret.spaceId !== bot.spaceId
+    secret.spaceId !== bot.spaceId ||
+    (secret.userId !== bot.userId && !(await isSharedSpace(deps.prisma, bot.spaceId)))
   ) {
     cache.delete(botId);
     return null;

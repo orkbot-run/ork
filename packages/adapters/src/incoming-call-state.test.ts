@@ -34,10 +34,11 @@ describe("incoming-call stream snapshots", () => {
       expect.objectContaining({
         where: expect.objectContaining({
           thread: {
-            userId: "user-1",
+            OR: [{ userId: "user-1" }, { runs: { some: { userId: "user-1" } } }],
             groupId: null,
             externalConversationId: null,
-            bot: { userId: "user-1", archivedAt: null },
+            space: { deletingAt: null, memberships: { some: { userId: "user-1" } } },
+            bot: { archivedAt: null },
           },
         }),
       }),

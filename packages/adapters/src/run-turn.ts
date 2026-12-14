@@ -689,9 +689,6 @@ async function stopStuckToolLoop(
         }
       });
   }
-  if (reply.messageSegments.length > 0) {
-    await publishMessage(deps, run, "bot", redactBlocks(reply.messageSegments, ctx.secrets));
-  }
   await ctx.computer.checkpoint.flush();
   ctx.state.terminalCheckpointComplete = true;
   const overLimit = ctx.state.overLimitActionCalls;
@@ -701,6 +698,14 @@ async function stopStuckToolLoop(
     : overLimit >= MAX_CONSECUTIVE_OVER_LIMIT_ACTION_CALLS
       ? overLimitStopText(humanName, overLimit)
       : loopGuardStopText(humanName, ctx.state.toolCallStreak);
+  const background = isBackgroundRunTrigger(run.trigger);
+  const segmentBlocks = redactBlocks(
+    background ? stripNoResponseReply("", reply.messageSegments).blocks : reply.messageSegments,
+    ctx.secrets,
+  ).filter((block) => !containsSecret(JSON.stringify(block), ctx.secrets));
+  const blocks = background
+    ? segmentBlocks
+    : [...segmentBlocks, { kind: "text" as const, text: stuckText }];
   await ctx.settleRunningHelpers();
   const stopped = await deps.events.finalizeRun({
     spaceId: run.spaceId,
@@ -712,7 +717,7 @@ async function stopStuckToolLoop(
     leaseOwner: workerId,
     leaseFence: fence,
     outcome: "completed",
-    blocks: isBackgroundRunTrigger(run.trigger) ? [] : [{ kind: "text", text: stuckText }],
+    blocks,
   });
   if (!stopped) return;
   if (run.trigger === "background_helper") {

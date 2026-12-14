@@ -7,8 +7,10 @@ import { Button } from "@orkbot/ui-web";
 import { Plus } from "lucide-react";
 import type { MouseEvent } from "react";
 import { IconTooltip } from "../../components/IconTooltip";
+import { desktopBridge } from "../../lib/desktop";
+import { WindowChrome } from "../WindowChrome";
 
-export const WORKSPACE_RAIL_WIDTH = 68;
+export const WORKSPACE_RAIL_WIDTH = 72;
 
 export function WorkspaceRail({
   spaces,
@@ -35,13 +37,19 @@ export function WorkspaceRail({
       a.name.localeCompare(b.name) ||
       a.id.localeCompare(b.id),
   );
+  const showDesktopChrome = Boolean(desktopBridge());
   return (
     <nav
       aria-label={t`Workspaces`}
       data-testid="workspace-rail"
-      className="flex h-full shrink-0 flex-col items-center gap-2 border-e border-sidebar-border bg-sidebar px-1.5 pb-3 pt-13"
+      className={`flex h-full shrink-0 flex-col items-center gap-2 border-e border-sidebar-border bg-sidebar px-1.5 pb-3 ${showDesktopChrome ? "pt-4" : "pt-3"}`}
       style={{ width: WORKSPACE_RAIL_WIDTH }}
     >
+      {showDesktopChrome ? (
+        <div className="app-drag flex h-6 w-full shrink-0 items-center justify-center">
+          <WindowChrome compact />
+        </div>
+      ) : null}
       <div
         data-testid="workspace-rail-list"
         className="rk-scroll flex w-full min-h-0 flex-1 flex-col items-center gap-2 overflow-x-hidden overflow-y-auto p-px"

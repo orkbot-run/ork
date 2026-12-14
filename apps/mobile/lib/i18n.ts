@@ -9,7 +9,13 @@ import { RU_MESSAGES, PEER_MESSAGE_FORMS as RU_PEER_FORMS } from "./locales/ru";
 import { ZH_MESSAGES, PEER_MESSAGE_FORMS as ZH_PEER_FORMS } from "./locales/zh";
 import { ZH_TW_MESSAGES, PEER_MESSAGE_FORMS as ZH_TW_PEER_FORMS } from "./locales/zh-TW";
 import type { UiLocale } from "./ui-locale";
-import { htmlLangForLocale, resolveUiLocale, UI_LOCALE_STORAGE_KEY } from "./ui-locale";
+import {
+  htmlLangForLocale,
+  normalizeUiLocale,
+  resolveUiLocale,
+  UI_LOCALE_STORAGE_KEY,
+  uiLocaleSupportsTag,
+} from "./ui-locale";
 
 const catalogs: Partial<Record<UiLocale, Record<string, string>>> = {
   "zh-CN": ZH_MESSAGES,
@@ -23,6 +29,7 @@ const catalogs: Partial<Record<UiLocale, Record<string, string>>> = {
 };
 
 let activeLocale: UiLocale = "en";
+let explicitUiLocale = false;
 const listeners = new Set<() => void>();
 
 function emit(): void {
@@ -75,8 +82,13 @@ export async function deviceLanguage(): Promise<string | null> {
   // Lazy: nearly every module imports i18n, including ones evaluated without native modules.
   try {
     const localization = await import("expo-localization");
-    const tag = localization.getLocales()[0]?.languageTag;
-    if (typeof tag === "string" && tag) return tag;
+    const tags = localization
+      .getLocales()
+      .map((entry) => (typeof entry?.languageTag === "string" ? entry.languageTag.trim() : ""))
+      .filter(Boolean);
+    if (tags.length > 0) {
+      return tags.find(uiLocaleSupportsTag) ?? tags[0] ?? null;
+    }
   } catch {
     // Keep Intl fallback.
   }
@@ -88,6 +100,20 @@ export async function deviceLanguage(): Promise<string | null> {
   }
 }
 
+export function hasExplicitUiLocaleChoice(): boolean {
+  return explicitUiLocale;
+}
+
+export function shouldSyncAccountLocale(serverLocale: string | null): boolean {
+  const active = getActiveUiLocale();
+  if (serverLocale === null) return true;
+  if (active === serverLocale) return false;
+  if (active === "en" && !explicitUiLocale && normalizeUiLocale(serverLocale) === "en") {
+    return false;
+  }
+  return true;
+}
+
 export async function bootstrapI18n(): Promise<UiLocale> {
   let stored: string | null = null;
   // Lazy: nearly every module imports i18n, including ones evaluated without native modules.
@@ -97,6 +123,7 @@ export async function bootstrapI18n(): Promise<UiLocale> {
   } catch {
     stored = null;
   }
+  explicitUiLocale = Boolean(stored);
   const envDefault =
     typeof process !== "undefined" && typeof process.env.EXPO_PUBLIC_DEFAULT_UI_LOCALE === "string"
       ? process.env.EXPO_PUBLIC_DEFAULT_UI_LOCALE
@@ -121,6 +148,7 @@ let uiLocaleWriteChain: Promise<void> = Promise.resolve();
 
 export async function setUiLocale(locale: UiLocale): Promise<UiLocale> {
   const write = uiLocaleWriteChain.then(async () => {
+    explicitUiLocale = true;
     await persistUiLocale(locale);
     activateUiLocale(locale);
     await applyDirection(locale);
@@ -136,6 +164,7 @@ export async function setUiLocale(locale: UiLocale): Promise<UiLocale> {
 /** Test-only: set the in-memory locale without I/O. */
 export function resetI18nForTests(locale: UiLocale = "en"): void {
   activeLocale = locale;
+  explicitUiLocale = false;
   uiLocaleWriteChain = Promise.resolve();
   emit();
 }

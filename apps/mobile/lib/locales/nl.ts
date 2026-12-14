@@ -1773,6 +1773,11 @@ export const NL_MESSAGES: Record<string, string> = {
   "Send check passed.": "Verzendcontrole geslaagd.",
   "Send failed: {error}": "Verzenden mislukt: {error}",
   Error: "Fout",
+  "Only organization administrators can manage the organization vault.":
+    "Alleen organisatiebeheerders kunnen de organisatiekluis beheren.",
+  "Only workspace admins can perform this action.":
+    "Alleen werkruimtebeheerders kunnen deze actie uitvoeren.",
+  Teammate: "Teamgenoot",
 };
 
 export const PEER_MESSAGE_FORMS: Partial<Record<Intl.LDMLPluralRule, string>> = {

@@ -51,7 +51,7 @@ import type { FinishedShellCommand } from "./shell-command-stream.js";
 import { argsError } from "./tool-args.js";
 import { textContentArg } from "./tool-text.js";
 import { isVerbatimMcpResult } from "./verbatim-mcp-result.js";
-import { positiveIntegerArg } from "./workspace-file-tools.js";
+import { normalizeToolWorkspacePath, positiveIntegerArg } from "./workspace-file-tools.js";
 
 export interface ToolCallBudget {
   count: number;
@@ -433,9 +433,34 @@ export function prepareRequestSecretArguments(raw: Record<string, unknown>) {
     purpose,
     ...(connectionId ? { connectionId } : {}),
     ...(credential !== undefined ? { credential } : {}),
-    ...(raw.oneTimeCode !== undefined ? { oneTimeCode: oneTimeCodeArgument(raw.oneTimeCode) } : {}),
+    ...(raw.oneTimeCode != null ? { oneTimeCode: oneTimeCodeArgument(raw.oneTimeCode) } : {}),
     ...(raw.replace === true ? { replace: true } : {}),
     ...(raw.fields != null ? { fields: loginFieldLabelsArgument(raw.fields) } : {}),
+  };
+}
+
+/** Coerce `secret_request` fields, stripping omitted `null`/empty optional parameters. */
+export function prepareSecretRequestArguments(
+  raw: Record<string, unknown>,
+): Record<string, unknown> {
+  const method =
+    typeof raw.method === "string" && raw.method.trim()
+      ? raw.method.trim().toUpperCase()
+      : undefined;
+  const contentType =
+    typeof raw.contentType === "string" && raw.contentType.trim()
+      ? raw.contentType.trim()
+      : undefined;
+  const bodyless = method === undefined || method === "GET" || method === "HEAD";
+  const hasBody = raw.body != null && !(bodyless && raw.body === "");
+  return {
+    ...(raw.name != null ? { name: String(raw.name).trim() } : {}),
+    ...(raw.url != null ? { url: String(raw.url).trim() } : {}),
+    ...(method ? { method } : {}),
+    ...(hasBody
+      ? { body: typeof raw.body === "string" ? raw.body : JSON.stringify(raw.body) }
+      : {}),
+    ...(contentType ? { contentType } : {}),
   };
 }
 
@@ -492,6 +517,9 @@ function toAgentTool(
       if (tool.name === "request_secret") {
         return prepareRequestSecretArguments(raw);
       }
+      if (tool.name === "secret_request") {
+        return prepareSecretRequestArguments(raw);
+      }
       if (tool.name === "write_file") {
         return {
           path: String(raw.path ?? "notes/result.txt"),
@@ -505,12 +533,14 @@ function toAgentTool(
           settle_ms: Number(raw.settle_ms ?? 350),
         };
       }
-      if (tool.name === "list_files") return { path: String(raw.path ?? "") };
+      if (tool.name === "list_files") {
+        return { path: normalizeToolWorkspacePath(raw.path, { allowDotRoot: true }) };
+      }
       if (tool.name === "read_file") {
         const offset = positiveIntegerArg(raw.offset);
         const limit = positiveIntegerArg(raw.limit);
         return {
-          path: String(raw.path ?? ""),
+          path: normalizeToolWorkspacePath(raw.path),
           // Values that are not positive integers are dropped so one bad
           // argument cannot fail the read; the executor revalidates.
           ...(offset !== undefined ? { offset } : {}),

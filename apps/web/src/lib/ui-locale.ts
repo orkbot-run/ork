@@ -57,8 +57,8 @@ function readNavigatorLanguage(
 ): string | null {
   if (!nav) return null;
   const candidates = [
-    ...(Array.isArray(nav.languages) ? nav.languages : []),
     ...(typeof nav.language === "string" ? [nav.language] : []),
+    ...(Array.isArray(nav.languages) ? nav.languages : []),
   ]
     .map((tag) => (typeof tag === "string" ? tag.trim() : ""))
     .filter(Boolean);

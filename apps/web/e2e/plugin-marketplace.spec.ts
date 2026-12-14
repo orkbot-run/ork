@@ -8,7 +8,14 @@ import type {
   CapabilityInstall,
   McpServer,
 } from "@orkbot/contracts";
-import { activeBotId, captureScreenshot, completeOnboarding, rpc, signup } from "./helpers";
+import {
+  activeBotId,
+  captureScreenshot,
+  completeOnboarding,
+  openIntegrations,
+  rpc,
+  signup,
+} from "./helpers";
 import { expect, test } from "./renderer-test";
 
 test("Integrations installs a plugin, completes real broker OAuth against a fake provider, and removes its children", async ({
@@ -30,7 +37,7 @@ test("Integrations installs a plugin, completes real broker OAuth against a fake
     return route.fulfill({ status: 302, headers: { location: redirect.toString() } });
   });
 
-  await page.getByRole("button", { name: "Connect apps", exact: true }).click();
+  await openIntegrations(page);
   const dialog = page.getByRole("dialog", { name: "Integrations", exact: true });
   const section = dialog.getByTestId("plugin-section").filter({ hasText: "Productivity" });
   await expect(section.getByText("Planning Notes", { exact: true })).toBeVisible();
@@ -100,7 +107,7 @@ test("Integrations installs a plugin, completes real broker OAuth against a fake
 
   await dialog.getByRole("button", { name: "Close integrations", exact: true }).click();
   await page.reload();
-  await page.getByRole("button", { name: "Connect apps", exact: true }).click();
+  await openIntegrations(page);
   await dialog.getByRole("button", { name: /^\d+ connected$/ }).click();
   const apps = dialog.getByTestId("connected-apps").getByTestId("installed-plugin");
   await expect(apps).toContainText("Planning Notes");

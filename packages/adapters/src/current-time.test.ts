@@ -49,6 +49,9 @@ describe("formatUserLanguageInstruction", () => {
   it("names the resolved app language for supported locales", () => {
     expect(formatUserLanguageInstruction("pl")).toContain("User's app language: Polish (pl).");
     expect(formatUserLanguageInstruction("pl-PL")).toContain("User's app language: Polish (pl).");
+    expect(formatUserLanguageInstruction("zh-cmn-Hant-TW")).toContain(
+      "User's app language: Traditional Chinese (zh-TW).",
+    );
     expect(formatUserLanguageInstruction("en")).toContain("User's app language: English (en).");
   });
 

@@ -52,7 +52,15 @@ import {
 import { getLogger } from "@orkbot/logging";
 import { z } from "zod";
 import { combineSignals, redactConnectorPayload } from "./connector-safety.js";
-import { prepareOrganizationBotSecret } from "./organization-vault.js";
+import type { CommandVariableConflict } from "./organization-vault.js";
+import {
+  findOrganizationCommandVariableConflict,
+  forgetOrganizationBotSecretGrant,
+  newOrganizationBotSecretName,
+  prepareOrganizationBotSecret,
+  relabelOrganizationBotSecret,
+  UNGRANTED_ORGANIZATION_COMMAND_VARIABLE_CONFLICT,
+} from "./organization-vault.js";
 import { organizationVaultPolicy } from "./organization-vault-policy.js";
 import type { RemoteTransportDependencies } from "./remote-mcp.js";
 import { createPrivateNetworkFetch, createSafeRemoteFetch } from "./remote-mcp.js";
@@ -389,8 +397,24 @@ export async function findCommandVariableConflict(
   client: PrismaClient | Prisma.TransactionClient,
   scope: BotSecretScope,
   destination: BotSecretDestination,
-): Promise<string | undefined> {
+): Promise<CommandVariableConflict | undefined> {
   if (destination.auth.type !== "command") return undefined;
+  if (
+    !scope.vault &&
+    currentDbContext() &&
+    typeof Reflect.get(client, "$transaction") === "function"
+  ) {
+    const policy = await organizationVaultPolicy(client as PrismaClient, scope);
+    if (policy.kind === "shared") {
+      return findOrganizationCommandVariableConflict(
+        client as PrismaClient,
+        policy.organizationId,
+        destination,
+        scope.spaceId,
+      );
+    }
+    if (policy.kind === "unverified") return undefined;
+  }
   const variable = commandVariableName(destination.name);
   const rows = await client.vaultCredential.findMany({
     where: { ...(await vaultFields(client, scope)), name: { not: destination.name } },
@@ -437,8 +461,21 @@ export function resolveRequestSecretDestination(
     }
   }
   const connectionId = connectionIdArgument(args.connectionId);
+  const hasOneTimeCode = args.oneTimeCode != null;
+  if (connectionId && hasOneTimeCode) {
+    return {
+      error:
+        'Pass only one of credential, connectionId, or oneTimeCode. To save a reusable API key or login in the vault, pass credential: {name, origin, auth: {type: "bearer"}} (or "header", "basic", "login", "command").',
+    };
+  }
   if (connectionId) return { connectionId };
-  if (args.oneTimeCode !== undefined) {
+  if (hasOneTimeCode) {
+    if (args.purpose === "api_key" || args.purpose === "password") {
+      return {
+        error:
+          'oneTimeCode is only for short one-time verification codes (purpose "otp"). To use an already-saved API credential, call list_secrets and secret_request; to save a reusable API key, token, or website login in the vault, pass credential ({name, origin, auth: {type: "bearer" | "header" | "basic" | "login" | "command"}}) instead of oneTimeCode.',
+      };
+    }
     const target = OneTimeCodeTarget.safeParse(args.oneTimeCode);
     if (target.success) return { oneTimeCodeOrigin: target.data.origin };
     const origin = isPlainObject(args.oneTimeCode) ? args.oneTimeCode.origin : undefined;
@@ -451,13 +488,13 @@ export function resolveRequestSecretDestination(
   }
   return {
     error:
-      "Provide either a reusable credential destination, a connectionId, or oneTimeCode for a code the page asked for.",
+      'Provide either a reusable credential destination in credential ({name, origin, auth: {type: "bearer" | "header" | "basic" | "login" | "command"}}), a pending connectionId from connect_app, or oneTimeCode ({origin}) for a code the page asked for.',
   };
 }
 
 /** `{ origin }` only, reduced to the site: a code is never tied to a path, query or userinfo. */
 export function oneTimeCodeArgument(value: unknown): unknown {
-  if (!isPlainObject(value)) return value === undefined ? undefined : {};
+  if (!isPlainObject(value)) return value == null ? undefined : {};
   return { origin: originMetadata(value.origin) ?? "invalid-origin" };
 }
 
@@ -778,7 +815,9 @@ export async function prepareBotSecret(input: {
       const conflict = await findCommandVariableConflict(tx, scope, destination);
       if (conflict) {
         throw new Error(
-          `Invalid credential destination — name: ${conflict} is already exported as $${commandVariableName(destination.name)}`,
+          conflict === UNGRANTED_ORGANIZATION_COMMAND_VARIABLE_CONFLICT
+            ? `Invalid credential destination — another organization credential is already exported as $${commandVariableName(destination.name)}`
+            : `Invalid credential destination — name: ${conflict} is already exported as $${commandVariableName(destination.name)}`,
         );
       }
       if (current?.id !== existing?.id)
@@ -1111,6 +1150,24 @@ export async function listVaultItems(
   );
 }
 
+export function vaultItemNameStem(base: string, kind: string): string {
+  const slug = base
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^[^a-z]+|-+$/g, "")
+    .slice(0, 56);
+  return slug || kind;
+}
+
+export function nextFreeVaultItemSlug(stem: string, taken: ReadonlySet<string>): string {
+  if (!taken.has(stem)) return stem;
+  for (let suffix = 2; ; suffix++) {
+    const candidate = `${stem}-${suffix}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+
 /**
  * A free handle for a new item, from its title: "Home" becomes home, a second "Home" home-2. A title
  * with no letters to use falls back to the item's kind.
@@ -1121,13 +1178,16 @@ export async function newVaultItemName(
   base: string,
   kind: string,
 ): Promise<string> {
-  const slug = base
-    .normalize("NFKD")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^[^a-z]+|-+$/g, "")
-    .slice(0, 56);
-  const stem = slug || kind;
+  const stem = vaultItemNameStem(base, kind);
+  if (!scope.vault && currentDbContext()) {
+    const policy = await organizationVaultPolicy(prisma, scope);
+    if (policy.kind === "shared") {
+      return newOrganizationBotSecretName(prisma, scope, stem);
+    }
+    if (policy.kind === "unverified") {
+      throw new Error("Only organization administrators can manage the organization vault");
+    }
+  }
   const taken = new Set(
     (
       await prisma.vaultCredential.findMany({
@@ -1136,11 +1196,7 @@ export async function newVaultItemName(
       })
     ).map((row) => row.name),
   );
-  if (!taken.has(stem)) return stem;
-  for (let suffix = 2; ; suffix++) {
-    const candidate = `${stem}-${suffix}`;
-    if (!taken.has(candidate)) return candidate;
-  }
+  return nextFreeVaultItemSlug(stem, taken);
 }
 
 /** Change only what people call an item and when to use it. */
@@ -1150,6 +1206,15 @@ export async function relabelVaultItem(
   name: string,
   labels: { title?: string; note?: string },
 ) {
+  if (!scope.vault && currentDbContext()) {
+    const policy = await organizationVaultPolicy(prisma, scope);
+    if (policy.kind === "shared") {
+      return relabelOrganizationBotSecret(prisma, scope, name, labels);
+    }
+    if (policy.kind === "unverified") {
+      throw new Error("Only organization administrators can manage the organization vault");
+    }
+  }
   await assertPersonalVaultWritable(prisma, scope);
   await assertVaultInUse(prisma, scope);
   // Only these columns: the rest of a request never reaches the row.
@@ -1224,6 +1289,15 @@ export async function revealBotSecret(input: {
 }
 
 export async function forgetBotSecret(prisma: PrismaClient, scope: BotSecretScope, name: string) {
+  if (!scope.vault && currentDbContext()) {
+    const policy = await organizationVaultPolicy(prisma, scope);
+    if (policy.kind === "shared") {
+      return forgetOrganizationBotSecretGrant(prisma, scope, name);
+    }
+    if (policy.kind === "unverified") {
+      throw new Error("Only organization administrators can manage the organization vault");
+    }
+  }
   await assertPersonalVaultWritable(prisma, scope);
   await prisma.$transaction(async (tx) => {
     await lockVault(tx, scope);
@@ -1274,7 +1348,10 @@ export async function requestWithBotSecret(input: {
     recordId: row.id,
     signal,
   });
-  const headers = new Headers({ accept: "application/json", "content-type": request.contentType });
+  const headers = new Headers({
+    accept: "application/json",
+    ...(request.body !== undefined ? { "content-type": request.contentType } : {}),
+  });
   const { name: headerName, value: headerValue } = credentialHeader(destination, plaintext);
   const redactions = [
     ...new Set([

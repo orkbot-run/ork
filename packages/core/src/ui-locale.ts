@@ -18,19 +18,26 @@ function uiLocaleCandidate(raw: string | null | undefined): string {
   if (normalized === "es" || normalized.startsWith("es-")) return "es";
   // `iw` is the legacy ISO 639 code for Hebrew that some browsers and Android still report.
   if (normalized === "iw" || normalized.startsWith("iw-")) return "he";
-  // Explicit script takes precedence over region (for example zh-Hans-TW).
-  const [language, scriptOrRegion] = normalized.split("-");
-  if (
-    language === "zh" &&
-    (scriptOrRegion === "hant" ||
-      scriptOrRegion === "tw" ||
-      scriptOrRegion === "hk" ||
-      scriptOrRegion === "mo")
-  ) {
-    return "zh-TW";
+  // Explicit script takes precedence over region (for example zh-Hans-TW), and extlang tags can
+  // precede the script/region (zh-cmn-Hant-TW). Ignore singleton extension sequences (`-u-`, `-x-`).
+  const [language, ...rest] = normalized.split("-");
+  if (language === "zh") {
+    const primaryParts: string[] = [];
+    for (const part of rest) {
+      if (part.length <= 1) break;
+      primaryParts.push(part);
+    }
+    if (primaryParts.includes("hans")) return "zh-CN";
+    if (
+      primaryParts.some(
+        (part) => part === "hant" || part === "tw" || part === "hk" || part === "mo",
+      )
+    ) {
+      return "zh-TW";
+    }
+    return "zh-CN";
   }
-  if (language === "zh") return "zh-CN";
-  return normalized.split("-")[0] ?? "";
+  return language ?? "";
 }
 
 /** Repair a language write overtaken by a local choice while the request was in flight. */

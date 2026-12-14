@@ -189,6 +189,13 @@ describe("resolveUiLocale", () => {
       resolveUiLocale({
         stored: null,
         envDefault: null,
+        navigator: { language: "pl-PL", languages: ["en-US", "en"] },
+      }),
+    ).toBe("pl");
+    expect(
+      resolveUiLocale({
+        stored: null,
+        envDefault: null,
         navigator: { language: "cs-CZ", languages: ["cs-CZ", "pl-PL", "en-US"] },
       }),
     ).toBe("pl");

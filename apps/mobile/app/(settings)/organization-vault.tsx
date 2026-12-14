@@ -5,7 +5,6 @@ import { MenuView } from "@expo/ui/community/menu";
 import type { VaultKind, VaultRevealed } from "@orkbot/contracts";
 import { isIdentityConfirmationRequired, VAULT_KINDS, vaultKind } from "@orkbot/contracts";
 import { useQuery } from "@tanstack/react-query";
-import { randomUUID } from "expo-crypto";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -21,6 +20,7 @@ import { native, useResolvedAppearance, useThemedStyles } from "../../lib/native
 import { queryClient, rpcQuery } from "../../lib/query";
 import { ACCOUNT_SETTINGS, captureSettingsContext } from "../../lib/settings-target";
 import { useSideInsets } from "../../lib/side-insets";
+import { errorCode } from "../../lib/user-error";
 import type { VaultItem, VaultSave } from "../../lib/vault";
 import {
   billingChoices,
@@ -109,12 +109,21 @@ export default function OrganizationVaultScreen() {
       ...change,
       destination: {
         ...change.destination,
-        name: change.destination.name ?? `secret-${randomUUID()}`,
+        ...(change.destination.name ? { name: change.destination.name } : {}),
       },
       createOnly: !editing?.item,
     });
     await items.refetch();
+    void queryClient.invalidateQueries({ queryKey: rpcQuery("vault/list").queryKey });
   }
+
+  const forbidden =
+    items.isError &&
+    (errorCode(items.error) === "FORBIDDEN" ||
+      (items.error instanceof Error &&
+        /Only organization administrators|Organization vault access denied/i.test(
+          items.error.message,
+        )));
 
   return (
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
@@ -138,12 +147,18 @@ export default function OrganizationVaultScreen() {
           />
         ) : (
           <>
-            <Text style={styles.description}>
-              {t(
-                "Your organization's server manages these secrets. Ork Accounts does not receive them. Only organization admins can manage this vault.",
-              )}
-            </Text>
-            {items.isError || (accessItem && workspaces.isError) ? (
+            {!forbidden ? (
+              <Text style={styles.description}>
+                {t(
+                  "Your organization's server manages these secrets. Ork Accounts does not receive them. Only organization admins can manage this vault.",
+                )}
+              </Text>
+            ) : null}
+            {forbidden ? (
+              <Text style={styles.description}>
+                {t("Only organization administrators can manage the organization vault.")}
+              </Text>
+            ) : items.isError || (accessItem && workspaces.isError) ? (
               <LoadFailure
                 message={t(
                   "Could not load the organization vault. Check your access and try again.",
@@ -231,7 +246,12 @@ export default function OrganizationVaultScreen() {
                                     setPending(true);
                                     setError(null);
                                     void rpc("organizationVault/remove", { name: item.name })
-                                      .then(() => items.refetch())
+                                      .then(async () => {
+                                        await items.refetch();
+                                        void queryClient.invalidateQueries({
+                                          queryKey: rpcQuery("vault/list").queryKey,
+                                        });
+                                      })
                                       .catch(() => setError(t("Could not remove the item")))
                                       .finally(() => setPending(false));
                                   },
@@ -271,7 +291,12 @@ export default function OrganizationVaultScreen() {
                         spaceId: space.id,
                         allowed,
                       })
-                        .then(() => workspaces.refetch())
+                        .then(async () => {
+                          await workspaces.refetch();
+                          void queryClient.invalidateQueries({
+                            queryKey: rpcQuery("vault/list").queryKey,
+                          });
+                        })
                         .catch(() => setError(t("Could not change workspace access.")))
                         .finally(() => setPending(false));
                     }}

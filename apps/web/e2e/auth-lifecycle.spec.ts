@@ -387,7 +387,6 @@ test("changes and recovers an email password", async ({ page }, testInfo) => {
   await completeOnboarding(page);
   await page.waitForURL(/\/app\/[^/]+$/);
 
-  await page.getByTestId("sidebar-search-trigger").click();
   await expect(page.getByTestId("sidebar-search").locator("input")).toHaveAttribute(
     "autocomplete",
     "off",

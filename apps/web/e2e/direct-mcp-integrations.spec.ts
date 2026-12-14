@@ -2,7 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0 AND PolyForm-Noncommercial-1.0.0
 // Inherited Apache-2.0 tests are preserved. Native renderer entry selection is an Ork addition.
 
-import { captureScreenshot, completeOnboarding, openIntegrationsAdd, rpc, signup } from "./helpers";
+import {
+  captureScreenshot,
+  completeOnboarding,
+  openIntegrations,
+  openIntegrationsAdd,
+  rpc,
+  signup,
+} from "./helpers";
 import { expect, test } from "./renderer-test";
 
 test("shows directly registered MCP servers in Integrations without catalog connections", async ({
@@ -12,7 +19,7 @@ test("shows directly registered MCP servers in Integrations without catalog conn
   await completeOnboarding(page);
   await page.goto("/app");
   await page.waitForURL(/\/app\/[^/]+$/);
-  await page.getByRole("button", { name: "Connect apps", exact: true }).click();
+  await openIntegrations(page);
   await openIntegrationsAdd(page, "Manage MCP servers");
   await expect(page.getByRole("textbox", { name: "Server name", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Close MCP servers", exact: true }).click();
@@ -25,7 +32,7 @@ test("shows directly registered MCP servers in Integrations without catalog conn
       secret: "fake-mcp-credential",
     });
   expect(await rpc(page, "connections/list", undefined)).toEqual([]);
-  await page.getByRole("button", { name: "Connect apps", exact: true }).click();
+  await openIntegrations(page);
   await page.getByRole("button", { name: /^\d+ connected$/ }).click();
   const servers = page.getByTestId("registered-mcp-servers");
   await expect(servers.getByText("Dropbox", { exact: true })).toBeVisible();
@@ -39,7 +46,7 @@ test("shows directly registered MCP servers in Integrations without catalog conn
     await expect(server.getByText(name.charAt(0), { exact: true })).toBeVisible();
     // These offline fixture endpoints fail probing; only their collapsed health details are actionable.
     await expect(server.getByTestId("mcp-health")).toHaveAttribute("data-status", "error");
-    await expect(server.getByRole("button")).toHaveCount(1);
+    await expect(server.getByRole("button")).toHaveCount(2);
     await expect(server.getByTestId("mcp-health-details").getByRole("button")).toHaveAttribute(
       "aria-expanded",
       "false",

@@ -15,11 +15,14 @@ export function latestArrivalMessage<M extends { id: string }>(
 
 /** Older transcripts do not carry a human author; retain their bubble ownership rule. */
 export function isOwnThreadMessage(
-  message: (Pick<ThreadMessage, "role" | "blocks"> & { userId?: string }) | undefined,
+  message:
+    | (Pick<ThreadMessage, "role" | "blocks"> & { userId?: string; senderUserId?: string })
+    | undefined,
   userId: string,
 ): boolean {
   if (message?.role !== "user") return false;
-  if (message.userId !== undefined) return message.userId === userId;
+  const authorId = message.senderUserId ?? message.userId;
+  if (authorId !== undefined) return authorId === userId;
   return !message.blocks.some(
     (block) => block.kind === "channel_message" || block.kind === "bot_message_received",
   );

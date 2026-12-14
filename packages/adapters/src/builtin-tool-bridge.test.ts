@@ -40,6 +40,7 @@ describe("built-in tool bridge", () => {
       "connect_app",
       "find_tool",
       "list_files",
+      "list_secrets",
       "message_user",
       "read_file",
       "read_history",
@@ -50,6 +51,7 @@ describe("built-in tool bridge", () => {
       "schedule_create",
       "schedule_list",
       "search_history",
+      "secret_request",
       "shell",
       "skill_read",
       "spawn_bot",
@@ -62,12 +64,15 @@ describe("built-in tool bridge", () => {
     ]);
     // request_secret carries the card and contact kinds; update_bot carries instructions paging;
     // the history tools point at files from earlier messages; a watch says it takes no other timing;
-    // read_file takes a line range; ask_user carries bounded proposal detail; history can find tool work.
+    // read_file takes a line range; ask_user carries bounded proposal detail; history can find tool work;
+    // list_secrets and secret_request stay core so saved API credentials can be used without find_tool.
     // schedule_create repeats event trigger fields across its seven exclusive timing branches.
-    expect(definitionBytes(listed)).toBeLessThanOrEqual(40_000);
+    expect(definitionBytes(listed)).toBeLessThanOrEqual(41_500);
     expect(deferred.map((tool) => tool.name)).toEqual(
       expect.arrayContaining(["render_plot", "create_space", "generate_secret", "scratchpad_add"]),
     );
+    expect(deferred.map((tool) => tool.name)).not.toContain("list_secrets");
+    expect(deferred.map((tool) => tool.name)).not.toContain("secret_request");
   });
 
   it("names only real built-ins as core", () => {

@@ -73,6 +73,8 @@ export type AskCardProps = {
   block: AskBlock;
   canAnswer: boolean;
   canDismiss: boolean;
+  /** False when an admin answers another teammate's shared credential request and must save it. */
+  canUseOnce?: boolean;
   /** A login card answers with its fields and an empty `text`; `remember` false uses it once. */
   onAnswer: (text: string, fields?: LoginFieldInput[], remember?: false) => Promise<void>;
   /** Turns down a secret request without a value. */

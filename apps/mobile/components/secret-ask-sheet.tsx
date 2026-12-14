@@ -8,6 +8,7 @@ import { mobileTokens } from "../lib/appearance";
 import { useI18n } from "../lib/i18n";
 import { useThemedStyles } from "../lib/native";
 import { useSecretSheetClose } from "../lib/secret-sheet-close";
+import { secretAskErrorText } from "../lib/user-error";
 import type { LoginFieldRow } from "./login-fields-editor";
 import { LoginFieldsEditor } from "./login-fields-editor";
 import { NativeActionButton } from "./native-action-button";
@@ -23,6 +24,7 @@ export function SecretAskSheet({
   replacedSite,
   loginFields,
   pending,
+  canUseOnce = true,
   onClose,
   onSave,
 }: {
@@ -34,6 +36,8 @@ export function SecretAskSheet({
   loginFields: readonly string[] | undefined;
   /** False once the card is answered or can no longer be answered; the sheet then closes. */
   pending: boolean;
+  /** False when an admin answers another teammate's shared credential request and must save it. */
+  canUseOnce?: boolean;
   onClose: () => void;
   /** `remember` is false when "Save to Vault" was turned off: the login is for this run only. */
   onSave: (fields: LoginFieldInput[], remember: boolean) => Promise<void>;
@@ -61,6 +65,8 @@ export function SecretAskSheet({
     if (!pending) close();
   }, [pending]);
 
+  const saveToVault = canUseOnce ? remember : true;
+
   async function save() {
     if (submitting || incomplete) return;
     const answer = fields.map(({ label, value, hidden }) => ({ label, value, hidden }));
@@ -68,9 +74,9 @@ export function SecretAskSheet({
     setSubmitting(true);
     setError(null);
     try {
-      await onSave(answer, remember);
-    } catch {
-      setError(t("Could not send answer"));
+      await onSave(answer, saveToVault);
+    } catch (cause) {
+      setError(secretAskErrorText(cause, t("Could not send answer")));
     } finally {
       setSubmitting(false);
     }
@@ -103,7 +109,7 @@ export function SecretAskSheet({
             disabled={incomplete}
             busy={submitting}
             fill={false}
-            label={remember ? t("Save") : t("Continue")}
+            label={saveToVault ? t("Save") : t("Continue")}
             onPress={() => void save()}
             prominence={incomplete ? "plain" : "primary"}
           />
@@ -132,15 +138,17 @@ export function SecretAskSheet({
             onEndEditing={endEditing}
             onSubmit={() => void save()}
           />
-          <View style={[styles.group, styles.row]}>
-            <Text style={styles.switchLabel}>{t("Save to Vault")}</Text>
-            <NativeSwitch
-              accessibilityLabel={t("Save to Vault")}
-              disabled={submitting || closing}
-              value={remember}
-              onValueChange={setRemember}
-            />
-          </View>
+          {canUseOnce ? (
+            <View style={[styles.group, styles.row]}>
+              <Text style={styles.switchLabel}>{t("Save to Vault")}</Text>
+              <NativeSwitch
+                accessibilityLabel={t("Save to Vault")}
+                disabled={submitting || closing}
+                value={remember}
+                onValueChange={setRemember}
+              />
+            </View>
+          ) : null}
           {error ? <Text style={styles.error}>{error}</Text> : null}
         </ScrollView>
       </View>

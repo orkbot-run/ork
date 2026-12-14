@@ -36,12 +36,21 @@ export function mountMailMcpHttpRoutes(app: Hono, deps: MailMcpHttpDeps) {
     }
 
     const tokenHash = hashMailMcpToken(rawToken);
-    const token = await runAsSystem("authenticate mail mcp bearer token", () =>
-      deps.prisma.mailMcpToken.findUnique({
+    const token = await runAsSystem("authenticate mail mcp bearer token", async () => {
+      const row = await deps.prisma.mailMcpToken.findUnique({
         where: { tokenHash },
         select: { id: true, spaceId: true, userId: true },
-      }),
-    );
+      });
+      if (!row) return null;
+      if (typeof deps.prisma.spaceMember?.findUnique === "function") {
+        const membership = await deps.prisma.spaceMember.findUnique({
+          where: { spaceId_userId: { spaceId: row.spaceId, userId: row.userId } },
+          select: { space: { select: { deletingAt: true } } },
+        });
+        if (!membership || membership.space.deletingAt !== null) return null;
+      }
+      return row;
+    });
     if (!token) {
       return c.json({ error: "Unauthorized" }, 401);
     }

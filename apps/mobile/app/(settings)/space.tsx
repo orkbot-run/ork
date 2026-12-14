@@ -29,6 +29,8 @@ export default function SpaceSettings() {
   const sideInsets = useSideInsets();
   const styles = useThemedStyles(createStyles);
   const [overrides, setOverrides] = useState<SpaceSetting[] | null>(null);
+  const [managedModels, setManagedModels] = useState(false);
+  const [hideSpaceVault, setHideSpaceVault] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -50,6 +52,16 @@ export default function SpaceSettings() {
         .catch((err: unknown) => {
           if (current) setLoadError(errorText(err, t("Something went wrong. Try again.")));
         });
+      void Promise.resolve(rpc("models/workspacePolicy"))
+        .then((policy) => {
+          if (current) setManagedModels(policy?.managed === true);
+        })
+        .catch(() => undefined);
+      void Promise.resolve(rpc("organizationVault/context"))
+        .then((ctx) => {
+          if (current) setHideSpaceVault(ctx?.kind === "shared" || ctx?.kind === "unverified");
+        })
+        .catch(() => undefined);
       return () => {
         current = false;
       };
@@ -140,10 +152,10 @@ export default function SpaceSettings() {
           </Text>
         ) : null}
         <SettingsGroup accessibilityLabel={t("Customize")} label={t("Customize")}>
-          {row("models", t("Models"))}
+          {!managedModels ? row("models", t("Models")) : null}
           {row("voice", t("Voice"))}
           {row("confirmations", t("Approvals"))}
-          {row("credentials", t("Vault"))}
+          {!hideSpaceVault ? row("credentials", t("Vault")) : null}
         </SettingsGroup>
         {overrides?.includes("confirmations") ? (
           <SettingsGroup>

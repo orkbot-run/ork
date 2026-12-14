@@ -64,6 +64,7 @@ export const MessageView = memo(function MessageView({
   artifactTarget,
   canAnswer,
   canDismiss,
+  canUseOnce = true,
   message,
   mentions,
   pages,
@@ -100,6 +101,7 @@ export const MessageView = memo(function MessageView({
   artifactTarget: ArtifactTarget;
   canAnswer: boolean;
   canDismiss: boolean;
+  canUseOnce?: boolean;
   message: ThreadMessage;
   /** Bots this reply announces, named inline in its text. */
   mentions?: readonly ChildBotBlock[];
@@ -664,6 +666,7 @@ export const MessageView = memo(function MessageView({
                   block={block}
                   canAnswer={canAnswer}
                   canDismiss={canDismiss}
+                  canUseOnce={canUseOnce}
                   onAnswer={(text, fields, remember) =>
                     onAnswer(message, text, fields, undefined, remember)
                   }

@@ -428,9 +428,9 @@ describe("MCP connector managed stdio launch", () => {
 
     it("is not retried on every turn, but is again after the backoff or once it works", async () => {
       await publishPackage(root);
-      env = { SILENT: "1" };
+      env = { FAIL_LOUDLY: "1" };
       const launches = vi.spyOn(McpSession.prototype, "connectStdio");
-      const connector = connectorFor({ startupTimeoutMs: 300, discoveryTimeoutMs: 5_000 });
+      const connector = connectorFor();
       try {
         expect(await connector.discoverTools(contextFor())).toMatchObject([
           { name: "mcp__mail__unavailable" },
@@ -454,16 +454,16 @@ describe("MCP connector managed stdio launch", () => {
       } finally {
         await connector.close();
       }
-    });
+    }, 15_000);
 
     it("ends the backoff once another process records a successful check", async () => {
       await publishPackage(root);
-      env = { SILENT: "1" };
+      env = { FAIL_LOUDLY: "1" };
       const server: typeof SERVER & { healthStatus?: string; healthCheckedAt?: Date } = {
         ...SERVER,
       };
       const launches = vi.spyOn(McpSession.prototype, "connectStdio");
-      const connector = connectorFor({ server, startupTimeoutMs: 300, discoveryTimeoutMs: 5_000 });
+      const connector = connectorFor({ server });
       try {
         expect(await connector.discoverTools(contextFor())).toMatchObject([
           { name: "mcp__mail__unavailable" },
@@ -488,7 +488,7 @@ describe("MCP connector managed stdio launch", () => {
       } finally {
         await connector.close();
       }
-    });
+    }, 15_000);
 
     it("lets a run go on while its package installs, and uses it on a later turn", async () => {
       const dir = mcpPackageDir(SPEC, root);

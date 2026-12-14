@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import orkIcon from "../../public/icon-192.png?inline";
+import orkIcon from "../assets/icon-192.png?inline";
 
 /** A whole-page wait for startup and navigation between workspaces. */
 export function PageLoading(props: React.ComponentPropsWithoutRef<"div">) {

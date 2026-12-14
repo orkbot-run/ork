@@ -12,7 +12,7 @@ import {
   UNSUPPORTED_MEETING_LINK,
 } from "@orkbot/contracts";
 import type { MeetingSession, Prisma, PrismaClient } from "@orkbot/db";
-import { isUniqueViolation, runAsSystem } from "@orkbot/db";
+import { canManageWorkspace, isSharedSpace, isUniqueViolation, runAsSystem } from "@orkbot/db";
 import { getLogger } from "@orkbot/logging";
 import { notificationIdentity } from "./notification-identity.js";
 
@@ -40,11 +40,11 @@ export interface MeetingDeps {
   meetings?: MeetingConnection | null;
 }
 
-type MeetingActor = Pick<Actor, "spaceId" | "userId">;
+type MeetingActor = Pick<Actor, "spaceId" | "userId" | "sharedWorkspace" | "workspaceRole">;
 
 export class MeetingError extends Error {
   constructor(
-    readonly code: "NOT_FOUND" | "BAD_REQUEST" | "CONFLICT",
+    readonly code: "NOT_FOUND" | "BAD_REQUEST" | "CONFLICT" | "FORBIDDEN",
     message: string,
   ) {
     super(message);
@@ -95,8 +95,16 @@ export function summarizeMeeting(
   });
 }
 
-function meetingScope(actor: MeetingActor) {
-  return { spaceId: actor.spaceId, userId: actor.userId, deleteRequestedAt: null };
+function meetingScope(actor: MeetingActor, shared = Boolean(actor.sharedWorkspace)) {
+  return {
+    spaceId: actor.spaceId,
+    ...(shared ? {} : { userId: actor.userId }),
+    deleteRequestedAt: null,
+  };
+}
+
+async function resolveMeetingSharedWorkspace(deps: MeetingDeps, actor: MeetingActor) {
+  return actor.sharedWorkspace ?? (await isSharedSpace(deps.prisma, actor.spaceId));
 }
 
 async function enqueue(deps: MeetingDeps, meetingId: string, at: Date, keepExisting = false) {
@@ -116,9 +124,10 @@ export async function createMeeting(
   if (!input.confirmed) throw new MeetingError("BAD_REQUEST", "Confirm permission to record.");
   const link = parseMeetingLink(input.url);
   if (!link) throw new MeetingError("BAD_REQUEST", UNSUPPORTED_MEETING_LINK);
+  const shared = await resolveMeetingSharedWorkspace(deps, actor);
   const existing = () =>
     deps.prisma.meetingSession.findFirst({
-      where: { ...meetingScope(actor), id, botId: input.botId },
+      where: { ...meetingScope(actor, shared), id, botId: input.botId },
     });
   const previous = await existing();
   if (previous) return summarizeMeeting(previous);
@@ -136,7 +145,12 @@ export async function createMeeting(
   const row = await deps.prisma
     .$transaction(async (tx) => {
       const bot = await tx.bot.findFirst({
-        where: { id: input.botId, spaceId: actor.spaceId, userId: actor.userId, archivedAt: null },
+        where: {
+          id: input.botId,
+          spaceId: actor.spaceId,
+          ...(shared ? {} : { userId: actor.userId }),
+          archivedAt: null,
+        },
         select: { id: true },
       });
       if (!bot) throw new MeetingError("NOT_FOUND", "Bot not found.");
@@ -184,8 +198,9 @@ export async function createMeeting(
 
 export async function listMeetings(deps: MeetingDeps, actor: MeetingActor, botId: string) {
   enabled(deps, actor.spaceId);
+  const shared = await resolveMeetingSharedWorkspace(deps, actor);
   const rows = await deps.prisma.meetingSession.findMany({
-    where: { ...meetingScope(actor), botId },
+    where: { ...meetingScope(actor, shared), botId },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: 40,
     omit: { url: true, transcript: true },
@@ -200,8 +215,9 @@ export async function getMeeting(
   botId?: string,
 ) {
   enabled(deps, actor.spaceId);
+  const shared = await resolveMeetingSharedWorkspace(deps, actor);
   const row = await deps.prisma.meetingSession.findFirst({
-    where: { ...meetingScope(actor), id: meetingId, ...(botId ? { botId } : {}) },
+    where: { ...meetingScope(actor, shared), id: meetingId, ...(botId ? { botId } : {}) },
     omit: { url: true },
   });
   if (!row) throw new MeetingError("NOT_FOUND", "Meeting not found.");
@@ -218,14 +234,19 @@ export async function requestMeetingChange(
   action: "leave" | "delete",
 ) {
   const now = new Date();
+  const shared = await resolveMeetingSharedWorkspace(deps, actor);
+  const scope = meetingScope(actor, shared);
   const existing = await deps.prisma.meetingSession.findFirst({
-    where: { ...meetingScope(actor), id: meetingId },
-    select: { id: true, status: true },
+    where: { ...scope, id: meetingId },
+    select: { id: true, status: true, userId: true },
   });
   if (!existing) throw new MeetingError("NOT_FOUND", "Meeting not found.");
+  if (shared && !canManageWorkspace(actor) && existing.userId !== actor.userId) {
+    throw new MeetingError("FORBIDDEN", "Only workspace admins can manage workspace resources.");
+  }
   if (action === "leave" && INACTIVE.includes(existing.status)) return;
   const changed = await deps.prisma.meetingSession.updateMany({
-    where: { ...meetingScope(actor), id: meetingId },
+    where: { ...scope, id: meetingId },
     data: {
       ...(action === "delete"
         ? { deleteRequestedAt: now, title: "", url: null, transcript: null }

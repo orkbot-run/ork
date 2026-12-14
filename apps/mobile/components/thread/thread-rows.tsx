@@ -5,9 +5,11 @@
 import type { ThreadItem } from "@orkbot/core";
 import {
   answerableAskMessageIds,
+  channelMessageSender,
   dismissableAskMessageIds,
   groupVoiceChats,
   memberName,
+  runOwnedAskMessageIds,
   timeSeparatorIds,
   unreadDividerMessageId,
   voiceChatHoldsMessage,
@@ -83,6 +85,8 @@ export function useThreadRows({
   readSeq,
   markedUnreadMessageId,
   highlightedMessageId,
+  sharedWorkspace = false,
+  canManageWorkspace = true,
 }: {
   snap: MobileSnapshot | null;
   userId: string;
@@ -103,11 +107,28 @@ export function useThreadRows({
   readSeq: number | null;
   markedUnreadMessageId?: string;
   highlightedMessageId: string | null;
+  sharedWorkspace?: boolean;
+  canManageWorkspace?: boolean;
 }) {
   const { t, locale } = useI18n();
   const { showBotSenderName, reactionView, exchanges, visibleMessages } = transcript;
-  const answerableAskIds = useMemo(() => answerableAskMessageIds(snap, userId), [snap, userId]);
-  const dismissableAskIds = useMemo(() => dismissableAskMessageIds(snap, userId), [snap, userId]);
+  const answerableAskIds = useMemo(
+    () =>
+      answerableAskMessageIds(snap, userId, {
+        sharedWorkspace,
+        canManageSharedCredentials: sharedWorkspace && canManageWorkspace,
+        canManageWorkspace,
+      }),
+    [snap, userId, sharedWorkspace, canManageWorkspace],
+  );
+  const dismissableAskIds = useMemo(
+    () =>
+      dismissableAskMessageIds(snap, userId, {
+        canManageSharedCredentials: sharedWorkspace && canManageWorkspace,
+      }),
+    [snap, userId, sharedWorkspace, canManageWorkspace],
+  );
+  const runOwnedAskIds = useMemo(() => runOwnedAskMessageIds(snap, userId), [snap, userId]);
   const separatorIds = useMemo(() => timeSeparatorIds(visibleMessages), [visibleMessages]);
   const unreadDividerId = useMemo(
     () => unreadDividerMessageId(visibleMessages, readSeq, snap?.olderCursor ?? null),
@@ -128,7 +149,14 @@ export function useThreadRows({
       const replyBotId = message.replyPreview?.botId ?? parent?.botId;
       const replyAuthor =
         (message.replyPreview?.role ?? parent?.role) === "user"
-          ? t("You")
+          ? ((parent ? channelMessageSender(parent.blocks) : undefined) ??
+            (sharedWorkspace &&
+            ((parent?.senderUserId && parent.senderUserId !== userId) ||
+              (!parent && message.replyPreview?.senderName))
+              ? parent?.senderName?.trim() ||
+                message.replyPreview?.senderName?.trim() ||
+                t("Teammate")
+              : t("You")))
           : (memberName(snap?.members, replyBotId) ??
             mentionBots.find((bot) => bot.id === replyBotId)?.name ??
             displayName ??
@@ -162,6 +190,7 @@ export function useThreadRows({
           onCall={onCall}
           canAnswer={!readOnly && answerableAskIds.has(message.id)}
           canDismiss={dismissableAskIds.has(message.id)}
+          canUseOnce={runOwnedAskIds.has(message.id)}
           highlighted={highlightedMessageId === message.id}
           separator={separatorIds.has(message.id)}
           headerAdjacent={threadHeaderFloats() && message.id === visibleMessages[0]?.id}
@@ -211,6 +240,9 @@ export function useThreadRows({
       onCall,
       answerableAskIds,
       dismissableAskIds,
+      runOwnedAskIds,
+      sharedWorkspace,
+      userId,
       highlightedMessageId,
       separatorIds,
       visibleMessages[0]?.id,

@@ -1275,11 +1275,14 @@ fn managed_stack(
     let stacks = state.stack.lock().ok()?;
     let stack = stacks.snapshot();
     if setup.mode != settings::InstanceMode::New
-        || setup.workspace.is_some()
+        || setup
+            .workspace
+            .as_ref()
+            .is_some_and(|target| !stack.owns_workspace(target))
         || setup.account.as_deref() != stacks.owner()
         || !stacks.is_selected(&stack)
         || setup.server_url.origin() != stack.web_url().origin()
-        || document.origin.origin() != stack.web_url().origin()
+        || document_server_origin(&state, document).origin() != stack.web_url().origin()
     {
         return None;
     }
@@ -1493,19 +1496,38 @@ async fn request_computer_access(
         if screen.request_permissions().await.unwrap_or(false) {
             let paired = async {
                 let origin = stack.web_url();
-                if origin.origin() != document.origin.origin() {
+                let server_origin = document_server_origin(&state, document);
+                if origin.origin() != server_origin.origin() {
                     return Err("This local server is no longer active.".into());
                 }
-                let window = app
-                    .get_webview_window(&document.label)
-                    .ok_or("Local computer unavailable.")?;
-                let cookies = server_session_cookies(&window, &document.origin).await?;
-                if !managed_stack_is_current(app, document, &stack)
-                    || host.intent(&owner) != Some(intent)
-                {
-                    return Err("Local computer consent changed.".into());
+                if state.transport.selected(&document.label).is_some() {
+                    let token = state
+                        .transport
+                        .captured_session(&document.label, &document.id)?
+                        .map(|(_, token)| token)
+                        .ok_or_else(|| {
+                            "Sign in again to grant local computer access.".to_string()
+                        })?;
+                    if !managed_stack_is_current(app, document, &stack)
+                        || host.intent(&owner) != Some(intent)
+                    {
+                        return Err("Local computer consent changed.".into());
+                    }
+                    host.pair_device(origin, host_device::SessionAuth::Bearer(&token))
+                        .await
+                } else {
+                    let window = app
+                        .get_webview_window(&document.label)
+                        .ok_or("Local computer unavailable.")?;
+                    let cookies = server_session_cookies(&window, &server_origin).await?;
+                    if !managed_stack_is_current(app, document, &stack)
+                        || host.intent(&owner) != Some(intent)
+                    {
+                        return Err("Local computer consent changed.".into());
+                    }
+                    host.pair_device(origin, host_device::SessionAuth::Cookie(&cookies))
+                        .await
                 }
-                host.pair_device(origin, &cookies).await
             }
             .await;
             if let Err(error) = paired {
@@ -2667,6 +2689,7 @@ struct SetupState {
     server_url: Option<String>,
     mode: settings::InstanceMode,
     startup: Startup,
+    locale: String,
     pending_server: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pending_workspace: Option<server_link::WorkspaceLink>,
@@ -2739,6 +2762,11 @@ fn setup_state<R: tauri::Runtime>(
             .lock()
             .map_err(|_| "Desktop state unavailable.")?
             .clone(),
+        locale: window
+            .app_handle()
+            .try_state::<Mutex<locale::Locale>>()
+            .and_then(|locale| locale.lock().ok().map(|guard| guard.tag().to_owned()))
+            .unwrap_or_else(|| "en".to_owned()),
         initializing_server: state
             .initialization
             .lock()
@@ -3783,13 +3811,17 @@ fn refresh_menu(app: &tauri::AppHandle) -> tauri::Result<()> {
 }
 
 fn set_locale(app: &tauri::AppHandle, raw: &str) -> Result<(), String> {
-    let changed = app
-        .state::<Mutex<locale::Locale>>()
-        .lock()
-        .map_err(|_| "Desktop language unavailable.")?
-        .set(raw)?;
+    let (changed, tag) = {
+        let locale = app.state::<Mutex<locale::Locale>>();
+        let mut guard = locale.lock().map_err(|_| "Desktop language unavailable.")?;
+        let changed = guard.set(raw)?;
+        (changed, guard.tag().to_owned())
+    };
     if changed {
         refresh_menu(app).map_err(|_| "Could not update native menus.")?;
+        if let Some(window) = app.get_webview_window("setup") {
+            let _ = window.emit("desktop-locale-changed", tag);
+        }
     }
     Ok(())
 }
@@ -4267,7 +4299,6 @@ fn menu_event(app: &tauri::AppHandle, action: menu::MenuAction) {
         MenuAction::ChangeServer => {
             let state = app.state::<DesktopState>();
             cancel_restore(&state);
-            state.deactivate_stack();
             update_startup(app, Startup::idle());
             let _ = show_setup(app);
             if let Some(window) = app.get_webview_window("setup") {
@@ -4518,8 +4549,13 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            #[cfg(target_os = "macos")]
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "setup" && focus_active(window.app_handle()) {
+                    api.prevent_close();
+                    let _ = window.hide();
+                    return;
+                }
+                #[cfg(target_os = "macos")]
                 if let Some(state) = window.app_handle().try_state::<DesktopState>() {
                     if state
                         .active_window
@@ -4563,6 +4599,9 @@ fn main() {
             if matches!(event, tauri::WindowEvent::Destroyed) {
                 cancel_native_document(window.app_handle(), window.label());
                 if let Some(state) = window.app_handle().try_state::<DesktopState>() {
+                    if window.label() == "setup" {
+                        state.setup_ready.store(false, Ordering::SeqCst);
+                    }
                     state.sessions.remove(window.label());
                     let active = state.active_window.lock().ok();
                     if active.as_ref().and_then(|label| label.as_deref()) == Some(window.label()) {
@@ -5310,7 +5349,7 @@ mod tests {
             &setup,
             request("setup_state", local),
             Ok(
-                serde_json::json!({"serverUrl": null, "mode": "existing", "startup": {"phase": "idle"}, "pendingServer": null}),
+                serde_json::json!({"serverUrl": null, "mode": "existing", "startup": {"phase": "idle"}, "pendingServer": null, "locale": "en"}),
             ),
         );
         for command in [

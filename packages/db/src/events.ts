@@ -84,6 +84,7 @@ import { retireSuccessfulOneShot } from "./routine-lifecycle.js";
 import { deleteRunSecretsInTransaction } from "./run-secrets.js";
 import { isRunResponse, readRunTimingFields } from "./run-timing.js";
 import { RUN_TURN_CHECKPOINT_KIND } from "./run-turn-checkpoint.js";
+import { isSharedSpace } from "./scope.js";
 import { recordSecurityEvent } from "./security-events.js";
 import { lockSpaceForWork } from "./spaces.js";
 import { THREAD_LOCK_TRANSACTION_OPTIONS } from "./transaction-options.js";
@@ -103,6 +104,13 @@ export class OutgoingDraftAnswerError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "OutgoingDraftAnswerError";
+  }
+}
+
+export class ForbiddenRunInputAnswerError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ForbiddenRunInputAnswerError";
   }
 }
 
@@ -954,10 +962,34 @@ async function findPendingAsk(
   return null;
 }
 
+async function isWorkspaceAdminInTransaction(
+  tx: Prisma.TransactionClient,
+  spaceId: string,
+  userId: string,
+): Promise<boolean> {
+  const delegate = (
+    tx as unknown as {
+      spaceMember?: {
+        findUnique?: (args: {
+          where: { spaceId_userId: { spaceId: string; userId: string } };
+          select: { role: true };
+        }) => Promise<{ role: string } | null>;
+      };
+    }
+  ).spaceMember;
+  if (typeof delegate?.findUnique !== "function") return false;
+  const member = await delegate.findUnique({
+    where: { spaceId_userId: { spaceId, userId } },
+    select: { role: true },
+  });
+  return member?.role === "admin" || member?.role === "owner";
+}
+
 async function commitAnswerRunInput(
   tx: Prisma.TransactionClient,
   input: AnswerRunInput,
   runSecretWriter?: RunSecretWriter,
+  sharedSpace = false,
 ): Promise<{
   threadId: string;
   seq: number;
@@ -1003,9 +1035,24 @@ async function commitAnswerRunInput(
   const choiceAsk = !approvalAsk && !secretAsk && Boolean(pendingAsk.actions?.length);
   const selectedChoice = choiceAsk ? resolveAskChoice(input.answer, pendingAsk.actions) : undefined;
   const dismissed = Boolean(input.dismiss);
-  // Only the run's user can turn down a secret request; every other card needs an answer.
-  if (dismissed && (!secretAsk || run.userId !== input.answeredByUserId || input.answer))
-    return null;
+  const sameUser = run.userId === input.answeredByUserId;
+  // In shared workspaces, an administrator can turn down or supply a shared organization credential
+  // requested during a member's run; personal runs and one-time codes belong strictly to the run's user.
+  if (dismissed && (!secretAsk || input.answer)) return null;
+  if (
+    dismissed &&
+    !sameUser &&
+    !(
+      sharedSpace &&
+      Boolean(pendingAsk.credential) &&
+      !pendingAsk.oneTimeCode &&
+      (await isWorkspaceAdminInTransaction(tx, input.spaceId, input.answeredByUserId))
+    )
+  ) {
+    throw new ForbiddenRunInputAnswerError(
+      "Only the run owner or an organization administrator can dismiss this credential request.",
+    );
+  }
   const secretRequest = {
     runId: input.runId,
     spaceId: input.spaceId,
@@ -1018,12 +1065,19 @@ async function commitAnswerRunInput(
   )
     return null;
   if (secretAsk && !dismissed && !runSecretWriter) return null;
-  if (
-    secretAsk &&
-    (pendingAsk.credential || pendingAsk.oneTimeCode) &&
-    run.userId !== input.answeredByUserId
-  )
-    return null;
+  const sharedCredentialAnswer =
+    !dismissed &&
+    sharedSpace &&
+    Boolean(pendingAsk.credential) &&
+    !pendingAsk.oneTimeCode &&
+    input.remember !== false;
+  if (secretAsk && !dismissed && !sameUser && !sharedCredentialAnswer) {
+    throw new ForbiddenRunInputAnswerError(
+      pendingAsk.oneTimeCode
+        ? "One-time verification codes can only be submitted by the person running the task."
+        : "Only the run owner or an organization administrator can supply this credential.",
+    );
+  }
   // A code is answered as the page will take it; anything that is not a code is not stored.
   const code =
     secretAsk && !dismissed && pendingAsk.oneTimeCode
@@ -1076,7 +1130,11 @@ async function commitAnswerRunInput(
     });
     if (!approvalEffect) return null;
     if (pendingAsk.outgoingDraft) {
-      if (run.userId !== input.answeredByUserId) return null;
+      if (!sharedSpace && run.userId !== input.answeredByUserId) {
+        throw new ForbiddenRunInputAnswerError(
+          "Only the person running this task can review or send this draft.",
+        );
+      }
       if (approvalAnswer === "allow") {
         const shown = pendingAsk.outgoingDraft;
         // A draft can be approved only by the form that displays its current review.
@@ -1133,11 +1191,20 @@ async function commitAnswerRunInput(
     if (input.answer === "always" && !canSaveApprovalRule(approvalEffect, pendingAsk, run.trigger))
       return null;
     if (pendingAsk.instructionUpdate) {
+      const canApproveInstructionUpdate = sharedSpace
+        ? await isWorkspaceAdminInTransaction(tx, input.spaceId, input.answeredByUserId)
+        : run.userId === input.answeredByUserId;
+      if (!canApproveInstructionUpdate) {
+        throw new ForbiddenRunInputAnswerError(
+          sharedSpace
+            ? "Only workspace admins can approve instruction updates."
+            : "Only the person running this task can approve instruction updates.",
+        );
+      }
       if (
         approvalEffect.kind !== "update_bot" ||
         pendingAsk.instructionUpdate.botId !== run.botId ||
-        (approvalAnswer !== "allow" && approvalAnswer !== "deny") ||
-        run.userId !== input.answeredByUserId
+        (approvalAnswer !== "allow" && approvalAnswer !== "deny")
       )
         return null;
     }
@@ -1346,10 +1413,11 @@ export async function answerRunInput(
   realtime?: RealtimeFanout,
   runSecretWriter?: RunSecretWriter,
 ): Promise<boolean | "review-recipient"> {
+  const sharedSpace = await isSharedSpace(prisma, input.spaceId);
   const commit = (writer = runSecretWriter) =>
     prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       await lockSpaceForWork(tx, input.spaceId);
-      return commitAnswerRunInput(tx, input, writer);
+      return commitAnswerRunInput(tx, input, writer, sharedSpace);
     }, THREAD_LOCK_TRANSACTION_OPTIONS);
   // Unwrapping space keys can wait on the key manager; keep that wait outside the transaction.
   await contentEncryptionOf(prisma)?.ring.all(input.spaceId);

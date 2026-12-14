@@ -11,14 +11,8 @@ test("sidebar search opens from its icon and closes without moving chats mid-cli
   await signup(page, `sidebar-search-${Date.now()}@orkbot.test`, "password12", "Search Sample");
   await completeOnboarding(page);
   const sidebar = page.locator("aside").first();
-  const trigger = sidebar.getByTestId("sidebar-search-trigger");
   const search = sidebar.getByRole("textbox", { name: "Search", exact: true });
-  await expect(search).toHaveCount(0);
-  await captureScreenshot(page, testInfo, "sidebar-search-closed");
-
-  await trigger.click();
-  await expect(trigger).toHaveAttribute("aria-pressed", "true");
-  await expect(search).toBeFocused();
+  await expect(search).toBeVisible();
   await captureScreenshot(page, testInfo, "sidebar-search-open");
 
   // Leaving an empty field keeps the roster still, so a chat click lands.
@@ -39,18 +33,15 @@ test("sidebar search opens from its icon and closes without moving chats mid-cli
   }
   await captureScreenshot(page, testInfo, "sidebar-search-composing-escape");
   await search.press("Escape");
-  await expect(search).toHaveCount(0);
-  await expect(trigger).toHaveAttribute("aria-pressed", "false");
-
-  await trigger.click();
   await expect(search).toHaveValue("");
+
   await search.fill("kept");
-  await trigger.click();
-  await expect(search).toHaveCount(0);
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
 
   await page.getByRole("button", { name: "Activity", exact: true }).click();
-  await trigger.click();
   const runSearch = sidebar.getByRole("textbox", { name: "Search runs", exact: true });
+  await expect(runSearch).toBeVisible();
   await runSearch.fill("kept activity search");
   const originalRunSearch = (await runSearch.elementHandle())!;
   for (const composition of [{ isComposing: true }, { keyCode: 229 }]) {
@@ -59,9 +50,9 @@ test("sidebar search opens from its icon and closes without moving chats mid-cli
     expect(await originalRunSearch.evaluate((element) => element.isConnected)).toBe(true);
     await expect(runSearch).toHaveValue("kept activity search");
   }
-  // Escape clears the run search and closes it, as it does for the space search.
+  // Escape clears the run search while keeping the docked field ready.
   await runSearch.press("Escape");
-  await expect(runSearch).toHaveCount(0);
+  await expect(runSearch).toHaveValue("");
 });
 
 test("a failed space search says so instead of No results", async ({ page }, testInfo) => {
@@ -77,7 +68,6 @@ test("a failed space search says so instead of No results", async ({ page }, tes
     failSearch ? route.fulfill({ status: 502 }) : route.fallback(),
   );
   const sidebar = page.locator("aside").first();
-  await sidebar.getByTestId("sidebar-search-trigger").click();
   const search = sidebar.getByRole("textbox", { name: "Search", exact: true });
   await search.fill("quarterly notes");
 

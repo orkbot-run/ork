@@ -325,7 +325,8 @@ export function SidebarRoster({
                     ? compactStatusLabel
                     : (workStatusLabel ??
                       (item.kind === "bot"
-                        ? item.chat.preview || (item.chat.status !== "idle" ? item.chat.status : "")
+                        ? item.chat.preview ||
+                          (compactRosterStatusLabel(item.chat.status, activity) ?? "")
                         : item.chat.preview ||
                           item.chat.members.map((member) => member.name).join(", ")));
                   const rowDropTarget: RosterDropTarget | null =

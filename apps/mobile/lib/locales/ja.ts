@@ -1803,6 +1803,11 @@ export const JA_MESSAGES: Record<string, string> = {
   "Send check passed.": "送信チェックに合格しました。",
   "Send failed: {error}": "送信エラー: {error}",
   Error: "エラー",
+  "Only organization administrators can manage the organization vault.":
+    "組織の保管庫を管理できるのは組織の管理者のみです。",
+  "Only workspace admins can perform this action.":
+    "この操作を実行できるのはワークスペースの管理者のみです。",
+  Teammate: "チームメイト",
 };
 
 export const PEER_MESSAGE_FORMS = { other: "{peer}とのメッセージ{count}件" };

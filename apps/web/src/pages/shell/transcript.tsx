@@ -111,6 +111,7 @@ export const Transcript = memo(function Transcript({
   loadingOlder,
   answerableAskIds,
   dismissableAskIds,
+  runOwnedAskIds,
   running,
   workingBots,
   userBubble,
@@ -161,6 +162,7 @@ export const Transcript = memo(function Transcript({
   loadingOlder: boolean;
   answerableAskIds: Set<string>;
   dismissableAskIds: Set<string>;
+  runOwnedAskIds?: ReadonlySet<string>;
   running: boolean;
   workingBots: GroupAvatarMember[];
   /** Your bubbles take the bot's color in its own chat. */
@@ -867,6 +869,7 @@ export const Transcript = memo(function Transcript({
                         isPageSuperseded={pageView.isSuperseded}
                         canAnswer={answerableAskIds.has(message.id)}
                         canDismiss={dismissableAskIds.has(message.id)}
+                        canUseOnce={runOwnedAskIds ? runOwnedAskIds.has(message.id) : true}
                         onOpenBot={onOpenBot}
                         onOpenPeerMessages={onOpenPeerMessages}
                         peerExchange={exchanges.lines.get(message.id)}

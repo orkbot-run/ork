@@ -408,3 +408,27 @@ it("restores Traditional Chinese after saving the language choice", async () => 
     ZH_TW_MESSAGES["Delete {name}?"]?.replace("{name}", "Scout"),
   );
 });
+
+it("negotiates the first supported mobile device language across getLocales()", async () => {
+  const { getLocales } = await import("expo-localization");
+  vi.mocked(getLocales).mockReturnValueOnce([
+    { languageTag: "cs-CZ" },
+    { languageTag: "pl-PL" },
+    { languageTag: "en-US" },
+  ] as unknown as ReturnType<typeof getLocales>);
+  const { deviceLanguage } = await import("./i18n");
+  await expect(deviceLanguage()).resolves.toBe("pl-PL");
+});
+
+it("does not overwrite a web-only server locale with en when mobile lacks an explicit choice", async () => {
+  const { getItemAsync } = await import("expo-secure-store");
+  vi.mocked(getItemAsync).mockResolvedValue(null);
+  const { bootstrapI18n, shouldSyncAccountLocale, setUiLocale } = await import("./i18n");
+  await bootstrapI18n();
+  expect(shouldSyncAccountLocale(null)).toBe(true);
+  expect(shouldSyncAccountLocale("fr")).toBe(false);
+  expect(shouldSyncAccountLocale("ko")).toBe(false);
+  expect(shouldSyncAccountLocale("pl")).toBe(true);
+  await setUiLocale("en");
+  expect(shouldSyncAccountLocale("fr")).toBe(true);
+});

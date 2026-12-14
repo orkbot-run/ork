@@ -343,6 +343,43 @@ describe("request_secret for a one-time code", () => {
     expect(run.asked).toEqual([]);
   });
 
+  it("refuses mixed oneTimeCode and connectionId without creating a card", async () => {
+    const run = world();
+    const [result] = await run.attempt([
+      {
+        name: "request_secret",
+        args: {
+          label: "Directus API Token",
+          purpose: "api_key",
+          oneTimeCode: { origin: ORIGIN },
+          connectionId: "0",
+        },
+      },
+    ]);
+    expect(result).toMatchObject({
+      error: expect.stringContaining("Pass only one of credential, connectionId, or oneTimeCode"),
+    });
+    expect(run.asked).toEqual([]);
+  });
+
+  it("refuses an unknown or inactive connectionId without creating a fake save card", async () => {
+    const run = world();
+    const [result] = await run.attempt([
+      {
+        name: "request_secret",
+        args: {
+          label: "Directus API Token",
+          purpose: "api_key",
+          connectionId: "0",
+        },
+      },
+    ]);
+    expect(result).toMatchObject({
+      error: expect.stringContaining("Unknown or inactive connectionId"),
+    });
+    expect(run.asked).toEqual([]);
+  });
+
   it("tells the bot to ask again when the answered code cannot be read, then shows a new card", async () => {
     const run = world();
     await run.attempt([requestCode()]);

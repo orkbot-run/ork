@@ -9,6 +9,7 @@ import {
   AVAILABILITY_SELECT,
   availableInSpace,
   canManageWorkspace,
+  isSharedSpace,
   isUniqueViolation,
   itemSecretSpace,
   runAsSystem,
@@ -313,6 +314,9 @@ type OwnedItem = AccountItem & { row: Joined & { id: string } };
 
 /** The actor's own items in every space, read by owner since most live outside this space. */
 async function ownItems(tx: Prisma.TransactionClient, actor: Actor): Promise<OwnedItem[]> {
+  if (actor.sharedWorkspace || (await itemSecretSpace(tx, actor.spaceId, true)) !== null) {
+    return [];
+  }
   return runAsSystemInTransaction(tx, "owner's items across their spaces", async () => {
     const include = { availableIn: AVAILABILITY_SELECT };
     const [skills, servers, installs] = await Promise.all([
@@ -332,6 +336,15 @@ async function ownItems(tx: Prisma.TransactionClient, actor: Actor): Promise<Own
         orderBy: { name: "asc" },
       }),
     ]);
+    const isolatedSpaces = new Set<string>();
+    for (const spaceId of new Set([...installs, ...servers, ...skills].map((row) => row.spaceId))) {
+      if (
+        (await itemSecretSpace(tx, spaceId, true)) !== null ||
+        (await isSharedSpace(tx as PrismaClient, spaceId))
+      ) {
+        isolatedSpaces.add(spaceId);
+      }
+    }
     const item = (
       kind: AvailabilityKind,
       row: Joined & { id: string; name: string } & {
@@ -345,9 +358,13 @@ async function ownItems(tx: Prisma.TransactionClient, actor: Actor): Promise<Own
       row,
     });
     return [
-      ...installs.map((row) => item("install", row)),
-      ...servers.map((row) => item("mcpServer", row)),
-      ...skills.map((row) => item("skill", row)),
+      ...installs
+        .filter((row) => !isolatedSpaces.has(row.spaceId))
+        .map((row) => item("install", row)),
+      ...servers
+        .filter((row) => !isolatedSpaces.has(row.spaceId))
+        .map((row) => item("mcpServer", row)),
+      ...skills.filter((row) => !isolatedSpaces.has(row.spaceId)).map((row) => item("skill", row)),
     ];
   });
 }
@@ -369,6 +386,18 @@ export async function chooseForSpace(
 ): Promise<void> {
   await prisma.$transaction(async (tx) => {
     await assertOwnSpaces(tx, actor, [input.spaceId]);
+    const visibility = await installVisibility(tx, actor);
+    if (
+      visibility.isolated ||
+      (await isSharedSpace(tx as PrismaClient, input.spaceId)) ||
+      (await runAsSystemInTransaction(
+        tx,
+        "check whether target space isolates integrations",
+        async () => (await itemSecretSpace(tx, input.spaceId, true)) !== null,
+      ))
+    ) {
+      throw new ORPCError("FORBIDDEN", { message: "Integrations are private to this workspace." });
+    }
     const memberships = await tx.spaceMember.findMany({
       where: { userId: actor.userId, space: { deletingAt: null } },
       select: { spaceId: true },

@@ -152,6 +152,88 @@ describe("dismissableAskMessageIds", () => {
     expect(dismissableAskMessageIds(null, "owner")).toEqual(new Set());
     expect(answerableAskMessageIds(snapshot).has("secret")).toBe(true);
   });
+
+  it("lets shared-workspace managers handle another member's reusable credential prompt, not OTPs or bare secrets", () => {
+    const snapshot = {
+      activeRuns: [{ id: "run-member", status: "waiting_input", userId: "member" }],
+      messages: [
+        {
+          id: "cred",
+          runId: "run-member",
+          blocks: [
+            {
+              kind: "ask",
+              input: "secret",
+              status: "pending",
+              credential: { auth: { type: "bearer" } },
+            },
+          ],
+        },
+        {
+          id: "otp",
+          runId: "run-member",
+          blocks: [
+            {
+              kind: "ask",
+              input: "secret",
+              status: "pending",
+              oneTimeCode: { origin: "https://example.test" },
+            },
+          ],
+        },
+        {
+          id: "bare",
+          runId: "run-member",
+          blocks: [{ kind: "ask", input: "secret", status: "pending" }],
+        },
+      ],
+    };
+    expect(
+      dismissableAskMessageIds(snapshot, "admin", { canManageSharedCredentials: false }),
+    ).toEqual(new Set());
+    expect(
+      dismissableAskMessageIds(snapshot, "admin", { canManageSharedCredentials: true }),
+    ).toEqual(new Set(["cred"]));
+    expect(
+      answerableAskMessageIds(snapshot, "admin", { canManageSharedCredentials: false }),
+    ).toEqual(new Set());
+    expect(
+      answerableAskMessageIds(snapshot, "admin", { canManageSharedCredentials: true }),
+    ).toEqual(new Set(["cred"]));
+  });
+
+  it("gates shared instruction updates on workspace admins while letting shared members answer drafts and forms", () => {
+    const snapshot = {
+      activeRuns: [{ id: "run-member", status: "waiting_input", userId: "member" }],
+      messages: [
+        {
+          id: "draft",
+          runId: "run-member",
+          blocks: [{ kind: "ask", status: "pending", outgoingDraft: { kind: "email" } }],
+        },
+        {
+          id: "instr",
+          runId: "run-member",
+          blocks: [{ kind: "ask", status: "pending", instructionUpdate: { botId: "bot-1" } }],
+        },
+      ],
+    };
+    expect(
+      answerableAskMessageIds(snapshot, "member", {
+        sharedWorkspace: true,
+        canManageWorkspace: false,
+      }),
+    ).toEqual(new Set(["draft"]));
+    expect(
+      answerableAskMessageIds(snapshot, "admin", {
+        sharedWorkspace: true,
+        canManageWorkspace: true,
+      }),
+    ).toEqual(new Set(["draft", "instr"]));
+    expect(answerableAskMessageIds(snapshot, "other", { sharedWorkspace: false })).toEqual(
+      new Set(),
+    );
+  });
 });
 
 it("allows pending MCP forms during running runs only for their owner", () => {

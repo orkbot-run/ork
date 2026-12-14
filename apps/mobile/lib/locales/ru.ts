@@ -1811,6 +1811,11 @@ export const RU_MESSAGES: Record<string, string> = {
   "Send check passed.": "Проверка отправки пройдена.",
   "Send failed: {error}": "Ошибка отправки: {error}",
   Error: "Ошибка",
+  "Only organization administrators can manage the organization vault.":
+    "Управлять хранилищем организации могут только администраторы организации.",
+  "Only workspace admins can perform this action.":
+    "Выполнить это действие могут только администраторы рабочего пространства.",
+  Teammate: "Коллега",
 };
 
 export const PEER_MESSAGE_FORMS: Partial<Record<Intl.LDMLPluralRule, string>> = {

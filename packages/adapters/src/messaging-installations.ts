@@ -8,7 +8,7 @@ import type {
 } from "@orkbot/adapter-kit";
 import type { Actor, MessagingInstallationSummary } from "@orkbot/contracts";
 import type { PrismaClient } from "@orkbot/db";
-import { IsolationError, runAsSystem } from "@orkbot/db";
+import { IsolationError, isSharedSpace, runAsSystem } from "@orkbot/db";
 import { getLogger } from "@orkbot/logging";
 import { credentialDigest } from "./credential-digest.js";
 import { installationSenderAddress } from "./installed-messaging-surface.js";
@@ -22,14 +22,20 @@ export class MessagingInstallations implements MessagingInstallationStore {
     private readonly cleanupJobs?: Pick<JobPublisher, "enqueue">,
   ) {}
 
-  /** Without a chosen bot, the workspace answers as the user's first bot in the current space. */
+  /** Without a chosen bot, the workspace answers as the first bot in the current space. */
   async start(actor: Actor, botId?: string): Promise<string> {
+    const shared = actor.sharedWorkspace ?? (await isSharedSpace(this.prisma, actor.spaceId));
     const bot = botId
       ? await this.prisma.bot.findFirst({
-          where: { id: botId, spaceId: actor.spaceId, userId: actor.userId, archivedAt: null },
+          where: {
+            id: botId,
+            spaceId: actor.spaceId,
+            ...(shared ? {} : { userId: actor.userId }),
+            archivedAt: null,
+          },
           select: { id: true, spaceId: true },
         })
-      : await this.defaultBot(actor);
+      : await this.defaultBot(actor, shared);
     if (!bot) throw new IsolationError("Bot not found");
     const state = randomBytes(32).toString("base64url");
     await runAsSystem("start messaging workspace installation", async () => {
@@ -50,10 +56,14 @@ export class MessagingInstallations implements MessagingInstallationStore {
     return this.provider.authorizeUrl(state);
   }
 
-  private defaultBot(actor: Actor) {
+  private defaultBot(actor: Actor, shared = false) {
     return runAsSystem("resolve default messaging bot", () =>
       this.prisma.bot.findFirst({
-        where: { spaceId: actor.spaceId, userId: actor.userId, archivedAt: null },
+        where: {
+          spaceId: actor.spaceId,
+          ...(shared ? {} : { userId: actor.userId }),
+          archivedAt: null,
+        },
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         select: { id: true, spaceId: true },
       }),
@@ -80,11 +90,12 @@ export class MessagingInstallations implements MessagingInstallationStore {
       });
       if (claimed.count !== 1) throw new Error("Authorization expired");
       // Membership and bot ownership can change while Slack is authorizing.
+      const shared = actor.sharedWorkspace ?? (await isSharedSpace(this.prisma, session.spaceId));
       const bot = await this.prisma.bot.findFirst({
         where: {
           id: session.botId,
           spaceId: session.spaceId,
-          userId: session.userId,
+          ...(shared ? {} : { userId: session.userId }),
           archivedAt: null,
         },
       });
@@ -100,7 +111,7 @@ export class MessagingInstallations implements MessagingInstallationStore {
       if (
         existing &&
         (existing.spaceId !== session.spaceId ||
-          existing.userId !== session.userId ||
+          (!shared && existing.userId !== session.userId) ||
           existing.botId !== session.botId)
       ) {
         throw new Error("Workspace is already connected");
@@ -128,7 +139,7 @@ export class MessagingInstallations implements MessagingInstallationStore {
             where: {
               id,
               spaceId: session.spaceId,
-              userId: session.userId,
+              ...(shared ? {} : { userId: session.userId }),
               botId: session.botId,
               ciphertext: previousCiphertext,
             },
@@ -136,6 +147,7 @@ export class MessagingInstallations implements MessagingInstallationStore {
               ciphertext: sealed.ciphertext,
               workspaceName: external.workspaceName,
               ownerAddress,
+              ...(shared ? { userId: session.userId } : {}),
             },
           });
           if (updated.count !== 1) throw new Error("Workspace connection changed; try again");
@@ -226,8 +238,13 @@ export class MessagingInstallations implements MessagingInstallationStore {
 
   async removeForBot(bot: { id: string; spaceId: string; userId: string }): Promise<void> {
     await runAsSystem("disconnect deleted bot messaging installations", async () => {
+      const shared = await isSharedSpace(this.prisma, bot.spaceId);
       const installations = await this.prisma.messagingInstallation.findMany({
-        where: { botId: bot.id, spaceId: bot.spaceId, userId: bot.userId },
+        where: {
+          botId: bot.id,
+          spaceId: bot.spaceId,
+          ...(shared ? {} : { userId: bot.userId }),
+        },
       });
       for (const installation of installations) await this.removeOwned(installation);
     });
@@ -327,9 +344,15 @@ export class MessagingInstallations implements MessagingInstallationStore {
   ) {
     const row = await this.prisma.messagingInstallation.findUnique({ where });
     if (!row) return null;
+    const shared = await isSharedSpace(this.prisma, row.spaceId);
     const [bot, member] = await Promise.all([
       this.prisma.bot.findFirst({
-        where: { id: row.botId, spaceId: row.spaceId, userId: row.userId, archivedAt: null },
+        where: {
+          id: row.botId,
+          spaceId: row.spaceId,
+          ...(shared ? {} : { userId: row.userId }),
+          archivedAt: null,
+        },
         select: { id: true },
       }),
       this.prisma.spaceMember.findFirst({

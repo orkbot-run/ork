@@ -11,6 +11,7 @@ import {
   allocateTicketNumber,
   ensureBoard,
   findTicket,
+  isSharedSpace,
   listTicketComments,
   toTicketCommentDto,
   toTicketDto,
@@ -48,9 +49,15 @@ async function ownBotInSpace(
   input: { spaceId: string; userId: string },
   botId: string,
 ) {
+  const shared = await isSharedSpace(deps.prisma, input.spaceId);
   return Boolean(
     await deps.prisma.bot.findFirst({
-      where: { id: botId, spaceId: input.spaceId, userId: input.userId, archivedAt: null },
+      where: {
+        id: botId,
+        spaceId: input.spaceId,
+        ...(shared ? {} : { userId: input.userId }),
+        archivedAt: null,
+      },
       select: { id: true },
     }),
   );

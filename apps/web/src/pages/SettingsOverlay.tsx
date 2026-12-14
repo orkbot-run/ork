@@ -62,6 +62,7 @@ export function SettingsOverlay({
   onTimezoneChange,
   onAccountImported,
   onImportAgent,
+  canManageWorkspace = true,
   billingEnabled = false,
   computerCapabilities,
   canConfigureAccountComputers = false,
@@ -89,6 +90,7 @@ export function SettingsOverlay({
   onTimezoneChange: (timezone: string) => Promise<void>;
   onAccountImported?: () => Promise<void>;
   onImportAgent?: () => void;
+  canManageWorkspace?: boolean;
   billingEnabled?: boolean;
   computerCapabilities?: ComputerCapabilities | null;
   canConfigureAccountComputers?: boolean;
@@ -634,6 +636,7 @@ export function SettingsOverlay({
                       config={memoryConfig}
                       onConfigChange={onMemoryConfigChange}
                       onBusyChange={setMemoryBusy}
+                      canManageWorkspace={canManageWorkspace}
                     />
                   ) : null}
                   {section === "voice" ? (

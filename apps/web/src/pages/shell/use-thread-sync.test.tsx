@@ -317,3 +317,126 @@ it("refreshes computer screen on computer status events in group chat for the ac
   expect(input.computerState.refreshComputerScreen).toHaveBeenCalledWith("bot-1");
   act(() => root.unmount());
 });
+
+it.each([
+  { inGroup: false, eventType: "run.waiting_input" as const },
+  { inGroup: false, eventType: "computer.takeover.requested" as const },
+  { inGroup: true, eventType: "run.waiting_input" as const },
+  { inGroup: true, eventType: "computer.takeover.requested" as const },
+])(
+  "invalidates the sidebar roster and thread snapshot on $eventType (group=$inGroup)",
+  async ({ inGroup, eventType }) => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    let onEventHandler:
+      | ((event: ProductEvent, initial: { threadId: string; cursor: number }) => void)
+      | undefined;
+    vi.mocked(runThreadSubscription).mockImplementationOnce(async (options) => {
+      onEventHandler = options.onEvent as typeof onEventHandler;
+    });
+    const get = vi.fn(
+      async () =>
+        ({
+          threadId: "thread-1",
+          botId: inGroup ? undefined : "bot-1",
+          groupId: inGroup ? "group-1" : undefined,
+          cursor: 1,
+          messages: [],
+          run: null,
+        }) as unknown as ThreadSnapshot,
+    );
+    const refreshBots = vi.fn(async () => {});
+    const input = syncInput({ inGroup, get, refreshBots, commitSnapshot: vi.fn() });
+    const root = createRoot(document.createElement("div"));
+    await act(async () =>
+      root.render(
+        createElement(() => {
+          useThreadSync(input);
+          return null;
+        }),
+      ),
+    );
+
+    onEventHandler?.(
+      {
+        id: "evt-1",
+        seq: 2,
+        type: eventType,
+        botId: "bot-1",
+        spaceId: "space-1",
+        threadId: "thread-1",
+        createdAt: new Date().toISOString(),
+        payload: {},
+      } as unknown as ProductEvent,
+      { threadId: "thread-1", cursor: 1 },
+    );
+    await flush();
+    expect(refreshBots).toHaveBeenCalledTimes(1);
+    expect(get).toHaveBeenCalledTimes(1);
+    act(() => root.unmount());
+  },
+);
+
+it("recovers a thread subscription halted by a transient 401 once an RPC response succeeds", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  try {
+    const actual = await vi.importActual<typeof import("@orkbot/core")>("@orkbot/core");
+    vi.mocked(runThreadSubscription).mockImplementation(actual.runThreadSubscription);
+    const get = vi.fn(
+      async () =>
+        ({
+          threadId: "thread-1",
+          botId: "bot-1",
+          cursor: 1,
+          messages: [],
+          run: null,
+        }) as unknown as ThreadSnapshot,
+    );
+    const subscribe = vi
+      .fn()
+      .mockRejectedValueOnce(Object.assign(new Error("Unauthorized"), { status: 401 }))
+      .mockImplementationOnce(async (_input, options: { signal: AbortSignal }) => ({
+        async *[Symbol.asyncIterator]() {
+          await new Promise<void>((resolve) => {
+            options.signal.addEventListener("abort", () => resolve(), { once: true });
+          });
+        },
+      }));
+    const input = syncInput({ inGroup: false, get, commitSnapshot: vi.fn() });
+    input.rpc = {
+      threads: {
+        get,
+        head: vi.fn(),
+        subscribe,
+      },
+    } as never;
+    const root = createRoot(document.createElement("div"));
+    await act(async () =>
+      root.render(
+        createElement(() => {
+          useThreadSync(input);
+          return null;
+        }),
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(subscribe).toHaveBeenCalledTimes(1);
+
+    // No polling while unauthenticated.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(subscribe).toHaveBeenCalledTimes(1);
+
+    // A healthy authenticated RPC wakes recovery after the 1s cooldown.
+    window.dispatchEvent(new Event("orkbot:rpc-authenticated-ok"));
+    await vi.advanceTimersByTimeAsync(999);
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(subscribe).toHaveBeenCalledTimes(2);
+
+    act(() => root.unmount());
+    await vi.advanceTimersByTimeAsync(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});

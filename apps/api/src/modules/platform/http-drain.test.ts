@@ -120,8 +120,7 @@ it("drains ordinary replies beyond two seconds while closing idle, SSE and upgra
   await expect.poll(() => idle.isClosed() && sse.isClosed() && upgraded.isClosed()).toBe(true);
   await delay(2_050);
   expect(ordinary.isClosed()).toBe(false);
-  ordinary.write("more");
-  ordinary.request("/new");
+  ordinary.write("moreGET /new HTTP/1.1\r\nHost: localhost\r\n\r\n");
   await ordinary.closed;
   await drained;
   expect(requests).toBe(1);

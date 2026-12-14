@@ -1760,6 +1760,10 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Send check passed.": "发信检查通过。",
   "Send failed: {error}": "发信失败：{error}",
   Error: "错误",
+  "Only organization administrators can manage the organization vault.":
+    "只有组织管理员才能管理组织保险库。",
+  "Only workspace admins can perform this action.": "只有工作区管理员才能执行此操作。",
+  Teammate: "团队成员",
 };
 
 export const PEER_MESSAGE_FORMS: Partial<Record<Intl.LDMLPluralRule, string>> = {

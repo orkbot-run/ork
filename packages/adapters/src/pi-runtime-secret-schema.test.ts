@@ -1,9 +1,13 @@
+import { validateToolArguments } from "@earendil-works/pi-ai/utils/validation";
 import { describe, expect, it } from "vitest";
 
 import { builtinAgentTools } from "./builtin-tools.js";
 import { parseConnectorToolArgs } from "./lazy-tool-catalog.js";
 import { jsonField, jsonSchemaParameters, parametersFor } from "./pi-runtime-tool-parameters.js";
-import { prepareRequestSecretArguments } from "./pi-runtime-tools.js";
+import {
+  prepareRequestSecretArguments,
+  prepareSecretRequestArguments,
+} from "./pi-runtime-tools.js";
 
 /**
  * The canonical schema must carry what the executor requires, so a hand-rolled
@@ -173,6 +177,221 @@ describe("request_secret parameters", () => {
     expect(wire.properties).toHaveProperty("credential");
     expect(wire.properties).toHaveProperty("connectionId");
     expect(wire.anyOf ?? wire.oneOf).toBeUndefined();
+  });
+
+  it("flattens credential.auth into a plain object without anyOf or const and describes destinations", () => {
+    const tool = toolNamed("request_secret");
+    const wire = JSON.parse(JSON.stringify(parametersFor(tool))) as {
+      properties: Record<string, Record<string, unknown>>;
+    };
+    const forbiddenKeys: string[] = [];
+    const visit = (node: unknown, path: string) => {
+      if (node == null || typeof node !== "object") return;
+      if (Array.isArray(node)) {
+        for (const [index, item] of node.entries()) {
+          visit(item, `${path}[${index}]`);
+        }
+        return;
+      }
+      for (const [key, value] of Object.entries(node)) {
+        if (key === "anyOf" || key === "oneOf" || key === "allOf" || key === "const") {
+          forbiddenKeys.push(`${path}.${key}`);
+        }
+        visit(value, `${path}.${key}`);
+      }
+    };
+    visit(wire, "$");
+    expect(forbiddenKeys).toEqual([]);
+
+    expect(wire.properties.purpose?.description).toContain("never oneTimeCode");
+    expect(wire.properties.credential?.description).toEqual(expect.stringMatching(/\S/));
+    expect(wire.properties.connectionId?.description).toEqual(expect.stringMatching(/\S/));
+    expect(wire.properties.oneTimeCode?.description).toContain(
+      "Never use oneTimeCode for API keys or tokens",
+    );
+
+    const credentialProps = wire.properties.credential?.properties as Record<
+      string,
+      Record<string, unknown>
+    >;
+    expect(credentialProps.name?.description).toContain("^[a-z][a-z0-9_-]{0,63}$");
+    expect(credentialProps.auth).toEqual({
+      type: "object",
+      description: expect.any(String),
+      properties: {
+        type: {
+          type: "string",
+          enum: ["bearer", "header", "basic", "login", "command", "card", "contact"],
+        },
+        name: expect.objectContaining({ type: "string", description: expect.any(String) }),
+        username: expect.objectContaining({ type: "string", description: expect.any(String) }),
+      },
+      required: ["type"],
+    });
+  });
+
+  it("validates every credential auth type on the flattened wire schema after argument preparation", () => {
+    const tool = toolNamed("request_secret");
+    const piTool = {
+      name: tool.name,
+      description: tool.description,
+      parameters: parametersFor(tool),
+    };
+    const payloads = [
+      {
+        label: "Directus API Token",
+        purpose: "api_key",
+        credential: {
+          name: "directus_zakopane",
+          origin: "https://zakopane-com-directus.234.studio",
+          auth: { type: "bearer" },
+        },
+        oneTimeCode: null,
+      },
+      {
+        label: "Custom Header Key",
+        purpose: "api_key",
+        credential: {
+          name: "custom_header",
+          origin: "https://api.example.test",
+          auth: { type: "header", name: "X-API-Key" },
+        },
+      },
+      {
+        label: "Basic Auth",
+        purpose: "api_key",
+        credential: {
+          name: "basic_creds",
+          origin: "https://api.example.test",
+          auth: { type: "basic", username: "admin" },
+        },
+      },
+      {
+        label: "Portal Login",
+        purpose: "password",
+        credential: {
+          name: "portal_login",
+          origin: "https://portal.example.test",
+          auth: { type: "login" },
+        },
+      },
+      {
+        label: "CLI Token",
+        purpose: "api_key",
+        credential: {
+          name: "cli_token",
+          auth: { type: "command" },
+        },
+      },
+      {
+        label: "Company Card",
+        purpose: "password",
+        credential: {
+          name: "company_card",
+          auth: { type: "card" },
+        },
+      },
+      {
+        label: "Home Address",
+        purpose: "password",
+        credential: {
+          name: "home",
+          auth: { type: "contact" },
+        },
+      },
+    ];
+    for (const rawArgs of payloads) {
+      const prepared = prepareRequestSecretArguments(rawArgs);
+      expect(prepared).not.toHaveProperty("oneTimeCode");
+      expect(() =>
+        validateToolArguments(
+          piTool as never,
+          {
+            type: "toolCall",
+            id: "test",
+            name: tool.name,
+            arguments: prepared,
+          } as never,
+        ),
+      ).not.toThrow();
+    }
+  });
+});
+
+describe("secret_request parameters", () => {
+  it("exposes wire field descriptions and validates sanitized arguments", () => {
+    const tool = toolNamed("secret_request");
+    const piTool = {
+      name: tool.name,
+      description: tool.description,
+      parameters: parametersFor(tool),
+    };
+    const wire = JSON.parse(JSON.stringify(piTool.parameters)) as {
+      properties: Record<string, Record<string, unknown>>;
+    };
+    for (const field of ["name", "url", "method", "body", "contentType"]) {
+      expect(wire.properties[field]?.description, field).toEqual(expect.stringMatching(/\S/));
+    }
+
+    const preparedGet = prepareSecretRequestArguments({
+      name: " directus-api-token-zakopane ",
+      url: " https://zakopane-com-directus.234.studio/collections ",
+      method: "get",
+      body: "",
+      contentType: null,
+    });
+    expect(preparedGet).toEqual({
+      name: "directus-api-token-zakopane",
+      url: "https://zakopane-com-directus.234.studio/collections",
+      method: "GET",
+    });
+    expect(() =>
+      validateToolArguments(
+        piTool as never,
+        {
+          type: "toolCall",
+          id: "secret-get",
+          name: tool.name,
+          arguments: preparedGet,
+        } as never,
+      ),
+    ).not.toThrow();
+
+    const preparedNullGet = prepareSecretRequestArguments({
+      name: "directus-api-token-zakopane",
+      url: "https://zakopane-com-directus.234.studio/server/info",
+      body: null,
+      method: null,
+      contentType: "",
+    });
+    expect(preparedNullGet).toEqual({
+      name: "directus-api-token-zakopane",
+      url: "https://zakopane-com-directus.234.studio/server/info",
+    });
+
+    const preparedPost = prepareSecretRequestArguments({
+      name: "directus-api-token-zakopane",
+      url: "https://zakopane-com-directus.234.studio/graphql",
+      method: "POST",
+      body: { query: "{ __typename }" },
+    });
+    expect(preparedPost).toEqual({
+      name: "directus-api-token-zakopane",
+      url: "https://zakopane-com-directus.234.studio/graphql",
+      method: "POST",
+      body: '{"query":"{ __typename }"}',
+    });
+    expect(() =>
+      validateToolArguments(
+        piTool as never,
+        {
+          type: "toolCall",
+          id: "secret-post",
+          name: tool.name,
+          arguments: preparedPost,
+        } as never,
+      ),
+    ).not.toThrow();
   });
 });
 

@@ -26,6 +26,7 @@ import {
   completedRunBlocks,
   createPendingSteeringRun,
   discardAnsweredSteering,
+  ForbiddenRunInputAnswerError,
   finalizeComputerControlRelease,
   finalizeRun,
   followThreadEvents,
@@ -3285,7 +3286,13 @@ describe("answerRunInput", () => {
     ["saves a login card answered as is", "login", undefined, true, true],
     ["keeps a login answered with Save to Vault off for the run", "login", false, true, false],
     ["turns down not saving an API key", "bearer", false, false, undefined],
-    ["turns down another member's login for this run only", "member", false, false, undefined],
+    [
+      "turns down another member's login for this run only",
+      "member",
+      false,
+      "forbidden",
+      undefined,
+    ],
   ] as const)("%s", async (_name, kind, remember, accepted, remembered) => {
     const type = kind === "member" ? "login" : kind;
     const credential =
@@ -3330,7 +3337,7 @@ describe("answerRunInput", () => {
       $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
     } as unknown as PrismaClient;
 
-    await expect(
+    const run = () =>
       answerRunInput(
         prisma,
         {
@@ -3352,8 +3359,13 @@ describe("answerRunInput", () => {
         },
         new TestFanout(),
         { store },
-      ),
-    ).resolves.toBe(accepted);
+      );
+    if (accepted === "forbidden") {
+      await expect(run()).rejects.toBeInstanceOf(ForbiddenRunInputAnswerError);
+      expect(store).not.toHaveBeenCalled();
+      return;
+    }
+    await expect(run()).resolves.toBe(accepted);
     if (!accepted) {
       expect(store).not.toHaveBeenCalled();
       return;
@@ -3397,8 +3409,8 @@ describe("answerRunInput", () => {
     const prisma = {
       $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
     } as unknown as PrismaClient;
-    expect(
-      await answerRunInput(
+    await expect(
+      answerRunInput(
         prisma,
         {
           spaceId: "workspace-1",
@@ -3411,7 +3423,7 @@ describe("answerRunInput", () => {
         new TestFanout(),
         { store },
       ),
-    ).toBe(false);
+    ).rejects.toBeInstanceOf(ForbiddenRunInputAnswerError);
     expect(store).not.toHaveBeenCalled();
     expect(tx.run.updateMany).not.toHaveBeenCalled();
   });
@@ -3491,7 +3503,9 @@ describe("answerRunInput", () => {
 
     it("lets only the run's user answer", async () => {
       const { store, tx, answer } = codeCard();
-      await expect(answer("123456", "other-member")).resolves.toBe(false);
+      await expect(answer("123456", "other-member")).rejects.toBeInstanceOf(
+        ForbiddenRunInputAnswerError,
+      );
       expect(store).not.toHaveBeenCalled();
       expect(tx.run.updateMany).not.toHaveBeenCalled();
     });
@@ -3687,7 +3701,11 @@ describe("answerRunInput", () => {
     ])("rejects a dismissal from %s", async (_name, options, input) => {
       const h = setup(options);
 
-      await expect(h.dismiss(input)).resolves.toBe(false);
+      if ("ownerId" in options && options.ownerId === "owner") {
+        await expect(h.dismiss(input)).rejects.toBeInstanceOf(ForbiddenRunInputAnswerError);
+      } else {
+        await expect(h.dismiss(input)).resolves.toBe(false);
+      }
 
       expect(h.tx.run.updateMany).not.toHaveBeenCalled();
       expect(h.tx.externalEffect.updateMany).not.toHaveBeenCalled();
@@ -5817,7 +5835,9 @@ describe("held instruction answers", () => {
       "always",
     ])
       expect(await f.answer(value)).toBe(false);
-    expect(await f.answer('{"instructions":"new"}', "other-user")).toBe(false);
+    await expect(f.answer('{"instructions":"new"}', "other-user")).rejects.toBeInstanceOf(
+      ForbiddenRunInputAnswerError,
+    );
     expect(f.tx.externalEffect.update).not.toHaveBeenCalled();
     expect(f.tx.run.updateMany).not.toHaveBeenCalled();
   });
@@ -5902,8 +5922,12 @@ describe("held outgoing draft answers", () => {
       await expect(answer(value)).rejects.toBeInstanceOf(OutgoingDraftAnswerError);
     }
     const edit = JSON.stringify({ outgoingDraft: { recipient: original.to, body: "Updated" } });
-    await expect(answer(edit, "another-member")).resolves.toBe(false);
-    await expect(answer("deny", "another-member")).resolves.toBe(false);
+    await expect(answer(edit, "another-member")).rejects.toBeInstanceOf(
+      ForbiddenRunInputAnswerError,
+    );
+    await expect(answer("deny", "another-member")).rejects.toBeInstanceOf(
+      ForbiddenRunInputAnswerError,
+    );
     expect(tx.externalEffect.update).not.toHaveBeenCalled();
     expect(tx.run.updateMany).not.toHaveBeenCalled();
   });

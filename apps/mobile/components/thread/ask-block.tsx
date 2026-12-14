@@ -13,7 +13,7 @@ import { useI18n } from "../../lib/i18n";
 import { useMobileTokens } from "../../lib/native";
 import { secretDestinationLabel, siteHost } from "../../lib/secret-destination";
 import { secretFieldTraits } from "../../lib/secret-field-traits";
-import { errorText } from "../../lib/user-error";
+import { errorText, secretAskErrorText } from "../../lib/user-error";
 import { vaultKindSymbol } from "../../lib/vault";
 import { NativeActionButton } from "../native-action-button";
 import { NativeSymbol } from "../native-symbol";
@@ -42,6 +42,7 @@ type AskBlockProps = {
   ask: Extract<MobileMessage["blocks"][number], { kind: "ask" }>;
   canAnswer: boolean;
   canDismiss: boolean;
+  canUseOnce?: boolean;
   onAnswer: (
     answer: string,
     fields?: readonly LoginFieldInput[],
@@ -55,6 +56,7 @@ function PromptAskBlock({
   ask,
   canAnswer,
   canDismiss,
+  canUseOnce = true,
   onAnswer,
   onDismiss,
   actionProps,
@@ -76,8 +78,8 @@ function PromptAskBlock({
   const itemType = secretInput ? ask.credential?.auth.type : undefined;
   // A login, card or contact is filled in a sheet; the card itself is one compact row.
   const sheetInput = itemType === "login" || itemType === "card" || itemType === "contact";
-  // A login, credential or code is for the run's user, so only they can fill one in; others see
-  // the card without fields or buttons.
+  // A login, credential or code is for the run's user (or a shared-org manager when permitted),
+  // so others see the card without fields or buttons; generic connector asks stay open without Dismiss.
   const ownerOnly = secretInput && Boolean(ask.credential || ask.oneTimeCode) && !canDismiss;
   const destination = ask.credential
     ? secretDestinationLabel(ask.credential)
@@ -104,8 +106,12 @@ function PromptAskBlock({
     try {
       await onDismiss();
       setDismissed(true);
-    } catch {
-      setError(t("Could not send answer"));
+    } catch (cause) {
+      setError(
+        secretInput
+          ? secretAskErrorText(cause, t("Could not send answer"))
+          : errorText(cause, t("Could not send answer")),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -123,7 +129,9 @@ function PromptAskBlock({
       if (secretInput) setSaved(true);
     } catch (cause) {
       setError(
-        secretInput ? t("Could not send answer") : errorText(cause, t("Could not send answer")),
+        secretInput
+          ? secretAskErrorText(cause, t("Could not send answer"))
+          : errorText(cause, t("Could not send answer")),
       );
     } finally {
       setSubmitting(false);
@@ -230,6 +238,7 @@ function PromptAskBlock({
             // Once any save is accepted, or the viewer is no longer the run's user, the open sheet
             // clears its own fields, then closes itself.
             pending={canAnswer && !answered && !ownerOnly}
+            canUseOnce={canUseOnce}
             onClose={closeSheet}
             loginFields={ask.loginFields}
             onSave={async (fields, remember) => {

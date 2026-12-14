@@ -64,6 +64,7 @@ export function MemorySettingsOverlay({
   onConfigChange,
   embedded = false,
   onBusyChange,
+  canManageWorkspace = true,
 }: {
   onClose: () => void;
   config: SpaceMemoryConfig | null | undefined;
@@ -71,6 +72,7 @@ export function MemorySettingsOverlay({
   /** Render panel body only for the shared Settings shell. */
   embedded?: boolean;
   onBusyChange?: (busy: boolean) => void;
+  canManageWorkspace?: boolean;
 }) {
   const rpc = useSpaceRpc();
   const { t } = useLingui();
@@ -180,9 +182,15 @@ export function MemorySettingsOverlay({
         <div className={`space-y-5 ${SETTINGS_CONTENT_WIDTH}`}>
           {error ? <p className="text-[13px] text-destructive">{error}</p> : null}
 
-          <SpaceMemorySection />
+          <SpaceMemorySection canManageWorkspace={canManageWorkspace} />
 
-          {config === undefined ? (
+          {!canManageWorkspace ? (
+            <p className="rounded-xl bg-muted/50 px-4 py-3 text-[13px] text-muted-foreground">
+              <Trans>
+                Memory provider settings for this workspace are managed by workspace admins.
+              </Trans>
+            </p>
+          ) : config === undefined ? (
             <p className="text-[13px] text-muted-foreground">
               <Spinner aria-label={t`Loading memory settings…`} />
             </p>

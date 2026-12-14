@@ -21,6 +21,7 @@ import {
 } from "@orkbot/db";
 import { ORPCError } from "@orpc/server";
 import type { RouterContext } from "#modules/platform/routes/context";
+import { requireWorkspaceAdmin } from "#modules/platform/routes/shared";
 import { sessionStream } from "#modules/platform/session-stream";
 
 async function resolveSpaceBoard(
@@ -49,6 +50,7 @@ export function boardsRoutes(ctx: RouterContext) {
         return toBoardDto(board);
       }),
       rename: boardEnabled.boards.rename.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
         const board = await ensureBoard(deps.prisma, context.actor.spaceId);
         const nextPrefix = input.ticketPrefix?.toUpperCase();
         const changesPrefix = nextPrefix !== undefined && nextPrefix !== board.ticketPrefix;

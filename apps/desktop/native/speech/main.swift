@@ -37,22 +37,39 @@ func end(error: String? = nil) -> Never {
   exit(0)
 }
 
+func normalizePrimary(_ code: String) -> String {
+  switch code.lowercased() {
+  case "iw": return "he"
+  case "in": return "id"
+  case "ji": return "yi"
+  default: return code.lowercased()
+  }
+}
+
+func normalizedSubtags(_ identifier: String) -> [String] {
+  var parts = identifier.replacingOccurrences(of: "_", with: "-")
+    .split(separator: "-")
+    .map { $0.lowercased() }
+  guard !parts.isEmpty else { return [] }
+  parts[0] = normalizePrimary(parts[0])
+  return parts
+}
+
 func languageOf(_ identifier: String) -> String {
-  identifier.replacingOccurrences(of: "_", with: "-").split(separator: "-").first.map {
-    $0.lowercased()
-  } ?? ""
+  normalizedSubtags(identifier).first ?? ""
 }
 
 func tag(_ locale: Locale) -> String {
-  locale.identifier.replacingOccurrences(of: "_", with: "-").lowercased()
+  normalizedSubtags(locale.identifier).joined(separator: "-")
 }
 
 /// The page asks for its UI or browser language (`es-419`, `pt`), which the recognizer may not
 /// list. Fall back to the Mac's own region for that language, then to any region of it.
 func recognizer(for identifier: String) -> SFSpeechRecognizer? {
   let supported = SFSpeechRecognizer.supportedLocales()
-  let wanted = identifier.replacingOccurrences(of: "_", with: "-").lowercased()
-  let language = languageOf(identifier)
+  let wantedParts = normalizedSubtags(identifier)
+  let wanted = wantedParts.joined(separator: "-")
+  let language = wantedParts.first ?? ""
   let system = tag(Locale.current)
   let match =
     supported.first { tag($0) == wanted }

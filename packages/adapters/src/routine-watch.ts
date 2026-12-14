@@ -29,6 +29,7 @@ import type { ComputerMode, PrismaClient, ThreadEvents } from "@orkbot/db";
 import {
   appendEventInTransaction,
   createThreadMessageInTransaction,
+  isSharedSpace,
   listApprovalRules,
   parseComputerMode,
   THREAD_LOCK_TRANSACTION_OPTIONS,
@@ -377,13 +378,14 @@ function clip(text: string): string {
   return trimmed.length > MAX_DETAIL ? `${trimmed.slice(0, MAX_DETAIL)}…` : trimmed;
 }
 
-function context(routine: RoutineWatchTarget): AdapterContext {
+function context(routine: RoutineWatchTarget, sharedWorkspace = false): AdapterContext {
   const operationId = `watch:${routine.id}:${Date.now()}`;
   return {
     operationId,
     traceId: operationId,
     spaceId: routine.spaceId,
     userId: routine.userId,
+    ...(sharedWorkspace ? { sharedWorkspace: true } : {}),
     botId: routine.botId,
     signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
   };
@@ -393,18 +395,24 @@ async function toolContext(
   prisma: PrismaClient,
   routine: RoutineWatchTarget,
 ): Promise<AdapterContext> {
-  const rows = await prisma.connection.findMany({
-    where: { userId: routine.userId, spaceId: routine.spaceId },
-    select: {
-      id: true,
-      connectorId: true,
-      provider: true,
-      providerRef: true,
-      displayName: true,
-      status: true,
-    },
-  });
-  return { ...context(routine), ...connectedContext(selectRunConnections(rows, [])) };
+  const [sharedWorkspace, rows] = await Promise.all([
+    isSharedSpace(prisma, routine.spaceId),
+    prisma.connection.findMany({
+      where: { userId: routine.userId, spaceId: routine.spaceId },
+      select: {
+        id: true,
+        connectorId: true,
+        provider: true,
+        providerRef: true,
+        displayName: true,
+        status: true,
+      },
+    }),
+  ]);
+  return {
+    ...context(routine, sharedWorkspace),
+    ...connectedContext(selectRunConnections(rows, [])),
+  };
 }
 
 // Lists every file under each path as "path<TAB>size<TAB>mtime". A path that
@@ -462,7 +470,8 @@ async function readComputer(
       );
     }
   }
-  const ctx = context(routine);
+  const sharedWorkspace = await isSharedSpace(deps.prisma, routine.spaceId);
+  const ctx = context(routine, sharedWorkspace);
   const computerId = bot.computer.id;
   let computer: Awaited<ReturnType<typeof provisionComputer>>;
   try {
@@ -497,7 +506,11 @@ async function readComputer(
           shellCommandEnvironment({
             prisma: deps.prisma,
             secretStore,
-            scope: { spaceId: routine.spaceId, userId: routine.userId },
+            scope: {
+              spaceId: routine.spaceId,
+              userId: routine.userId,
+              ...(sharedWorkspace ? { sharedWorkspace: true } : {}),
+            },
             registerRedactions: (values) => {
               for (const value of values) secrets.add(value);
             },

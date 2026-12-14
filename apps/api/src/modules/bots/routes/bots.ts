@@ -13,10 +13,12 @@ import {
   forgetPageShareSecrets,
   formatUserLanguageInstruction,
   hasActiveComputerControl,
+  isOrganizationVaultAdmin,
   isSecretAlreadySaved,
   listVaultItems,
   newVaultItemName,
   normalizeSecretDestination,
+  organizationVaultPolicy,
   pageUrlOrigin,
   relabelVaultItem,
   revealBotSecret,
@@ -119,11 +121,20 @@ export function mapBotSecretInputError(error: unknown): unknown {
   if (
     error instanceof Error &&
     (error.message === "Only organization administrators can manage the organization vault" ||
-      error.message === "Organization vault access denied")
+      error.message === "Organization vault access denied" ||
+      error.message === "Workspace access denied")
   ) {
     return new ORPCError("FORBIDDEN", {
-      message: "Only organization administrators can manage the organization vault",
+      message: error.message,
     });
+  }
+  if (
+    error instanceof Error &&
+    (isSecretAlreadySaved(error) ||
+      error.message.includes("already exists") ||
+      error.message === "Credential changed while saving; retry")
+  ) {
+    return new ORPCError("CONFLICT", { message: error.message });
   }
   if (
     error instanceof Error &&
@@ -135,7 +146,7 @@ export function mapBotSecretInputError(error: unknown): unknown {
 }
 
 /** Map credential validation failures to a bad request without echoing the submitted value. */
-function mapBotSecretStoreError(error: unknown): unknown {
+export function mapBotSecretStoreError(error: unknown): unknown {
   if (error instanceof ORPCError) return error;
   const mapped = mapBotSecretInputError(error);
   if (mapped !== error) return mapped;
@@ -708,11 +719,11 @@ export function botsRoutes(ctx: RouterContext) {
         });
         const current = await deps.prisma.$transaction(async (tx) => {
           const [locked] = context.actor.sharedWorkspace
-            ? await tx.$queryRaw<Array<{ webhookSecretId: string | null }>>`
-                SELECT "webhookSecretId" FROM bots WHERE id = ${bot.id} AND "spaceId" = ${context.actor.spaceId}
+            ? await tx.$queryRaw<Array<{ webhookSecretId: string | null; userId: string }>>`
+                SELECT "webhookSecretId", "userId" FROM bots WHERE id = ${bot.id} AND "spaceId" = ${context.actor.spaceId}
                 AND "archivedAt" IS NULL FOR UPDATE`
-            : await tx.$queryRaw<Array<{ webhookSecretId: string | null }>>`
-                SELECT "webhookSecretId" FROM bots WHERE id = ${bot.id} AND "spaceId" = ${context.actor.spaceId}
+            : await tx.$queryRaw<Array<{ webhookSecretId: string | null; userId: string }>>`
+                SELECT "webhookSecretId", "userId" FROM bots WHERE id = ${bot.id} AND "spaceId" = ${context.actor.spaceId}
                 AND "userId" = ${context.actor.userId} AND "archivedAt" IS NULL FOR UPDATE`;
           if (!locked) throw new ORPCError("NOT_FOUND");
           const previousSecretId = locked.webhookSecretId;
@@ -730,7 +741,7 @@ export function botsRoutes(ctx: RouterContext) {
           await tx.secret.create({
             data: {
               id: stored.id,
-              userId: context.actor.userId,
+              userId: locked.userId,
               spaceId: context.actor.spaceId,
               kind: "webhook",
               ciphertext: stored.ciphertext,
@@ -897,12 +908,26 @@ export function botsRoutes(ctx: RouterContext) {
     },
     vault: {
       list: authed.vault.list.handler(async ({ context, input }) => {
-        const rows = await listVaultItems(
-          deps.prisma,
-          deps.secrets,
-          vaultScope(context.actor, input?.scope),
-        );
-        return rows.map(botSecretMetadataDto);
+        try {
+          if (!input?.scope) {
+            const policy = await organizationVaultPolicy(deps.prisma, context.actor);
+            if (
+              policy.kind === "unverified" ||
+              (policy.kind === "shared" &&
+                !(await isOrganizationVaultAdmin(deps.prisma, context.actor)))
+            ) {
+              return [];
+            }
+          }
+          const rows = await listVaultItems(
+            deps.prisma,
+            deps.secrets,
+            vaultScope(context.actor, input?.scope),
+          );
+          return rows.map(botSecretMetadataDto);
+        } catch (error) {
+          throw mapBotSecretStoreError(error);
+        }
       }),
       put: authed.vault.put.handler(({ context, input }) =>
         saveVaultCredential(deps, vaultScope(context.actor, input.scope), input),
@@ -911,12 +936,17 @@ export function botsRoutes(ctx: RouterContext) {
         await requireIdentityConfirmation(deps.auth, context);
         // Resolved here, so the event names the vault that was read even when scope is omitted.
         const scope = await settingsTarget(deps.prisma, context.actor, "credentials", input.scope);
-        const revealed = await revealBotSecret({
-          prisma: deps.prisma,
-          secretStore: deps.secrets,
-          scope: vaultScope(context.actor, scope),
-          name: input.name,
-        });
+        let revealed: Awaited<ReturnType<typeof revealBotSecret>>;
+        try {
+          revealed = await revealBotSecret({
+            prisma: deps.prisma,
+            secretStore: deps.secrets,
+            scope: vaultScope(context.actor, scope),
+            name: input.name,
+          });
+        } catch (error) {
+          throw mapBotSecretStoreError(error);
+        }
         if (!revealed) throw new ORPCError("NOT_FOUND", { message: "Credential not found" });
         await recordSecurityEvent({
           type: "credential.revealed",
@@ -932,15 +962,31 @@ export function botsRoutes(ctx: RouterContext) {
         return revealed;
       }),
       remove: authed.vault.remove.handler(async ({ context, input }) => {
-        await forgetBotSecret(deps.prisma, vaultScope(context.actor, input.scope), input.name);
+        try {
+          await forgetBotSecret(deps.prisma, vaultScope(context.actor, input.scope), input.name);
+        } catch (error) {
+          throw mapBotSecretStoreError(error);
+        }
         return { ok: true as const };
       }),
     },
     botSecrets: {
       list: authed.botSecrets.list.handler(async ({ context, input }) => {
         await repos.getBot(context.actor, input.botId);
-        const rows = await listVaultItems(deps.prisma, deps.secrets, vaultScope(context.actor));
-        return rows.map(botSecretMetadataDto);
+        try {
+          const policy = await organizationVaultPolicy(deps.prisma, context.actor);
+          if (
+            policy.kind === "unverified" ||
+            (policy.kind === "shared" &&
+              !(await isOrganizationVaultAdmin(deps.prisma, context.actor)))
+          ) {
+            return [];
+          }
+          const rows = await listVaultItems(deps.prisma, deps.secrets, vaultScope(context.actor));
+          return rows.map(botSecretMetadataDto);
+        } catch (error) {
+          throw mapBotSecretStoreError(error);
+        }
       }),
       put: authed.botSecrets.put.handler(async ({ context, input }) => {
         requireWorkspaceAdmin(context.actor);
@@ -950,7 +996,11 @@ export function botsRoutes(ctx: RouterContext) {
       remove: authed.botSecrets.remove.handler(async ({ context, input }) => {
         requireWorkspaceAdmin(context.actor);
         await repos.getBot(context.actor, input.botId);
-        await forgetBotSecret(deps.prisma, vaultScope(context.actor), input.name);
+        try {
+          await forgetBotSecret(deps.prisma, vaultScope(context.actor), input.name);
+        } catch (error) {
+          throw mapBotSecretStoreError(error);
+        }
         return { ok: true as const };
       }),
     },

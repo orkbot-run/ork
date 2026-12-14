@@ -118,10 +118,7 @@ test("desktop chat keeps pinned agents, conversation and the context panel usabl
   await page.reload();
   await openBotPanelTab(page, "Computer");
   const panel = page.getByTestId("side-panel");
-  await expect(panel.getByRole("tab", { name: "Computer", exact: true })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await expect(panel).toHaveAttribute("data-panel", "computer");
   await expect(
     page.getByTestId("transcript").getByText("Before Friday", { exact: true }),
   ).toBeVisible();
@@ -139,7 +136,7 @@ test("desktop chat keeps pinned agents, conversation and the context panel usabl
   await expect(page.getByTestId("composer-bar")).toBeVisible();
   await captureScreenshot(page, testInfo, "ork-desktop-preview");
 
-  await panel.getByRole("tab", { name: "Pages", exact: true }).click();
+  await openBotPanelTab(page, "Pages");
   await expect(panel.getByRole("tab", { name: "Pages", exact: true })).toHaveAttribute(
     "aria-selected",
     "true",
@@ -149,7 +146,7 @@ test("desktop chat keeps pinned agents, conversation and the context panel usabl
   await expect(page.getByPlaceholder("Message Research")).toBeVisible();
 });
 
-test("the chat header floats over the transcript", async ({ page }, testInfo) => {
+test("the chat header docks above the transcript", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await signup(page, `chat-header-${Date.now()}@orkbot.test`, "password12", "Sample");
   await completeOnboarding(page);
@@ -167,13 +164,13 @@ test("the chat header floats over the transcript", async ({ page }, testInfo) =>
   const header = await page.getByTestId("bot-settings-trigger").boundingBox();
   const scroller = await transcript.boundingBox();
   if (!header || !scroller) throw new Error("missing chat layout");
-  // Messages scroll under the floating header rather than stopping below a bar.
-  expect(scroller.y).toBeLessThan(header.y);
+  // The docked header sits cleanly above the scrolling transcript.
+  expect(scroller.y).toBeGreaterThan(header.y + header.height);
   const gapHitsTranscript = await page.evaluate(
     ({ x, y }) => Boolean(document.elementFromPoint(x, y)?.closest('[data-testid="transcript"]')),
     { x: scroller.x + scroller.width / 4, y: header.y + header.height / 2 },
   );
-  expect(gapHitsTranscript).toBe(true);
+  expect(gapHitsTranscript).toBe(false);
 
   for (const theme of ["light", "dark"]) {
     await page.evaluate(
@@ -191,5 +188,5 @@ test("the chat header floats over the transcript", async ({ page }, testInfo) =>
     .first()
     .boundingBox();
   if (!first) throw new Error("missing first message");
-  expect(first.y).toBeGreaterThan(header.y + header.height);
+  expect(first.y).toBeGreaterThanOrEqual(scroller.y);
 });

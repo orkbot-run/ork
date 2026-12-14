@@ -78,6 +78,7 @@ type MessageRowProps = {
   onCall: boolean;
   canAnswer: boolean;
   canDismiss: boolean;
+  canUseOnce?: boolean;
   highlighted: boolean;
   separator: boolean;
   headerAdjacent: boolean;
@@ -116,6 +117,7 @@ export const MessageRow = memo(function MessageRow({
   onCall,
   canAnswer,
   canDismiss,
+  canUseOnce = true,
   highlighted,
   separator,
   headerAdjacent,
@@ -446,6 +448,7 @@ export const MessageRow = memo(function MessageRow({
                 members={members}
                 canAnswer={canAnswer}
                 canDismiss={canDismiss}
+                canUseOnce={canUseOnce}
                 onAnswer={actions.answer}
                 onOpenBot={actions.openBot}
                 onOpenComputer={actions.openComputer}

@@ -17,6 +17,7 @@ import { ciphertextKeyId, decryptText, encryptText } from "./content-crypto.js";
 import { contentEncryptionOf } from "./content-encryption.js";
 import { appendEventInTransaction } from "./events.js";
 import { createThreadMessageInTransaction } from "./messages.js";
+import { isSharedSpace } from "./scope.js";
 import { lockSpaceForWork } from "./spaces.js";
 import { THREAD_LOCK_TRANSACTION_OPTIONS } from "./transaction-options.js";
 
@@ -219,6 +220,7 @@ export async function answerMcpForm(
   },
 ): Promise<number | undefined> {
   const { mcpFormId: id, ...response } = input.answer;
+  const sharedSpace = await isSharedSpace(prisma, input.spaceId);
   const ring = contentEncryptionOf(prisma)?.ring;
   await ring?.all(input.spaceId);
   const key = ring?.encryptWrites ? await ring.current(input.spaceId) : undefined;
@@ -250,7 +252,7 @@ export async function answerMcpForm(
       scope.messageId !== input.messageId ||
       scope.expiresAt <= now ||
       effect.run.threadId !== input.threadId ||
-      effect.run.userId !== input.userId ||
+      (effect.run.userId !== input.userId && !sharedSpace) ||
       effect.run.status !== "running" ||
       effect.run.leaseOwner !== scope.leaseOwner ||
       effect.run.leaseFence !== scope.leaseFence ||
@@ -261,7 +263,12 @@ export async function answerMcpForm(
     const target = { ...input, id, botId: effect.run.botId };
     const locked = await tx.run.updateMany({
       where: ownLease(
-        { ...target, leaseOwner: scope.leaseOwner, leaseFence: scope.leaseFence },
+        {
+          ...target,
+          userId: effect.run.userId,
+          leaseOwner: scope.leaseOwner,
+          leaseFence: scope.leaseFence,
+        },
         now,
       ),
       data: { leaseFence: scope.leaseFence },

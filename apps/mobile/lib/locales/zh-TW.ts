@@ -1757,6 +1757,10 @@ export const ZH_TW_MESSAGES: Record<string, string> = {
   "Send check passed.": "寄信檢查通過。",
   "Send failed: {error}": "寄信失敗：{error}",
   Error: "錯誤",
+  "Only organization administrators can manage the organization vault.":
+    "只有組織管理員才能管理組織保險庫。",
+  "Only workspace admins can perform this action.": "只有工作區管理員才能執行此操作。",
+  Teammate: "團隊成員",
 };
 
 export const PEER_MESSAGE_FORMS = { other: "與{peer}的 {count} 則訊息" };

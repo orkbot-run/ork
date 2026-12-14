@@ -17,6 +17,7 @@ import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { PageLoading } from "../components/PageLoading";
 import { formatBillingAmount } from "../lib/billing";
+import { desktopBridge } from "../lib/desktop";
 import { useSpaceQueries } from "../lib/query";
 import { rpc } from "../lib/rpc";
 import { errorText } from "../lib/user-error";
@@ -29,11 +30,11 @@ export function AdminAccessPage() {
   if (!me.data?.isAdmin) return <Navigate to="/app" replace />;
   return (
     <div className="flex h-full min-w-0 flex-col overflow-hidden bg-background text-foreground">
-      <WindowChrome />
-      <header className="flex items-center gap-3 border-b px-4 py-3">
+      <header className="app-drag flex items-center gap-3 border-b px-4 py-3">
+        {desktopBridge() ? <WindowChrome /> : null}
         <Link
           to="/app"
-          className={buttonVariants({ variant: "ghost", size: "icon" })}
+          className={`app-no-drag ${buttonVariants({ variant: "ghost", size: "icon" })}`}
           aria-label={t`Back`}
         >
           <ChevronLeft />

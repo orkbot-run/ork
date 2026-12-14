@@ -43,6 +43,12 @@ export function SpaceSettingOverrides({
   const queries = useSpaceQueries();
   const queryClient = useQueryClient();
   const overrides = useQuery(queries.spaceSettings.overrides.queryOptions());
+  const vaultContext = useQuery({
+    ...queries.organizationVault.context.queryOptions(),
+    retry: false,
+  });
+  const hideSpaceVault =
+    vaultContext.data?.kind === "shared" || vaultContext.data?.kind === "unverified";
   const [pending, setPending] = useState<SpaceSetting | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirmingReset, setConfirmingReset] = useState<SpaceSetting | null>(null);
@@ -128,7 +134,10 @@ export function SpaceSettingOverrides({
     <div className="space-y-3">
       <SettingsGroup data-testid="space-setting-overrides">
         {settings
-          .filter(({ id }) => !managedModels || id !== "models")
+          .filter(
+            ({ id }) =>
+              (!managedModels || id !== "models") && (!hideSpaceVault || id !== "credentials"),
+          )
           .map(({ id, label, panel, resetConfirmation, busy }) => {
             const custom = customized.includes(id);
             return (

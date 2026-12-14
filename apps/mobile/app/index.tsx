@@ -64,7 +64,7 @@ import type { CreateAction } from "../lib/create-chooser";
 import { createInboxBot } from "../lib/create-inbox-bot";
 import { useHeaderHeightIfAny } from "../lib/floating-header";
 import { useForegroundPoll } from "../lib/foreground-poll";
-import { getActiveUiLocale, t, useI18n } from "../lib/i18n";
+import { getActiveUiLocale, shouldSyncAccountLocale, t, useI18n } from "../lib/i18n";
 import { retainInboxValue } from "../lib/inbox-retention";
 import type { InboxItem, InboxSpace, PinnedChat } from "../lib/inbox-spaces";
 import {
@@ -282,6 +282,18 @@ function Home({ embedded, onSelectSpace, onShareSelect }: InboxPaneProps & { emb
         apiBase !== currentApiBase()
       )
         return;
+      // Sync user locale before onboarding/ensureFirstBot runs so first-bot greeting uses the right language.
+      // Only report once per account launch, and preserve web-only account locales (like French or
+      // Korean) when Mobile has no local override and only lacks a catalog for that language.
+      if (localeReportedFor !== nextMe.userId && nextMe.locale !== undefined) {
+        localeReportedFor = nextMe.userId;
+        if (shouldSyncAccountLocale(nextMe.locale)) {
+          const syncPromise = reportUiLocale(getActiveUiLocale, (locale) =>
+            rpc("preferences/update", { locale }),
+          ).catch(() => undefined);
+          if (nextMe.locale === null) await syncPromise;
+        }
+      }
       if (
         !nextMe.needsModel &&
         !nextMe.needsSignupSurvey &&
@@ -328,17 +340,6 @@ function Home({ embedded, onSelectSpace, onShareSelect }: InboxPaneProps & { emb
             : "wait"
           : null,
       );
-      // Emails follow the app's language, so the account keeps the one this app runs in. Once
-      // per account and launch: polls must not undo a language picked on another device since.
-      // A server that predates it leaves `locale` out.
-      if (localeReportedFor !== nextMe.userId && nextMe.locale !== undefined) {
-        localeReportedFor = nextMe.userId;
-        if (nextMe.locale !== getActiveUiLocale()) {
-          void reportUiLocale(getActiveUiLocale, (locale) =>
-            rpc("preferences/update", { locale }),
-          ).catch(() => undefined);
-        }
-      }
       inboxLoaded.current = true;
       void ensureOrganizations();
       setBadgeLoad({ generation: badgeGeneration });

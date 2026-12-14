@@ -22,14 +22,23 @@ impl Drop for HostDevice {
     }
 }
 
+pub enum SessionAuth<'a> {
+    Cookie(&'a str),
+    Bearer(&'a str),
+}
+
 pub async fn pair(
     origin: url::Url,
-    cookies: &str,
+    auth: SessionAuth<'_>,
     runner: HostRunner,
 ) -> Result<HostDevice, String> {
     // Never send a native session to an arbitrary URL. This transport serves managed loopback
     // installations only; remote installations require their pinned native transport.
-    if cookies.is_empty()
+    let empty_auth = match auth {
+        SessionAuth::Cookie(cookies) => cookies.is_empty(),
+        SessionAuth::Bearer(token) => token.is_empty(),
+    };
+    if empty_auth
         || origin.scheme() != "http"
         || !matches!(origin.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
     {
@@ -42,9 +51,20 @@ pub async fn pair(
         .timeout(Duration::from_secs(8))
         .build()
         .map_err(|_| "Local device pairing failed.")?;
-    let mut response = client.post(origin.join("/api/devices/pair").map_err(|_| "Local device pairing failed.")?)
-        .header(reqwest::header::COOKIE, cookies).json(&json!({"name":"Ork desktop","platform":if cfg!(windows) {"win32"} else if cfg!(target_os="macos") {"darwin"} else {"linux"}}))
-        .send().await.map_err(|_| "Local device pairing failed.")?;
+    let request = client.post(
+        origin
+            .join("/api/devices/pair")
+            .map_err(|_| "Local device pairing failed.")?,
+    );
+    let request = match auth {
+        SessionAuth::Cookie(cookies) => request.header(reqwest::header::COOKIE, cookies),
+        SessionAuth::Bearer(token) => request.bearer_auth(token),
+    };
+    let mut response = request
+        .json(&json!({"name":"Ork desktop","platform":if cfg!(windows) {"win32"} else if cfg!(target_os="macos") {"darwin"} else {"linux"}}))
+        .send()
+        .await
+        .map_err(|_| "Local device pairing failed.")?;
     if response.status() != 201 {
         return Err("Local device pairing was refused. Sign in again and retry.".into());
     }
@@ -194,7 +214,7 @@ mod tests {
         ] {
             assert!(pair(
                 url::Url::parse(origin).unwrap(),
-                "private-session",
+                SessionAuth::Cookie("private-session"),
                 runner.clone()
             )
             .await
@@ -259,9 +279,13 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let runner = HostRunner::new(root.path().to_owned());
         runner.set_enabled(true);
-        let device = pair(origin, "session=fixture-session", runner)
-            .await
-            .unwrap();
+        let device = pair(
+            origin,
+            SessionAuth::Cookie("session=fixture-session"),
+            runner,
+        )
+        .await
+        .unwrap();
         tokio::time::timeout(Duration::from_secs(5), completed)
             .await
             .unwrap()

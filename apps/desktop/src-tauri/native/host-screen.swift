@@ -66,10 +66,20 @@ func run(_ request: [String: Any]) async throws -> [String: Any] {
         try fail("The approved application window is too large to capture.")
     }
     let pid = application.processID
+    let bundleId = application.bundleIdentifier
     func checkTarget() throws {
-        guard let running = NSRunningApplication(processIdentifier: pid), !running.isTerminated,
-            running.localizedName?.caseInsensitiveCompare(name) == .orderedSame
-        else { try fail("The approved application closed. Observe it again.") }
+        guard let running = NSRunningApplication(processIdentifier: pid), !running.isTerminated else {
+            try fail("The approved application closed. Observe it again.")
+        }
+        let matches: Bool
+        if !bundleId.isEmpty {
+            matches = running.bundleIdentifier == bundleId
+        } else {
+            matches = running.localizedName?.caseInsensitiveCompare(name) == .orderedSame
+        }
+        guard matches else {
+            try fail("The approved application closed. Observe it again.")
+        }
     }
     func point(_ action: [String: Any]) throws -> CGPoint {
         guard let x = action["x"] as? Double, let y = action["y"] as? Double,

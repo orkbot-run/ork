@@ -32,6 +32,8 @@ export function ShellSidePanel({
   rpc,
   panel,
   setPanel,
+  inert = false,
+  closePanelAndOpenChat,
   active,
   activeGroup,
   bots,
@@ -61,6 +63,8 @@ export function ShellSidePanel({
   rpc: ReturnType<typeof createSpaceRpc>;
   panel: Panel;
   setPanel: (panel: Panel) => void;
+  inert?: boolean;
+  closePanelAndOpenChat?: (kind: "bot" | "group", id: string, move: () => void) => void;
   active: Bot | undefined;
   activeGroup: Group | undefined;
   bots: Bot[];
@@ -104,8 +108,12 @@ export function ShellSidePanel({
     setGroups((current) =>
       current.some((item) => item.id === group.id) ? current : [group, ...current],
     );
-    navigate(`/app/g/${group.id}`);
-    setPanel(null);
+    const move = () => navigate(`/app/g/${group.id}`);
+    if (closePanelAndOpenChat) closePanelAndOpenChat("group", group.id, move);
+    else {
+      move();
+      setPanel(null);
+    }
     await refreshBots().catch(() => undefined);
   }
 
@@ -136,7 +144,15 @@ export function ShellSidePanel({
   );
 
   return (
-    <ResizableSidePanel open={open} panel={panel ?? "closed"}>
+    <ResizableSidePanel
+      open={open}
+      panel={panel ?? "closed"}
+      inert={inert}
+      onClose={() => setPanel(null)}
+      onUserResize={() => {
+        if (panel) setPanel(panel);
+      }}
+    >
       {open ? (
         <div className="rk-scroll overscroll-contain h-full w-full overflow-y-auto px-5 py-[17px]">
           {!(botTab && active) &&
@@ -159,8 +175,12 @@ export function ShellSidePanel({
               onCancel={() => setPanel(null)}
               onCreate={(input) => createGroup(input)}
               onOpenBot={(botId) => {
-                setPanel(null);
-                openBot(botId);
+                if (closePanelAndOpenChat)
+                  closePanelAndOpenChat("bot", botId, () => openBot(botId));
+                else {
+                  setPanel(null);
+                  openBot(botId);
+                }
               }}
             />
           ) : null}

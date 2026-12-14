@@ -41,6 +41,7 @@ import {
   saveVoicePreference,
   selectVoicePreference,
   voicePreferenceTarget,
+  workspaceOwnerWhere,
 } from "@orkbot/db";
 import { getLogger } from "@orkbot/logging";
 import { markExpectedFailure } from "@orkbot/logging/hono";
@@ -249,7 +250,7 @@ export async function resolveVoiceTarget(
   let botVoiceId: string | null = null;
   if (input.botId) {
     const bot = await deps.prisma.bot.findFirst({
-      where: { id: input.botId, spaceId: actor.spaceId, userId: actor.userId },
+      where: { id: input.botId, ...workspaceOwnerWhere(actor) },
       select: { voiceId: true },
     });
     if (!bot) throw new IsolationError();

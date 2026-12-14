@@ -24,10 +24,150 @@ export function parametersFor(tool: ConnectorTool) {
   // Type.Union (top-level oneOf/anyOf) serializes without type/properties, and
   // Anthropic rejects a root union, so it is flattened into one object schema.
   // Re-wrap only when needed so Type.Object schemas keep TypeBox Kind metadata.
-  if (!openAiToolParametersNeedNormalization(schema)) return schema;
-  return Type.Unsafe(
-    normalizeOpenAiToolParameters(JSON.parse(JSON.stringify(schema))),
-  ) as unknown as ReturnType<typeof Type.Object>;
+  if (
+    !openAiToolParametersNeedNormalization(schema) &&
+    tool.name !== "request_secret" &&
+    tool.name !== "secret_request"
+  ) {
+    return schema;
+  }
+  const normalized = normalizeOpenAiToolParameters(JSON.parse(JSON.stringify(schema)));
+  const adapted =
+    tool.name === "request_secret"
+      ? flattenRequestSecretWireParameters(normalized)
+      : tool.name === "secret_request"
+        ? annotateSecretRequestWireParameters(normalized)
+        : normalized;
+  return Type.Unsafe(adapted) as unknown as ReturnType<typeof Type.Object>;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return value != null && typeof value === "object" && !Array.isArray(value);
+}
+
+/** Add wire parameter descriptions for `secret_request` without enlarging raw `inputSchema`. */
+function annotateSecretRequestWireParameters(
+  schema: Record<string, unknown>,
+): Record<string, unknown> {
+  const properties = isPlainRecord(schema.properties) ? schema.properties : undefined;
+  if (!properties) return schema;
+  if (isPlainRecord(properties.name) && !properties.name.description) {
+    properties.name.description =
+      "Saved credential name from request_secret or list_secrets (lowercase slug).";
+  }
+  if (isPlainRecord(properties.url) && !properties.url.description) {
+    properties.url.description =
+      "Full HTTPS URL on the credential's saved origin (for example https://api.example.com/collections).";
+  }
+  if (isPlainRecord(properties.method) && !properties.method.description) {
+    properties.method.description = "HTTP method (default GET).";
+  }
+  if (isPlainRecord(properties.body) && !properties.body.description) {
+    properties.body.description =
+      "Optional request body string for POST, PUT, PATCH, or DELETE. Omit on GET and HEAD.";
+  }
+  if (isPlainRecord(properties.contentType) && !properties.contentType.description) {
+    properties.contentType.description =
+      "Request Content-Type when sending a body (default application/json).";
+  }
+  return schema;
+}
+
+/**
+ * Flatten `request_secret`'s nested `auth` union (`anyOf` + `const`) into a single object
+ * schema (`type.enum` + optional fields) and annotate destination wire parameters so constrained
+ * grammar decoders (such as OpenAI Responses on xAI) do not prune `credential`.
+ */
+function flattenRequestSecretWireParameters(
+  schema: Record<string, unknown>,
+): Record<string, unknown> {
+  const properties = isPlainRecord(schema.properties) ? schema.properties : undefined;
+  if (!properties) return schema;
+
+  if (isPlainRecord(properties.purpose) && !properties.purpose.description) {
+    properties.purpose.description =
+      'Use "api_key" for reusable API tokens (with credential, never oneTimeCode), "password" for website logins (with credential), and "otp" for short 4-12 char one-time browser verification codes (with oneTimeCode or connectionId).';
+  }
+  if (isPlainRecord(properties.connectionId) && !properties.connectionId.description) {
+    properties.connectionId.description =
+      "Pending connectionId from connect_app only. Omit when saving a credential or asking for a website oneTimeCode.";
+  }
+  if (isPlainRecord(properties.oneTimeCode) && !properties.oneTimeCode.description) {
+    properties.oneTimeCode.description =
+      "Short 4-12 char SMS/email 2FA code for an active browser sign-in ({origin}), typed once with browser_act fill_code. Never use oneTimeCode for API keys or tokens (its form disables submit on long tokens); use credential instead.";
+  }
+
+  const credential = isPlainRecord(properties.credential) ? properties.credential : undefined;
+  if (!credential) return schema;
+  if (!credential.description) {
+    credential.description =
+      'Required to save a reusable API key, bearer token, login, or command secret in the vault: {name: "lowercase-slug", origin: "https://api.example.com", auth: {type: "bearer" | "header" | "basic" | "login" | "command" | "card" | "contact"}}.';
+  }
+  const credentialProps = isPlainRecord(credential.properties) ? credential.properties : undefined;
+  if (credentialProps && isPlainRecord(credentialProps.name) && !credentialProps.name.description) {
+    credentialProps.name.description =
+      'Lowercase slug matching ^[a-z][a-z0-9_-]{0,63}$ (for example "directus-api-token"), never spaces or uppercase.';
+  }
+  const auth =
+    credentialProps && isPlainRecord(credentialProps.auth) ? credentialProps.auth : undefined;
+  if (!credentialProps || !auth) return schema;
+
+  const variants = (
+    Array.isArray(auth.anyOf) ? auth.anyOf : Array.isArray(auth.oneOf) ? auth.oneOf : []
+  ).filter(isPlainRecord);
+  if (variants.length === 0) return schema;
+
+  const authTypes: string[] = [];
+  const otherProps: Record<string, Record<string, unknown>> = {};
+  for (const variant of variants) {
+    const variantProps = isPlainRecord(variant.properties) ? variant.properties : undefined;
+    if (!variantProps) continue;
+    const typeSpec = isPlainRecord(variantProps.type) ? variantProps.type : undefined;
+    if (typeSpec) {
+      const candidates =
+        typeof typeSpec.const === "string"
+          ? [typeSpec.const]
+          : Array.isArray(typeSpec.enum)
+            ? typeSpec.enum.filter((entry): entry is string => typeof entry === "string")
+            : [];
+      for (const value of candidates) {
+        if (!authTypes.includes(value)) authTypes.push(value);
+      }
+    }
+    for (const [key, rawSpec] of Object.entries(variantProps)) {
+      if (key === "type" || !isPlainRecord(rawSpec) || key in otherProps) continue;
+      const cloned = { ...rawSpec };
+      delete cloned.const;
+      otherProps[key] = cloned;
+    }
+  }
+  if (isPlainRecord(otherProps.name) && !otherProps.name.description) {
+    otherProps.name.description =
+      'HTTP header name when type is "header" (for example "X-API-Key").';
+  }
+  if (isPlainRecord(otherProps.username) && !otherProps.username.description) {
+    otherProps.username.description = 'Username when type is "basic".';
+  }
+
+  credentialProps.auth = {
+    type: "object",
+    description:
+      typeof auth.description === "string" && auth.description
+        ? auth.description
+        : "Authentication method for the credential.",
+    properties: {
+      type: {
+        type: "string",
+        ...(authTypes.length > 0 ? { enum: authTypes } : {}),
+      },
+      ...otherProps,
+    },
+    required: ["type"],
+    ...(variants.every((variant) => variant.additionalProperties === false)
+      ? { additionalProperties: false }
+      : {}),
+  };
+  return schema;
 }
 
 /** builtinParameters hand-builds stricter schemas for some tools, and those carried none of

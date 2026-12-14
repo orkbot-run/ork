@@ -38,6 +38,17 @@ export function errorText(
     return t("This model cannot read images. Choose a model that supports images.");
   if (typeof message === "string" && message.trim() === MODEL_IMAGE_INPUT_UNKNOWN)
     return t("Image input is not configured for this model.");
+  if (
+    typeof message === "string" &&
+    (message.trim() === "Only organization administrators can manage the organization vault" ||
+      message.trim() === "Organization vault access denied")
+  )
+    return t("Only organization administrators can manage the organization vault.");
+  if (
+    typeof message === "string" &&
+    message.trim() === "Only workspace admins can perform this action."
+  )
+    return t("Only workspace admins can perform this action.");
   if (typeof message === "string" && message.trim() === CALL_NOT_RINGING_ERROR)
     return t("This call is no longer ringing.");
   if (errorCode(error) === CONNECTOR_AUTH_UNAVAILABLE)
@@ -58,8 +69,49 @@ export function voiceAccountErrorText(error: unknown): string | undefined {
     : t("Your voice provider key was rejected.");
 }
 
-function errorCode(error: unknown): unknown {
+export function errorCode(error: unknown): unknown {
   return error && typeof error === "object" && "code" in error ? error.code : undefined;
+}
+
+const SAFE_SECRET_ASK_ERROR_PREFIXES = [
+  "Only organization administrators",
+  "Only the user who started this run",
+  "Organization vault access denied",
+  "This prompt is no longer awaiting",
+  "A credential with this name",
+  "A command variable with this name",
+  "A website login needs",
+  "This answer is too long",
+  "Invalid credential destination",
+  "Invalid credential length",
+  "Credential cannot be used",
+  "Remove the existing credential",
+  "Credential limit reached",
+  "Invalid card",
+  "Invalid contact",
+  "This Space uses the account vault",
+] as const;
+
+export function secretAskErrorText(error: unknown, fallback = t("Could not send answer")): string {
+  const code = errorCode(error);
+  const message =
+    typeof error === "string"
+      ? error
+      : error &&
+          typeof error === "object" &&
+          "message" in error &&
+          typeof error.message === "string"
+        ? error.message
+        : undefined;
+  if (
+    code === "FORBIDDEN" ||
+    code === "CONFLICT" ||
+    (typeof message === "string" &&
+      SAFE_SECRET_ASK_ERROR_PREFIXES.some((prefix) => message.startsWith(prefix)))
+  ) {
+    return errorText(error, fallback);
+  }
+  return fallback;
 }
 
 export function credentialIssueText(field: CredentialField): string {

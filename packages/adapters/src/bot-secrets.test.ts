@@ -207,6 +207,26 @@ describe("authenticated secret requests", () => {
     expect(await requestWithBotSecret(input)).toMatchObject({ error: expect.any(String) });
   });
 
+  it("omits Content-Type on body-less GET requests and keeps it on POST with a body", async () => {
+    const { input, fetch } = await fixture();
+    await requestWithBotSecret(input);
+    const [, getInit] = fetch.mock.calls[0] as [string, RequestInit | undefined];
+    expect(new Headers(getInit?.headers).get("content-type")).toBeNull();
+    expect(new Headers(getInit?.headers).get("accept")).toBe("application/json");
+
+    await requestWithBotSecret({
+      ...input,
+      request: {
+        name: destination.name,
+        url: `${destination.origin}/v1/items`,
+        method: "POST",
+        body: '{"ok":true}',
+      },
+    });
+    const [, postInit] = fetch.mock.calls[1] as [string, RequestInit | undefined];
+    expect(new Headers(postInit?.headers).get("content-type")).toBe("application/json");
+  });
+
   it("cancels a stalled response body", async () => {
     const { input, fetch } = await fixture();
     const controller = new AbortController();
@@ -402,9 +422,36 @@ describe("resolveRequestSecretDestination", () => {
       resolveRequestSecretDestination({ label: "Code", purpose: "otp", connectionId: "null" }),
     ).toEqual({
       error:
-        "Provide either a reusable credential destination, a connectionId, or oneTimeCode for a code the page asked for.",
+        'Provide either a reusable credential destination in credential ({name, origin, auth: {type: "bearer" | "header" | "basic" | "login" | "command"}}), a pending connectionId from connect_app, or oneTimeCode ({origin}) for a code the page asked for.',
     });
   });
+
+  it("rejects mixed connectionId and oneTimeCode instead of silently picking connectionId", () => {
+    const resolved = resolveRequestSecretDestination({
+      label: "Directus API Token",
+      purpose: "api_key",
+      oneTimeCode: { origin: "https://zakopane-com-directus.234.studio" },
+      connectionId: "0",
+    });
+    expect(resolved.connectionId).toBeUndefined();
+    expect(resolved.oneTimeCodeOrigin).toBeUndefined();
+    expect(resolved.error).toContain("Pass only one of credential, connectionId, or oneTimeCode");
+  });
+
+  it.each(["api_key", "password"] as const)(
+    "rejects oneTimeCode when purpose is %s and guides back to list_secrets/credential",
+    (purpose) => {
+      const resolved = resolveRequestSecretDestination({
+        label: "Directus API Token for Zakopane.com",
+        purpose,
+        oneTimeCode: { origin: "https://zakopane-com-directus.234.studio" },
+      });
+      expect(resolved.oneTimeCodeOrigin).toBeUndefined();
+      expect(resolved.error).toContain('purpose "otp"');
+      expect(resolved.error).toContain("list_secrets and secret_request");
+      expect(resolved.error).toContain("credential");
+    },
+  );
 
   it("names the failing credential field instead of asking for a destination again", () => {
     const resolved = resolveRequestSecretDestination({

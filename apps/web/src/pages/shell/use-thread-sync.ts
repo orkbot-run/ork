@@ -12,8 +12,10 @@ import type {
   ThreadSnapshot,
 } from "@orkbot/contracts";
 import {
+  abortableDelay,
   anySignal,
   createRefreshCoalescer,
+  errorStatus,
   isRunTerminalEvent,
   isThreadSnapshotEvent,
   reconcileRefreshedThread,
@@ -50,6 +52,74 @@ import type { ThreadState } from "./use-thread-state";
 import { cachedThreadSnapshot } from "./use-thread-state";
 
 const THREAD_SNAPSHOT_TIMEOUT_MS = 2_000;
+const AUTHENTICATED_RPC_OK_EVENT = "orkbot:rpc-authenticated-ok";
+const UNAUTHORIZED_RECOVERY_COOLDOWN_MS = 1_000;
+
+function waitForAuthenticatedRpcOk(signal: AbortSignal): Promise<boolean> {
+  if (signal.aborted || typeof window === "undefined") return Promise.resolve(false);
+  return new Promise<boolean>((resolve) => {
+    const finish = (recovered: boolean) => {
+      signal.removeEventListener("abort", onAbort);
+      window.removeEventListener(AUTHENTICATED_RPC_OK_EVENT, onOk);
+      resolve(recovered);
+    };
+    const onOk = () => finish(true);
+    const onAbort = () => finish(false);
+    signal.addEventListener("abort", onAbort, { once: true });
+    window.addEventListener(AUTHENTICATED_RPC_OK_EVENT, onOk, { once: true });
+  });
+}
+
+function noteUnauthorized<T>(work: Promise<T>, onUnauthorized: () => void): Promise<T> {
+  return work.catch((error) => {
+    if (errorStatus(error) === 401) onUnauthorized();
+    throw error;
+  });
+}
+
+function wrapUnauthorizedStream(
+  stream: AsyncIterable<ProductEvent>,
+  onUnauthorized: () => void,
+): AsyncIterable<ProductEvent> {
+  return {
+    async *[Symbol.asyncIterator]() {
+      const iterator = stream[Symbol.asyncIterator]();
+      try {
+        while (true) {
+          const next = await iterator.next();
+          if (next.done) return;
+          yield next.value;
+        }
+      } catch (error) {
+        if (errorStatus(error) === 401) onUnauthorized();
+        throw error;
+      } finally {
+        await iterator.return?.(undefined).catch(() => {});
+      }
+    },
+  };
+}
+
+/**
+ * Restart the thread subscription after a transient 401 only once another RPC call succeeds,
+ * avoiding unauthenticated polling while still healing after cold-boot/session recovery.
+ */
+async function runRecoverableThreadSubscription(
+  abortSignal: AbortSignal,
+  createOptions: (onUnauthorized: () => void) => Parameters<typeof runThreadSubscription>[0],
+): Promise<void> {
+  while (!abortSignal.aborted) {
+    let sawUnauthorized = false;
+    await runThreadSubscription(
+      createOptions(() => {
+        sawUnauthorized = true;
+      }),
+    );
+    if (abortSignal.aborted || !sawUnauthorized) return;
+    if (!(await waitForAuthenticatedRpcOk(abortSignal))) return;
+    await abortableDelay(UNAUTHORIZED_RECOVERY_COOLDOWN_MS, abortSignal);
+  }
+}
 
 function threadSnapshotSignal(parent: AbortSignal): AbortSignal {
   return anySignal([parent, AbortSignal.timeout(THREAD_SNAPSHOT_TIMEOUT_MS)]);
@@ -329,7 +399,7 @@ export function useThreadSync({
     const snapshotRefresh = createRefreshCoalescer(() => refreshThread(active.id));
     const abort = new AbortController();
     const avatarSource = newLogoAvatarActivitySource();
-    void runThreadSubscription({
+    void runRecoverableThreadSubscription(abort.signal, (onUnauthorized) => ({
       signal: abort.signal,
       loadInitial: async () => {
         const primed = bootstrappedThread.current;
@@ -338,16 +408,38 @@ export function useThreadSync({
         return primed?.botId === active.id
           ? primed
           : pendingJump
-            ? rpc.threads.get({ botId: active.id }, { signal: threadSnapshotSignal(abort.signal) })
-            : refreshThread(active.id, threadSnapshotSignal(abort.signal));
+            ? noteUnauthorized(
+                rpc.threads.get(
+                  { botId: active.id },
+                  { signal: threadSnapshotSignal(abort.signal) },
+                ),
+                onUnauthorized,
+              )
+            : noteUnauthorized(
+                refreshThread(active.id, threadSnapshotSignal(abort.signal)),
+                onUnauthorized,
+              );
       },
       loadHead: () =>
-        rpc.threads.head({ botId: active.id }, { signal: threadSnapshotSignal(abort.signal) }),
-      refresh: () => refreshThread(active.id, threadSnapshotSignal(abort.signal)),
+        noteUnauthorized(
+          rpc.threads.head({ botId: active.id }, { signal: threadSnapshotSignal(abort.signal) }),
+          onUnauthorized,
+        ),
+      refresh: () =>
+        noteUnauthorized(
+          refreshThread(active.id, threadSnapshotSignal(abort.signal)),
+          onUnauthorized,
+        ),
       currentSnapshot: () => snapshotRef.current,
-      subscribe: (cursor, signal) =>
-        openLogoAvatarActivityFeed(avatarSource, snapshotRef.current, cursor, signal, () =>
-          rpc.threads.subscribe({ botId: active.id, cursor }, { signal }),
+      subscribe: async (cursor, signal) =>
+        wrapUnauthorizedStream(
+          await noteUnauthorized(
+            openLogoAvatarActivityFeed(avatarSource, snapshotRef.current, cursor, signal, () =>
+              rpc.threads.subscribe({ botId: active.id, cursor }, { signal }),
+            ),
+            onUnauthorized,
+          ),
+          onUnauthorized,
         ),
       beforeEvent: (event) => {
         webLogoAvatarActivity.apply(avatarSource, event);
@@ -375,6 +467,8 @@ export function useThreadSync({
           event.type === "bot.updated" ||
           event.type === "group.created" ||
           event.type === "run.started" ||
+          event.type === "run.waiting_input" ||
+          event.type === "computer.takeover.requested" ||
           isRunTerminalEvent(event) ||
           event.type === "thread.cleared"
         ) {
@@ -395,13 +489,17 @@ export function useThreadSync({
         }
         if (
           isRunTerminalEvent(event) ||
+          event.type === "run.started" ||
           event.type === "run.waiting_input" ||
-          event.type === "skill.teaching.stopped"
+          event.type === "computer.takeover.requested" ||
+          event.type === "skill.teaching.stopped" ||
+          isComputerStatusEvent(event)
         ) {
-          // waiting_input: reconcile ask cards if a stale post-send refresh raced SSE.
+          // Reconcile transcript/panel state so late events and computer status updates stay in sync.
           void snapshotRefresh.invalidate().catch(() => undefined);
-        } else if (isComputerStatusEvent(event)) {
-          void refreshComputerScreen(active.id).catch(() => undefined);
+          if (isComputerStatusEvent(event)) {
+            void refreshComputerScreen(active.id).catch(() => undefined);
+          }
         }
         if (isRunTerminalEvent(event)) {
           refreshRoutineHistory(event.runId);
@@ -411,7 +509,7 @@ export function useThreadSync({
           });
         }
       },
-    });
+    }));
     return () => {
       sidebarRefresh.dispose();
       snapshotRefresh.dispose();
@@ -439,18 +537,35 @@ export function useThreadSync({
     const snapshotRefresh = createRefreshCoalescer(() => refreshGroupThread(groupId));
     const abort = new AbortController();
     const avatarSource = newLogoAvatarActivitySource();
-    void runThreadSubscription({
+    void runRecoverableThreadSubscription(abort.signal, (onUnauthorized) => ({
       signal: abort.signal,
       loadInitial: () =>
-        pendingJump
-          ? rpc.threads.get({ groupId }, { signal: threadSnapshotSignal(abort.signal) })
-          : refreshGroupThread(groupId, threadSnapshotSignal(abort.signal)),
-      loadHead: () => rpc.threads.head({ groupId }, { signal: threadSnapshotSignal(abort.signal) }),
-      refresh: () => refreshGroupThread(groupId, threadSnapshotSignal(abort.signal)),
+        noteUnauthorized(
+          pendingJump
+            ? rpc.threads.get({ groupId }, { signal: threadSnapshotSignal(abort.signal) })
+            : refreshGroupThread(groupId, threadSnapshotSignal(abort.signal)),
+          onUnauthorized,
+        ),
+      loadHead: () =>
+        noteUnauthorized(
+          rpc.threads.head({ groupId }, { signal: threadSnapshotSignal(abort.signal) }),
+          onUnauthorized,
+        ),
+      refresh: () =>
+        noteUnauthorized(
+          refreshGroupThread(groupId, threadSnapshotSignal(abort.signal)),
+          onUnauthorized,
+        ),
       currentSnapshot: () => snapshotRef.current,
-      subscribe: (cursor, signal) =>
-        openLogoAvatarActivityFeed(avatarSource, snapshotRef.current, cursor, signal, () =>
-          rpc.threads.subscribe({ groupId, cursor }, { signal }),
+      subscribe: async (cursor, signal) =>
+        wrapUnauthorizedStream(
+          await noteUnauthorized(
+            openLogoAvatarActivityFeed(avatarSource, snapshotRef.current, cursor, signal, () =>
+              rpc.threads.subscribe({ groupId, cursor }, { signal }),
+            ),
+            onUnauthorized,
+          ),
+          onUnauthorized,
         ),
       beforeEvent: (event) => webLogoAvatarActivity.apply(avatarSource, event),
       applyEvent: (event) =>
@@ -491,16 +606,23 @@ export function useThreadSync({
         }
         if (
           event.type === "run.started" ||
+          event.type === "run.waiting_input" ||
+          event.type === "computer.takeover.requested" ||
           event.type === "bot.updated" ||
           event.type === "group.updated" ||
           isRunTerminalEvent(event)
         ) {
           void sidebarRefresh.invalidate().catch(() => undefined);
         }
-        if (isRunTerminalEvent(event) || event.type === "run.waiting_input") {
+        if (
+          isRunTerminalEvent(event) ||
+          event.type === "run.waiting_input" ||
+          event.type === "computer.takeover.requested"
+        ) {
           // waiting_input: reconcile ask cards if a stale post-send refresh raced SSE.
           void snapshotRefresh.invalidate().catch(() => undefined);
-        } else if (isComputerStatusEvent(event) && event.botId === computerBotIdRef.current) {
+        }
+        if (isComputerStatusEvent(event) && event.botId === computerBotIdRef.current) {
           void refreshComputerScreen(event.botId).catch(() => undefined);
         }
         if (isRunTerminalEvent(event)) {
@@ -511,7 +633,7 @@ export function useThreadSync({
           });
         }
       },
-    });
+    }));
     return () => {
       sidebarRefresh.dispose();
       snapshotRefresh.dispose();

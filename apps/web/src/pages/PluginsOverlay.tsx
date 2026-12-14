@@ -2745,24 +2745,30 @@ export function PluginsOverlay({
                     data-testid="registered-mcp-server"
                     className={`flex min-w-0 items-center gap-3 rounded-xl px-2.5 py-2 ${ROW_HOVER}`}
                   >
-                    <button
-                      type="button"
-                      className="flex min-w-0 flex-1 items-center gap-3 text-start focus-visible:outline-none"
-                      onClick={() =>
-                        openMcpDetail({ kind: "server", serverId: server.id, returnTo: "manage" })
-                      }
-                    >
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
                       <McpServerIcon server={server} />
                       <div className="min-w-0 flex-1">
-                        <span className="block truncate text-[15px] font-medium">
-                          {server.name}
-                        </span>
-                        <span className="block truncate text-[13px] text-muted-foreground">
-                          {mcpServerAuthLabel(server)}
-                        </span>
+                        <button
+                          type="button"
+                          className="block w-full min-w-0 text-start focus-visible:outline-none"
+                          onClick={() =>
+                            openMcpDetail({
+                              kind: "server",
+                              serverId: server.id,
+                              returnTo: "manage",
+                            })
+                          }
+                        >
+                          <span className="block truncate text-[15px] font-medium">
+                            {server.name}
+                          </span>
+                          <span className="block truncate text-[13px] text-muted-foreground">
+                            {mcpServerAuthLabel(server)}
+                          </span>
+                        </button>
                         <McpServerHealthLine health={server.health} />
                       </div>
-                    </button>
+                    </div>
                     <div className="flex shrink-0 items-center gap-1.5">
                       {canManageWorkspace &&
                       onOpenMcp &&

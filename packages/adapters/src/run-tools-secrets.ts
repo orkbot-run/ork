@@ -29,6 +29,7 @@ import {
   resolveRequestSecretDestination,
   sameSecretDestination,
 } from "./bot-secrets.js";
+import { UNGRANTED_ORGANIZATION_COMMAND_VARIABLE_CONFLICT } from "./organization-vault.js";
 import { addRunSecrets, pauseForSecret, persistTurnCheckpoint } from "./run-context.js";
 import { recordEffect } from "./run-effects.js";
 import { renewRunLease } from "./run-lifecycle.js";
@@ -58,7 +59,13 @@ export const secretTools: ToolHandlers = {
       where: { userId: run.userId, spaceId: run.spaceId, kind: runLoginKind(run.id, parsed.data) },
     });
     if (forgotten.count > 0) return call.finish({ removed: true });
-    return call.finish(await forgetBotSecret(deps.prisma, run, parsed.data));
+    try {
+      return call.finish(await forgetBotSecret(deps.prisma, run, parsed.data));
+    } catch (error) {
+      return call.finish({
+        error: error instanceof Error ? error.message : "Could not forget credential.",
+      });
+    }
   },
   async generate_secret(ctx, call) {
     const { deps, run } = ctx;
@@ -142,7 +149,10 @@ export const secretTools: ToolHandlers = {
       const conflict = await findCommandVariableConflict(deps.prisma, run, destination);
       if (conflict) {
         return call.finish({
-          error: `Invalid credential destination — name: ${conflict} is already exported as the same variable. Choose another name.`,
+          error:
+            conflict === UNGRANTED_ORGANIZATION_COMMAND_VARIABLE_CONFLICT
+              ? "Invalid credential destination — another organization credential is already exported as the same variable. Choose another name."
+              : `Invalid credential destination — name: ${conflict} is already exported as the same variable. Choose another name.`,
         });
       }
       const known = held
@@ -285,8 +295,9 @@ export const secretTools: ToolHandlers = {
     const recordedForAsk = await recordEffect(deps, run, name, effectKey, args);
     const missingSecretAction = resolveMissingRunSecretAction(recordedForAsk.effect);
     if (missingSecretAction.action === "return") return missingSecretAction.result;
+    let connectionStatus: Awaited<ReturnType<typeof reconcileManagedConnection>> | undefined;
     if (connectionId) {
-      const connectionStatus = await reconcileManagedConnection(
+      connectionStatus = await reconcileManagedConnection(
         deps.prisma,
         deps.connectors,
         run,
@@ -333,6 +344,12 @@ export const secretTools: ToolHandlers = {
           : uncertainEffectResult(name);
       }
       return settleUncertainEffect(deps.prisma, recordedForAsk.effect.id, "request_secret");
+    }
+    if (connectionId && connectionStatus === "missing") {
+      return call.finish({
+        error:
+          'Unknown or inactive connectionId. Use connect_app to start a managed app connection first, or pass credential: {name, origin, auth: {type: "bearer"}} to save a reusable API credential in the vault.',
+      });
     }
     // A code card names the site itself, so a label cannot pose as another one.
     const askText = codeOrigin

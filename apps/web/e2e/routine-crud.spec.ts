@@ -217,9 +217,11 @@ test("routine editing updates in place, preserves timezone, deletion persists, a
     modelId: "llama-3.3-70b",
     thinkingLevel: null,
   });
-  await expect(page.getByRole("button", { name: /Model check/ })).toContainText("llama-3.3-70b");
 
   await page.getByRole("button", { name: /Model check/ }).click();
+  await page.getByRole("button", { name: "Advanced", exact: true }).click();
+  await expect(modelSelect).toHaveValue("openai-compatible::llama-3.3-70b");
+  await page.keyboard.press("Escape");
   await page.locator("label:has-text('Name') input").fill("Renamed model check");
   const renamePatch = await saveAndReturn(page, "routines/update");
   for (const column of ["modelProvider", "modelId", "thinkingLevel"])
@@ -339,11 +341,11 @@ test("switching bots while a routine save is pending does not reopen stale state
     .getByRole("button", { name: /^Second/ })
     .click();
   await page.waitForURL(new RegExp(`/app/${secondBot.id}$`));
-  await expect(page.getByTestId("side-panel")).toHaveAttribute("data-panel", "closed");
+  await expect(page.getByTestId("side-panel")).toHaveAttribute("data-panel", "computer");
 
   releaseUpdate();
   await updateResponse;
-  await expect(page.getByTestId("side-panel")).toHaveAttribute("data-panel", "closed");
+  await expect(page.getByTestId("side-panel")).toHaveAttribute("data-panel", "computer");
   await expect(page.getByRole("alert")).toHaveCount(0);
 
   await openBotPanelTab(page, "Routines");

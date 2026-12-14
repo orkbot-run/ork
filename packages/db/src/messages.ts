@@ -134,6 +134,27 @@ export async function createThreadMessageInTransaction(
         update: { unread: false, lastReadSeq: message.seq },
       });
       if (input.markUnread !== false) {
+        if (typeof tx.$executeRaw === "function") {
+          await tx.$executeRaw`
+            INSERT INTO "thread_read_states" ("threadId", "userId", "unread", "updatedAt")
+            SELECT t."id", sm."userId", true, NOW()
+            FROM "threads" t
+            JOIN "spaces" s ON s."id" = t."spaceId"
+            JOIN "space_members" sm ON sm."spaceId" = t."spaceId"
+            WHERE t."id" = ${input.threadId}
+              AND sm."userId" <> ${input.senderUserId}
+              AND EXISTS (
+                SELECT 1
+                FROM "central_workspace_bindings" b
+                WHERE b."organizationType" = 'shared'
+                  AND (
+                    b."spaceId" = s."id"
+                    OR (b."id" = s."admissionWorkspaceId" AND b."localOrganizationId" = s."organizationId")
+                  )
+              )
+            ON CONFLICT ("threadId", "userId")
+            DO UPDATE SET "unread" = true, "updatedAt" = NOW()`;
+        }
         await tx.threadReadState.updateMany({
           where: { threadId: input.threadId, userId: { not: input.senderUserId } },
           data: { unread: true },

@@ -16,10 +16,12 @@ import type { PrismaClient } from "@orkbot/db";
 import {
   crossSpaceCommunicationAllowed,
   formatMessagingLinkCode,
+  isSharedSpace,
   issueMessagingLinkCode,
   isUniqueViolation,
   recordAuditEvent,
   runAsSystem,
+  workspaceOwnerWhere,
 } from "@orkbot/db";
 import { getLogger } from "@orkbot/logging";
 import { ORPCError } from "@orpc/server";
@@ -121,14 +123,22 @@ export function messagingRoutes(ctx: RouterContext) {
             deps.prisma.bot.findFirst({
               where: {
                 id: input.botId,
-                userId: context.actor.userId,
                 archivedAt: null,
-                space: { memberships: { some: { userId: context.actor.userId } } },
+                space: {
+                  deletingAt: null,
+                  memberships: { some: { userId: context.actor.userId } },
+                },
               },
-              select: { id: true, spaceId: true },
+              select: { id: true, spaceId: true, userId: true },
             }),
           );
-          if (!bot) throw new ORPCError("NOT_FOUND");
+          if (
+            !bot ||
+            (bot.userId !== undefined &&
+              bot.userId !== context.actor.userId &&
+              !(await isSharedSpace(deps.prisma, bot.spaceId)))
+          )
+            throw new ORPCError("NOT_FOUND");
           // One chat identity per bot: delivery mirrors a bot's replies to
           // exactly one conversation.
           // The bot may live in another space, so look across them.
@@ -172,8 +182,7 @@ export function messagingRoutes(ctx: RouterContext) {
           const bot = await deps.prisma.bot.findFirst({
             where: {
               id: input.botId,
-              spaceId: context.actor.spaceId,
-              userId: context.actor.userId,
+              ...workspaceOwnerWhere(context.actor),
               archivedAt: null,
             },
             select: { id: true },

@@ -71,7 +71,6 @@ impl Locale {
         Ok(changed)
     }
 
-    #[cfg(test)]
     pub fn tag(&self) -> &str {
         &self.tag
     }
@@ -114,8 +113,24 @@ fn resolve(raw: &str) -> String {
         "pt" => "pt-BR",
         "es" => "es",
         "iw" => "he",
-        "zh" if matches!(parts.get(1).copied(), Some("hant" | "tw" | "hk" | "mo")) => "zh-TW",
-        "zh" => "zh-CN",
+        "zh" => {
+            // Stop before BCP-47 singleton extensions (`-u-`, `-x-`) so `-x-hant` cannot affect script.
+            let subtags = parts[1..]
+                .iter()
+                .copied()
+                .take_while(|part| part.len() > 1)
+                .collect::<Vec<_>>();
+            if subtags.contains(&"hans") {
+                "zh-CN"
+            } else if subtags
+                .iter()
+                .any(|part| matches!(*part, "hant" | "tw" | "hk" | "mo"))
+            {
+                "zh-TW"
+            } else {
+                "zh-CN"
+            }
+        }
         language => language,
     };
     if candidate == "en" || catalogs().contains_key(candidate) {
@@ -160,8 +175,45 @@ where
         .unwrap_or_else(|| "en".to_owned())
 }
 
+fn is_posix_c_locale(raw: &str) -> bool {
+    let stripped = raw
+        .split('.')
+        .next()
+        .unwrap_or(raw)
+        .split('@')
+        .next()
+        .unwrap_or(raw)
+        .trim();
+    stripped.eq_ignore_ascii_case("C") || stripped.eq_ignore_ascii_case("POSIX")
+}
+
+fn collect_posix_languages<F>(mut lookup: F, languages: &mut Vec<String>)
+where
+    F: FnMut(&str) -> Option<String>,
+{
+    let effective = ["LC_ALL", "LC_MESSAGES", "LANG"]
+        .into_iter()
+        .find_map(|key| lookup(key).filter(|value| !value.trim().is_empty()));
+    if let Some(ref value) = effective {
+        if is_posix_c_locale(value) {
+            languages.push("en".to_owned());
+            return;
+        }
+    }
+    if let Some(language_list) = lookup("LANGUAGE") {
+        for entry in language_list.split(':') {
+            let trimmed = entry.trim();
+            if !trimmed.is_empty() {
+                languages.push(trimmed.to_owned());
+            }
+        }
+    }
+    if let Some(value) = effective {
+        languages.push(value);
+    }
+}
+
 fn system_preferred_languages() -> Vec<String> {
-    #[allow(unused_mut)]
     let mut languages = Vec::new();
     #[cfg(target_os = "macos")]
     {
@@ -184,13 +236,49 @@ fn system_preferred_languages() -> Vec<String> {
             }
         }
     }
-    for key in ["LC_ALL", "LC_MESSAGES", "LANG"] {
-        if let Ok(value) = std::env::var(key) {
-            if !value.trim().is_empty() {
-                languages.push(value);
+    #[cfg(target_os = "windows")]
+    {
+        const MUI_LANGUAGE_NAME: u32 = 0x8;
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GetUserPreferredUILanguages(
+                dw_flags: u32,
+                pul_num_languages: *mut u32,
+                pwsz_languages_buffer: *mut u16,
+                pcch_languages_buffer: *mut u32,
+            ) -> i32;
+        }
+
+        let mut count: u32 = 0;
+        let mut len: u32 = 0;
+        let ok = unsafe {
+            GetUserPreferredUILanguages(
+                MUI_LANGUAGE_NAME,
+                &mut count,
+                std::ptr::null_mut(),
+                &mut len,
+            )
+        };
+        if ok != 0 && len > 0 {
+            let mut buffer = vec![0u16; len as usize];
+            let ok = unsafe {
+                GetUserPreferredUILanguages(
+                    MUI_LANGUAGE_NAME,
+                    &mut count,
+                    buffer.as_mut_ptr(),
+                    &mut len,
+                )
+            };
+            if ok != 0 {
+                for slice in buffer[..len as usize].split(|&ch| ch == 0) {
+                    if !slice.is_empty() {
+                        languages.push(String::from_utf16_lossy(slice));
+                    }
+                }
             }
         }
     }
+    collect_posix_languages(|key| std::env::var(key).ok(), &mut languages);
     languages
 }
 
@@ -317,6 +405,10 @@ mod tests {
             ("zh_Hant_CN", "zh-TW"),
             ("zh-Hans-TW", "zh-CN"),
             ("zh-HK", "zh-TW"),
+            ("zh-cmn-Hant-TW", "zh-TW"),
+            ("zh-yue-HK", "zh-TW"),
+            ("zh-cmn-Hans-TW", "zh-CN"),
+            ("zh-x-hant", "zh-CN"),
             ("ar-SA", "en"),
             ("en-GB", "en"),
         ] {
@@ -408,5 +500,31 @@ mod tests {
         assert_eq!(resolve_preferred(["en-US", "pl-PL"]), "en");
         assert_eq!(resolve_preferred(["C.UTF-8", "pl_PL.UTF-8"]), "pl");
         assert_eq!(resolve_preferred::<[&str; 0], _>([]), "en");
+    }
+
+    #[test]
+    fn posix_env_honors_language_list_and_lc_all_override() {
+        let mut list = Vec::new();
+        collect_posix_languages(
+            |key| match key {
+                "LANGUAGE" => Some("cs:pl:en".into()),
+                "LANG" => Some("cs_CZ.UTF-8".into()),
+                _ => None,
+            },
+            &mut list,
+        );
+        assert_eq!(resolve_preferred(&list), "pl");
+
+        let mut lc_all_c = Vec::new();
+        collect_posix_languages(
+            |key| match key {
+                "LC_ALL" => Some("C.UTF-8".into()),
+                "LANGUAGE" => Some("pl:en".into()),
+                "LANG" => Some("pl_PL.UTF-8".into()),
+                _ => None,
+            },
+            &mut lc_all_c,
+        );
+        assert_eq!(resolve_preferred(&lc_all_c), "en");
     }
 }

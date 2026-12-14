@@ -64,10 +64,11 @@ process.env.ANALYTICS_PROVIDER = "none";
 // without runAsTenant/runAsSystem returns nothing there, as in production, so
 // fail the suite on it instead. Loaded only then: other tests need no database.
 if (process.env.VERIFY_DATABASE) {
-  const { createPool, drainUnscopedDatabaseAccess } = await import("@orkbot/db");
+  const { drainUnscopedDatabaseAccess } = await import("../../db/src/row-security.js");
   // Each app reconciles all durable work in its database, including a fixture's unfinished
   // runs, so parallel files each get a copy of the pristine migrated database.
   if (process.env.COPY_TEST_DATABASE) {
+    const { createPool } = await import("../../db/src/client.js");
     const owner = new URL(process.env.DATABASE_MIGRATION_URL!);
     const template = owner.pathname.slice(1);
     const copy = `${template}_${randomUUID().replaceAll("-", "")}`;

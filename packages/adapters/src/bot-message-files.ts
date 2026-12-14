@@ -22,6 +22,7 @@ import {
 import type { Artifact, Computer, Prisma } from "@orkbot/db";
 import {
   assertRunCanWriteHistory,
+  isSharedSpace,
   parseComputerMode,
   resolveArtifactVersionInTransaction,
 } from "@orkbot/db";
@@ -110,11 +111,12 @@ export async function loadDelegatedFileSource(
 ) {
   if (!run.sourceMessageId || (run.trigger !== "bot_message" && run.trigger !== "follow_up"))
     return undefined;
+  const shared = await isSharedSpace(prisma, run.spaceId);
   const source = await prisma.message.findFirst({
     where: {
       id: run.sourceMessageId,
       threadId: run.threadId,
-      thread: { spaceId: run.spaceId, userId: run.userId },
+      thread: shared ? { spaceId: run.spaceId } : { spaceId: run.spaceId, userId: run.userId },
     },
     select: { id: true, role: true, runId: true, blocks: true },
   });
@@ -158,12 +160,14 @@ export async function prepareBotFiles(
   const maxBytes = deps.maxUploadSizeBytes ?? ATTACHMENT_MAX_BYTES;
   const nonces = requested.map((_, index) => `bot-files:${deliveryKey}:${index}`);
   const owner = { spaceId: run.spaceId, userId: run.userId };
+  const shared = await isSharedSpace(deps.prisma, run.spaceId);
+  const botOwner = shared ? { spaceId: run.spaceId } : owner;
   const validateTarget = async (tx: Pick<Prisma.TransactionClient, "bot">) => {
     const [sender, recipient] = await Promise.all([
       tx.bot.findFirst({
         where: {
           id: run.botId,
-          ...owner,
+          ...botOwner,
           archivedAt: null,
           computerId: source.computerId,
           computerSwitching: false,
@@ -173,7 +177,7 @@ export async function prepareBotFiles(
       tx.bot.findFirst({
         where: {
           id: target.botId,
-          ...owner,
+          ...botOwner,
           archivedAt: null,
           computerId: target.computerId,
           computerSwitching: false,
@@ -238,7 +242,7 @@ export async function prepareBotFiles(
     if (existing.size !== requested.length) {
       const computer = await withAbort(source.computer(), context.signal);
       snapshot =
-        (await deps.prisma.computer.findFirst({ where: { id: source.computerId, ...owner } })) ??
+        (await deps.prisma.computer.findFirst({ where: { id: source.computerId, ...botOwner } })) ??
         undefined;
       if (
         !snapshot ||
@@ -252,7 +256,7 @@ export async function prepareBotFiles(
       );
       if (new Set(paths).size !== paths.length)
         throw new BotFileTransferError("files must not contain duplicate paths");
-      const shared =
+      const sharesComputer =
         !options?.requireArtifacts &&
         target.computerId === snapshot.id &&
         source.mode === "team" &&
@@ -260,7 +264,7 @@ export async function prepareBotFiles(
           Promise.resolve(sandbox.sharesWorkspace?.(computer) ?? false),
           context.signal,
         ));
-      if (shared)
+      if (sharesComputer)
         workspaceFiles = {
           computerId: snapshot.id,
           version: botFileComputerVersion(snapshot),
@@ -268,7 +272,7 @@ export async function prepareBotFiles(
         };
       if (!sandbox.readTransferFile)
         throw new BotFileTransferError("File transfer is unsupported on this computer");
-      if (!shared && !deps.artifacts)
+      if (!sharesComputer && !deps.artifacts)
         throw new BotFileTransferError("Attachment storage is unavailable");
       const limits = { maxBytes, maxFiles: 256, maxDepth: 16, maxMetadataBytes: 256 * 1024 };
       for (let index = 0; index < paths.length; index++) {
@@ -306,7 +310,7 @@ export async function prepareBotFiles(
         }
         if (bytes.byteLength > maxBytes)
           throw new BotFileTransferError("File exceeds the attachment limit");
-        if (shared) continue;
+        if (sharesComputer) continue;
         if (!mimeType) {
           const content = bytes;
           bytes = await archiveBotFiles(
@@ -347,7 +351,7 @@ export async function prepareBotFiles(
           throw new BotFileTransferError("File source run is no longer active");
         await validateTarget(tx);
         if (snapshot) {
-          const current = await tx.computer.findFirst({ where: { id: snapshot.id, ...owner } });
+          const current = await tx.computer.findFirst({ where: { id: snapshot.id, ...botOwner } });
           if (!current || botFileComputerVersion(current) !== botFileComputerVersion(snapshot))
             throw new BotFileTransferError("File source computer changed during delivery");
         }
@@ -359,6 +363,7 @@ export async function prepareBotFiles(
         )) {
           const params = {
             ...owner,
+            ...(shared ? { sharedWorkspace: true } : {}),
             botId: target.botId,
             groupId: target.groupId,
             name: item.name,
@@ -416,11 +421,12 @@ export async function delegatedFilesInstruction(
   );
   if (!block || !("workspaceFiles" in block) || !block.workspaceFiles) return "";
   const files = block.workspaceFiles;
+  const sharedWorkspace = await isSharedSpace(deps.prisma, run.spaceId);
   const source = await deps.prisma.bot.findFirst({
     where: {
       id: block.fromBotId,
       spaceId: run.spaceId,
-      userId: run.userId,
+      ...(sharedWorkspace ? {} : { userId: run.userId }),
       archivedAt: null,
       computerId: files.computerId,
       computerSwitching: false,

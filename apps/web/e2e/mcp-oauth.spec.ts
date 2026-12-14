@@ -6,7 +6,13 @@ import type { McpServer } from "@orkbot/contracts";
 import { MCP_OAUTH_CLIENT_REQUIRED } from "@orkbot/contracts";
 import type { Route } from "@playwright/test";
 import { MCP_OAUTH_CHANNEL } from "../src/lib/mcp-oauth-channel";
-import { captureScreenshot, completeOnboarding, openIntegrationsAdd, signup } from "./helpers";
+import {
+  captureScreenshot,
+  completeOnboarding,
+  openIntegrations,
+  openIntegrationsAdd,
+  signup,
+} from "./helpers";
 import { expect, test } from "./renderer-test";
 
 for (const nativeCallback of [false, true]) {
@@ -97,7 +103,7 @@ for (const nativeCallback of [false, true]) {
       });
     });
 
-    await page.getByRole("button", { name: "Connect apps", exact: true }).click();
+    await openIntegrations(page);
     await openIntegrationsAdd(page, "Manage MCP servers");
     await expect(page.getByText("Linear MCP", { exact: true })).toBeVisible();
     await captureScreenshot(page, testInfo, "mcp-oauth-ready");
@@ -205,7 +211,7 @@ test("adds an MCP server with a pre-registered OAuth client", async ({ page }, t
     });
   });
 
-  await page.getByRole("button", { name: "Connect apps", exact: true }).click();
+  await openIntegrations(page);
   await openIntegrationsAdd(page, "Manage MCP servers");
 
   await page.getByLabel("Server name").fill("Gmail");
@@ -286,7 +292,7 @@ test("asks for a client ID when the MCP server cannot register one", async ({ pa
     });
   });
 
-  await page.getByRole("button", { name: "Connect apps", exact: true }).click();
+  await openIntegrations(page);
   await openIntegrationsAdd(page, "Manage MCP servers");
   await page.getByRole("button", { name: "Connect OAuth", exact: true }).click();
 

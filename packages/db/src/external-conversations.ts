@@ -9,7 +9,7 @@ import { stripDirectionalControls } from "@orkbot/core";
 import type { PrismaClient } from "./client.js";
 import { Prisma } from "./client.js";
 import { withNewestThreadMessages } from "./preview-messages.js";
-import { IsolationError } from "./scope.js";
+import { IsolationError, workspaceOwnerSpacesWhere, workspaceOwnerWhere } from "./scope.js";
 import { previewFromBlocks } from "./thread-listing.js";
 
 interface ExternalBotSenderRow {
@@ -24,8 +24,7 @@ export function createExternalConversationRepos(prisma: PrismaClient) {
       if (spaceIds.length === 0) return [];
       const rows = await prisma.externalConversation.findMany({
         where: {
-          spaceId: { in: spaceIds },
-          userId: actor.userId,
+          ...workspaceOwnerSpacesWhere(actor, spaceIds),
           bot: { archivedAt: null },
           thread: { isNot: null },
         },
@@ -123,8 +122,7 @@ export function createExternalConversationRepos(prisma: PrismaClient) {
       const result = await prisma.externalConversation.updateMany({
         where: {
           id: externalConversationId,
-          spaceId: actor.spaceId,
-          userId: actor.userId,
+          ...workspaceOwnerWhere(actor),
         },
         data: policy,
       });

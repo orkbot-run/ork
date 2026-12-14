@@ -23,7 +23,7 @@ type ComputerCardProps = {
   onRefresh: () => Promise<void>;
 };
 
-const cardClass = "w-[min(100%,460px)] max-w-full rounded-[18px] bg-card px-4 py-3.5";
+const cardClass = "w-[460px] max-w-full rounded-[18px] bg-card px-4 py-3.5";
 const bodyClass = "my-2.5 text-[14.5px] leading-[1.5] text-foreground/75";
 
 function requestError(error: unknown) {

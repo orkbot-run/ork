@@ -1854,6 +1854,16 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
           !env.desktopAccountKey,
         )
       : undefined;
+  if (stopWorkspaceAuthority && "ready" in stopWorkspaceAuthority) {
+    let authorityWarmupTimer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      stopWorkspaceAuthority.ready,
+      new Promise<void>((resolve) => {
+        authorityWarmupTimer = setTimeout(resolve, 5_000);
+        authorityWarmupTimer.unref?.();
+      }),
+    ]).finally(() => clearTimeout(authorityWarmupTimer));
+  }
   const stopWorkspaceLifecycle =
     installation && workspaceAuthority && !env.desktopAccountKey
       ? startWorkspaceLifecycle(

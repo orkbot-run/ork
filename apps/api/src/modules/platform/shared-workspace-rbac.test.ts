@@ -105,7 +105,12 @@ function createRbacDeps() {
           const ids = new Set((where.OR ?? []).flatMap((clause) => (clause.id ? [clause.id] : [])));
           return [...artifactRows.values()]
             .filter((row) => ids.has(row.id) || (row.rootArtifactId && ids.has(row.rootArtifactId)))
-            .map((row) => ({ id: row.id, storageKey: row.storageKey, botId: row.botId }));
+            .map((row) => ({
+              id: row.id,
+              storageKey: row.storageKey,
+              botId: row.botId,
+              userId: row.userId,
+            }));
         },
       ),
       delete: deleteArtifact,

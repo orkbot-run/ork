@@ -368,10 +368,12 @@ class TarStream {
     this.keep = false;
     if (type === "x") {
       this.current = { path: null, kind: "pax" };
-      this.keep = size <= 64 * 1024;
+      if (size > this.limits.fileBytes) throw tooLarge();
+      this.keep = true;
     } else if (type === "L") {
       this.current = { path: null, kind: "longname" };
-      this.keep = size <= 64 * 1024;
+      if (size > this.limits.fileBytes) throw tooLarge();
+      this.keep = true;
     } else if (type === "0" || type === "\0" || type === "7") {
       this.nextName = null;
       const path = safeArchivePath(name);
@@ -397,7 +399,7 @@ class TarStream {
     this.current = null;
     if (!current || !this.keep) return;
     const bytes = concat(this.buffer, this.bufferSize);
-    if (current.kind === "pax") this.nextName = paxPath(bytes);
+    if (current.kind === "pax") this.nextName = paxPath(bytes) ?? this.nextName;
     else if (current.kind === "longname") this.nextName = ascii(bytes);
     else if (current.kind === "file" && current.path) {
       const entry = this.entries.at(-1);

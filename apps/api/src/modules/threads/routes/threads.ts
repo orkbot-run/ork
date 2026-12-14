@@ -29,6 +29,7 @@ import {
   cancelBackgroundHelper,
   createExternalConversationRepos,
   createThreadMessageInTransaction,
+  ForbiddenRunInputAnswerError,
   IsolationError,
   isUniqueViolation,
   lockOwnedGroup,
@@ -44,7 +45,7 @@ import { getLogger } from "@orkbot/logging";
 import { ORPCError } from "@orpc/server";
 import { prepareSendAiConsent } from "#modules/accounts/ai-consent";
 import { assertTeachingSendAllowed } from "#modules/agents/taught-skills";
-import { mapBotSecretInputError } from "#modules/bots/routes/bots";
+import { mapBotSecretStoreError } from "#modules/bots/routes/bots";
 import { releaseComputerControl } from "#modules/computers/routes/computer";
 import type { RouterDeps } from "#modules/platform/router";
 import type { RouterContext } from "#modules/platform/routes/context";
@@ -753,10 +754,12 @@ export function threadsRoutes(ctx: RouterContext) {
             dismiss: input.dismiss,
           })
           .catch((error: unknown) => {
+            if (error instanceof ForbiddenRunInputAnswerError)
+              throw new ORPCError("FORBIDDEN", { message: error.message });
             if (error instanceof AnswerTooLongError || error instanceof OutgoingDraftAnswerError)
               throw new ORPCError("BAD_REQUEST", { message: error.message });
             // A typed credential its destination cannot carry (e.g. a header with a line break).
-            throw mapBotSecretInputError(error);
+            throw mapBotSecretStoreError(error);
           });
         if (!answered) {
           throw new ORPCError("CONFLICT", {
@@ -819,6 +822,7 @@ export function threadsRoutes(ctx: RouterContext) {
     externalConversations: {
       updatePolicy: authed.externalConversations.updatePolicy.handler(
         async ({ context, input }) => {
+          requireWorkspaceAdmin(context.actor);
           const { externalConversationId, ...policy } = input;
           return createExternalConversationRepos(deps.prisma).updatePolicy(
             context.actor,

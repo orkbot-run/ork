@@ -564,512 +564,515 @@ export function BotSettings({
     return saveQueueRef.current;
   }
 
-  if (tab === "computer") {
-    return (
-      <div data-testid="bot-settings" className="min-w-0">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <span className="min-w-0 truncate text-[13.5px] text-muted-foreground" dir="auto">
-            {t`${name}’s computer`}
-          </span>
-          <div className="flex shrink-0 items-center gap-1 text-muted-foreground">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t`Bot settings`}
-              data-testid="bot-panel-settings-button"
-              onClick={() => onTabChange?.("settings")}
-              className="text-muted-foreground hover:text-foreground"
-            >
-              <Settings size={16} strokeWidth={1.6} aria-hidden="true" />
-            </Button>
-            {headerActions}
-          </div>
-        </div>
-        {computer}
-        <div className="mt-7 mb-2.5 text-[14px] text-muted-foreground">
-          <Trans>Routines</Trans>
-        </div>
-        {routines}
-      </div>
-    );
-  }
+  const isComputerTab = tab === "computer";
 
   return (
     <div data-testid="bot-settings" className="min-w-0">
-      <div
-        data-testid="bot-profile-header"
-        className="mb-5 flex min-w-0 items-center gap-3 rounded-2xl border border-border/60 bg-card p-3"
-      >
-        <div className="shrink-0">
-          {canManage ? (
-            <AvatarStudioPopover
-              value={color}
-              identity={bot.id}
-              avatarSeed={bot.avatarSeed}
-              status={bot.status}
-              size={56}
-              avatarSet={avatarSet}
-              onChange={(newColor, nextAvatarSet) => {
-                setColor(newColor);
-                if (nextAvatarSet !== undefined) setAvatarSet(nextAvatarSet);
-                void enqueueSave({
-                  color: newColor,
-                  ...(nextAvatarSet !== undefined ? { avatarSet: nextAvatarSet } : {}),
-                });
-              }}
-            />
-          ) : (
-            <BotAvatar
-              color={color}
-              identity={bot.id}
-              avatarSeed={bot.avatarSeed}
-              status={bot.status}
-              size={56}
-              avatarSet={avatarSet}
-            />
-          )}
-        </div>
-        <div className="min-w-0 flex-1">
-          {canManage ? (
-            <InlineProfileField
-              label={t`Name`}
-              editLabel={t`Edit name`}
-              value={name}
-              maxLength={BOT_NAME_MAX_LENGTH}
-              className="text-start text-lg font-semibold leading-snug tracking-tight"
-              onCommit={(value) => {
-                if (!value.trim()) return;
-                setName(value.trim());
-                void enqueueSave({ name: value });
-              }}
-            />
-          ) : (
-            <span
-              className="block min-w-0 max-w-full break-words px-2 text-start text-lg font-semibold leading-snug tracking-tight"
-              dir="auto"
-            >
-              {name}
+      {isComputerTab ? (
+        <div>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <span className="min-w-0 truncate text-[13.5px] text-muted-foreground" dir="auto">
+              {t`${name}’s computer`}
             </span>
-          )}
-        </div>
-        {onTabChange || headerActions ? (
-          <div className="flex shrink-0 items-center gap-0.5 self-start">
-            {onTabChange ? (
+            <div className="flex shrink-0 items-center gap-1 text-muted-foreground">
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label={t`Back to computer`}
-                onClick={() => onTabChange("computer")}
-                className="shrink-0 text-muted-foreground hover:text-foreground"
+                aria-label={t`Bot settings`}
+                data-testid="bot-panel-settings-button"
+                onClick={() => onTabChange?.("settings")}
+                className="text-muted-foreground hover:text-foreground"
               >
-                <ChevronLeft size={17} strokeWidth={1.8} aria-hidden="true" />
+                <Settings size={16} strokeWidth={1.6} aria-hidden="true" />
               </Button>
-            ) : null}
-            {headerActions}
+              {headerActions}
+            </div>
           </div>
-        ) : null}
-      </div>
-      <Tabs value={tab} onValueChange={(next) => onTabChange?.(next as BotPanelTab)}>
-        <TabsList
-          aria-label={name}
-          className="h-auto! w-full justify-start gap-1 overflow-x-auto rounded-xl bg-muted/50 p-1"
-        >
-          <TabsTrigger value="computer" className={panelTabClass}>
-            <Monitor aria-hidden="true" className="size-4" />
-            <Trans>Computer</Trans>
-          </TabsTrigger>
-          <TabsTrigger value="routines" className={panelTabClass}>
-            <Repeat2 aria-hidden="true" className="size-4" />
-            <Trans>Routines</Trans>
-          </TabsTrigger>
-          <TabsTrigger value="pages" className={panelTabClass}>
-            <FileText aria-hidden="true" className="size-4" />
-            <Trans>Pages</Trans>
-          </TabsTrigger>
-          {meetingsStatus.data?.enabled ? (
-            <TabsTrigger value="meetings" className={panelTabClass}>
-              <Video aria-hidden="true" className="size-4" />
-              <Trans>Meetings</Trans>
-            </TabsTrigger>
-          ) : null}
-          <TabsTrigger value="settings" className={panelTabClass}>
-            <Settings aria-hidden="true" className="size-4" />
-            <Trans>Advanced</Trans>
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="computer" className="pt-4">
           {computer}
-        </TabsContent>
-        <TabsContent value="routines" className="pt-4">
+          <div className="mt-7 mb-2.5 text-[14px] text-muted-foreground">
+            <Trans>Routines</Trans>
+          </div>
           {routines}
-        </TabsContent>
-        <TabsContent value="pages" className="pt-4">
-          {tab === "pages" ? <PagesList botId={bot.id} canManageWorkspace={canManage} /> : null}
-        </TabsContent>
-        <TabsContent value="meetings" className="pt-4">
-          {tab === "meetings" ? <Meetings key={bot.id} botId={bot.id} /> : null}
-        </TabsContent>
-        {/* Stays mounted so scratchpad and knowledge drafts survive a tab switch. */}
-        <TabsContent value="settings" keepMounted data-testid="bot-settings-advanced">
-          {!canManage ? (
-            <p className="mt-4 rounded-xl bg-muted/50 px-4 py-3 text-[13px] text-muted-foreground">
-              <Trans>Workspace settings for this bot are managed by workspace admins.</Trans>
-            </p>
-          ) : null}
-          <section className="mt-6">
-            <SectionHeading variant="label" className="mb-2">
-              <Trans>Notifications</Trans>
-            </SectionHeading>
-            <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/50 p-4">
-              <div>
-                <label
-                  htmlFor={`${ids}-notify-finish`}
-                  id={`${ids}-notify-finish-label`}
-                  className="text-sm"
-                >
-                  <Trans>When it finishes or needs input</Trans>
-                </label>
-              </div>
-              <Switch
-                id={`${ids}-notify-finish`}
-                checked={notifyOnFinish}
-                disabled={!canManage}
-                aria-labelledby={`${ids}-notify-finish-label`}
-                onCheckedChange={(checked) => {
-                  setNotifyOnFinish(checked);
-                  void enqueueSave({ notifyOnFinish: checked });
+        </div>
+      ) : null}
+      <div className={isComputerTab ? "hidden" : undefined} hidden={isComputerTab}>
+        <div
+          data-testid="bot-profile-header"
+          className="mb-5 flex min-w-0 items-center gap-3 rounded-2xl border border-border/60 bg-card p-3"
+        >
+          <div className="shrink-0">
+            {canManage ? (
+              <AvatarStudioPopover
+                value={color}
+                identity={bot.id}
+                avatarSeed={bot.avatarSeed}
+                status={bot.status}
+                size={56}
+                avatarSet={avatarSet}
+                onChange={(newColor, nextAvatarSet) => {
+                  setColor(newColor);
+                  if (nextAvatarSet !== undefined) setAvatarSet(nextAvatarSet);
+                  void enqueueSave({
+                    color: newColor,
+                    ...(nextAvatarSet !== undefined ? { avatarSet: nextAvatarSet } : {}),
+                  });
                 }}
               />
+            ) : (
+              <BotAvatar
+                color={color}
+                identity={bot.id}
+                avatarSeed={bot.avatarSeed}
+                status={bot.status}
+                size={56}
+                avatarSet={avatarSet}
+              />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            {canManage ? (
+              <InlineProfileField
+                label={t`Name`}
+                editLabel={t`Edit name`}
+                value={name}
+                maxLength={BOT_NAME_MAX_LENGTH}
+                className="text-start text-lg font-semibold leading-snug tracking-tight"
+                onCommit={(value) => {
+                  if (!value.trim()) return;
+                  setName(value.trim());
+                  void enqueueSave({ name: value });
+                }}
+              />
+            ) : (
+              <span
+                className="block min-w-0 max-w-full break-words px-2 text-start text-lg font-semibold leading-snug tracking-tight"
+                dir="auto"
+              >
+                {name}
+              </span>
+            )}
+          </div>
+          {onTabChange || headerActions ? (
+            <div className="flex shrink-0 items-center gap-0.5 self-start">
+              {onTabChange ? (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t`Back to computer`}
+                  onClick={() => onTabChange("computer")}
+                  className="shrink-0 text-muted-foreground hover:text-foreground"
+                >
+                  <ChevronLeft size={17} strokeWidth={1.8} aria-hidden="true" />
+                </Button>
+              ) : null}
+              {headerActions}
             </div>
-          </section>
-          <ErrorBoundary fallback={<SectionLoadFailed />}>
-            <Suspense fallback={null}>
-              <ScratchpadSection botId={bot.id} />
-            </Suspense>
-          </ErrorBoundary>
-          <ErrorBoundary fallback={<SectionLoadFailed />}>
-            <Suspense fallback={null}>
-              <KnowledgeSection botId={bot.id} canManageWorkspace={canManage} />
-            </Suspense>
-          </ErrorBoundary>
-          <div className="space-y-6 pt-6">
-            <div ref={modelRef}>
-              <div className="mb-2 flex items-center justify-between text-xs font-medium text-muted-foreground pe-1">
-                <Trans>Model</Trans>
-                {onOpenConnections && canManage ? (
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={t`Model connections`}
-                    onClick={onOpenConnections}
-                  >
-                    <Settings className="size-4" />
-                  </Button>
-                ) : null}
-              </div>
-              <div className="rounded-xl bg-muted/50 p-4 space-y-3">
-                <div className="flex min-h-11 items-center justify-between gap-3">
-                  <label htmlFor={`${ids}-model`} className="sr-only">
-                    <Trans>Model</Trans>
-                  </label>
-                  {workspaceModel ? (
-                    <div className="min-w-0 w-full text-sm">
-                      <span>
-                        {workspaceModel.provider} · {workspaceModel.modelId}
-                      </span>
-                      <p className="mt-1 text-muted-foreground">
-                        <Trans>
-                          Everyone in this workspace uses the model selected by the owner.
-                        </Trans>
-                      </p>
-                    </div>
-                  ) : !canManage ? (
-                    <div className="min-w-0 w-full text-sm text-foreground">
-                      {effectiveProvider && effectiveModelId
-                        ? `${effectiveProvider} · ${effectiveModelId}`
-                        : t`Space default`}
-                    </div>
-                  ) : policyQuery.data ? (
-                    <div className="min-w-0 w-full [&>div]:mt-0 [&>button]:mt-0">
-                      <ChatModelPicker
-                        id={`${ids}-model`}
-                        choices={modelChoices}
-                        value={selectedModelKey}
-                        onChange={(key) => {
-                          setModelKey(key);
-                          setThinkingLevel("");
-                        }}
-                      />
-                    </div>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">
-                      <Trans>Loading workspace model…</Trans>
-                    </p>
-                  )}
-                </div>
-                {!workspaceModel && policyQuery.data && thinkingOptions.length ? (
+          ) : null}
+        </div>
+        <Tabs value={tab} onValueChange={(next) => onTabChange?.(next as BotPanelTab)}>
+          <TabsList
+            aria-label={name}
+            className="h-auto! w-full justify-start gap-1 overflow-x-auto rounded-xl bg-muted/50 p-1"
+          >
+            <TabsTrigger value="computer" className={panelTabClass}>
+              <Monitor aria-hidden="true" className="size-4" />
+              <Trans>Computer</Trans>
+            </TabsTrigger>
+            <TabsTrigger value="routines" className={panelTabClass}>
+              <Repeat2 aria-hidden="true" className="size-4" />
+              <Trans>Routines</Trans>
+            </TabsTrigger>
+            <TabsTrigger value="pages" className={panelTabClass}>
+              <FileText aria-hidden="true" className="size-4" />
+              <Trans>Pages</Trans>
+            </TabsTrigger>
+            {meetingsStatus.data?.enabled ? (
+              <TabsTrigger value="meetings" className={panelTabClass}>
+                <Video aria-hidden="true" className="size-4" />
+                <Trans>Meetings</Trans>
+              </TabsTrigger>
+            ) : null}
+            <TabsTrigger value="settings" className={panelTabClass}>
+              <Settings aria-hidden="true" className="size-4" />
+              <Trans>Advanced</Trans>
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="computer" className="pt-4">
+            {isComputerTab ? null : computer}
+          </TabsContent>
+          <TabsContent value="routines" className="pt-4">
+            {isComputerTab ? null : routines}
+          </TabsContent>
+          <TabsContent value="pages" className="pt-4">
+            {tab === "pages" ? <PagesList botId={bot.id} canManageWorkspace={canManage} /> : null}
+          </TabsContent>
+          <TabsContent value="meetings" className="pt-4">
+            {tab === "meetings" ? <Meetings key={bot.id} botId={bot.id} /> : null}
+          </TabsContent>
+          {/* Stays mounted so scratchpad and knowledge drafts survive a tab switch. */}
+          <TabsContent value="settings" keepMounted data-testid="bot-settings-advanced">
+            {!canManage ? (
+              <p className="mt-4 rounded-xl bg-muted/50 px-4 py-3 text-[13px] text-muted-foreground">
+                <Trans>Workspace settings for this bot are managed by workspace admins.</Trans>
+              </p>
+            ) : null}
+            <section className="mt-6">
+              <SectionHeading variant="label" className="mb-2">
+                <Trans>Notifications</Trans>
+              </SectionHeading>
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/50 p-4">
+                <div>
                   <label
-                    htmlFor={`${ids}-thinking`}
+                    htmlFor={`${ids}-notify-finish`}
+                    id={`${ids}-notify-finish-label`}
+                    className="text-sm"
+                  >
+                    <Trans>When it finishes or needs input</Trans>
+                  </label>
+                </div>
+                <Switch
+                  id={`${ids}-notify-finish`}
+                  checked={notifyOnFinish}
+                  disabled={!canManage}
+                  aria-labelledby={`${ids}-notify-finish-label`}
+                  onCheckedChange={(checked) => {
+                    setNotifyOnFinish(checked);
+                    void enqueueSave({ notifyOnFinish: checked });
+                  }}
+                />
+              </div>
+            </section>
+            <ErrorBoundary fallback={<SectionLoadFailed />}>
+              <Suspense fallback={null}>
+                <ScratchpadSection botId={bot.id} />
+              </Suspense>
+            </ErrorBoundary>
+            <ErrorBoundary fallback={<SectionLoadFailed />}>
+              <Suspense fallback={null}>
+                <KnowledgeSection botId={bot.id} canManageWorkspace={canManage} />
+              </Suspense>
+            </ErrorBoundary>
+            <div className="space-y-6 pt-6">
+              <div ref={modelRef}>
+                <div className="mb-2 flex items-center justify-between text-xs font-medium text-muted-foreground pe-1">
+                  <Trans>Model</Trans>
+                  {onOpenConnections && canManage ? (
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={t`Model connections`}
+                      onClick={onOpenConnections}
+                    >
+                      <Settings className="size-4" />
+                    </Button>
+                  ) : null}
+                </div>
+                <div className="rounded-xl bg-muted/50 p-4 space-y-3">
+                  <div className="flex min-h-11 items-center justify-between gap-3">
+                    <label htmlFor={`${ids}-model`} className="sr-only">
+                      <Trans>Model</Trans>
+                    </label>
+                    {workspaceModel ? (
+                      <div className="min-w-0 w-full text-sm">
+                        <span>
+                          {workspaceModel.provider} · {workspaceModel.modelId}
+                        </span>
+                        <p className="mt-1 text-muted-foreground">
+                          <Trans>
+                            Everyone in this workspace uses the model selected by the owner.
+                          </Trans>
+                        </p>
+                      </div>
+                    ) : !canManage ? (
+                      <div className="min-w-0 w-full text-sm text-foreground">
+                        {effectiveProvider && effectiveModelId
+                          ? `${effectiveProvider} · ${effectiveModelId}`
+                          : t`Space default`}
+                      </div>
+                    ) : policyQuery.data ? (
+                      <div className="min-w-0 w-full [&>div]:mt-0 [&>button]:mt-0">
+                        <ChatModelPicker
+                          id={`${ids}-model`}
+                          choices={modelChoices}
+                          value={selectedModelKey}
+                          onChange={(key) => {
+                            setModelKey(key);
+                            setThinkingLevel("");
+                          }}
+                        />
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        <Trans>Loading workspace model…</Trans>
+                      </p>
+                    )}
+                  </div>
+                  {!workspaceModel && policyQuery.data && thinkingOptions.length ? (
+                    <label
+                      htmlFor={`${ids}-thinking`}
+                      className="flex min-h-11 items-center justify-between gap-3 text-sm text-foreground"
+                    >
+                      <Trans>Thinking</Trans>
+                      <NativeSelect
+                        id={`${ids}-thinking`}
+                        className="max-w-2/3"
+                        disabled={!canManage}
+                        value={thinkingLevel}
+                        onChange={(event) => setThinkingLevel(event.target.value)}
+                      >
+                        <NativeSelectOption value="">
+                          {t`Default (${thinkingLevelLabel(defaultThinkingLevel)})`}
+                        </NativeSelectOption>
+                        {thinkingOptions.map((level) => (
+                          <NativeSelectOption key={level} value={level}>
+                            {thinkingLevelLabel(level)}
+                          </NativeSelectOption>
+                        ))}
+                      </NativeSelect>
+                    </label>
+                  ) : null}
+                </div>
+              </div>
+              {bot.replyMode !== undefined ? (
+                <BotReplyModeSetting
+                  key={`${bot.spaceId}:${bot.id}`}
+                  bot={bot}
+                  disabled={!canManage}
+                />
+              ) : null}
+              <SettingsGroup label={t`Computer`} plain>
+                <ComputerModePicker
+                  value={computerMode}
+                  onChange={setComputerMode}
+                  disabled={!canManage}
+                />
+                {memoryProviderConfigured ? (
+                  <div className="mt-4 text-sm text-foreground">
+                    <Trans>Memory scope</Trans>
+                    <div className="mt-2 flex gap-2">
+                      {(
+                        [
+                          { value: null, label: t`Inherit default` },
+                          { value: "isolated" as const, label: t`Isolated` },
+                          { value: "shared" as const, label: t`Shared` },
+                        ] satisfies Array<{ value: "isolated" | "shared" | null; label: string }>
+                      ).map((option) => (
+                        <Toggle
+                          key={option.label}
+                          variant="outline"
+                          size="sm"
+                          disabled={!canManage}
+                          pressed={memoryScope === option.value}
+                          onPressedChange={(pressed) => {
+                            if (canManage && pressed) setMemoryScope(option.value);
+                          }}
+                          className="flex-1 aria-pressed:border-foreground/40 aria-pressed:text-foreground"
+                        >
+                          {option.label}
+                        </Toggle>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </SettingsGroup>
+              <SettingsGroup label={t`Voice`}>
+                <label
+                  htmlFor={`${ids}-auto-speak`}
+                  className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm text-foreground"
+                >
+                  <span className={rowLabelClass}>
+                    <Trans>Read replies aloud</Trans>
+                  </span>
+                  <Switch
+                    id={`${ids}-auto-speak`}
+                    checked={autoSpeak}
+                    disabled={!canManage}
+                    onCheckedChange={(checked) => setAutoSpeak(checked)}
+                  />
+                </label>
+                {voices?.length ? (
+                  <label
+                    htmlFor={`${ids}-voice`}
                     className="flex min-h-11 items-center justify-between gap-3 text-sm text-foreground"
                   >
-                    <Trans>Thinking</Trans>
+                    <Trans>Voice</Trans>
                     <NativeSelect
-                      id={`${ids}-thinking`}
+                      id={`${ids}-voice`}
                       className="max-w-2/3"
                       disabled={!canManage}
-                      value={thinkingLevel}
-                      onChange={(event) => setThinkingLevel(event.target.value)}
+                      value={voiceId}
+                      onChange={(event) => setVoiceId(event.target.value)}
                     >
-                      <NativeSelectOption value="">
-                        {t`Default (${thinkingLevelLabel(defaultThinkingLevel)})`}
-                      </NativeSelectOption>
-                      {thinkingOptions.map((level) => (
-                        <NativeSelectOption key={level} value={level}>
-                          {thinkingLevelLabel(level)}
+                      <NativeSelectOption value="">{t`Account default`}</NativeSelectOption>
+                      {voices.map((voice) => (
+                        <NativeSelectOption key={voice.id} value={voice.id}>
+                          {voice.label}
                         </NativeSelectOption>
                       ))}
                     </NativeSelect>
                   </label>
                 ) : null}
-              </div>
-            </div>
-            {bot.replyMode !== undefined ? (
-              <BotReplyModeSetting
-                key={`${bot.spaceId}:${bot.id}`}
-                bot={bot}
-                disabled={!canManage}
-              />
-            ) : null}
-            <SettingsGroup label={t`Computer`} plain>
-              <ComputerModePicker
-                value={computerMode}
-                onChange={setComputerMode}
-                disabled={!canManage}
-              />
-              {memoryProviderConfigured ? (
-                <div className="mt-4 text-sm text-foreground">
-                  <Trans>Memory scope</Trans>
-                  <div className="mt-2 flex gap-2">
-                    {(
-                      [
-                        { value: null, label: t`Inherit default` },
-                        { value: "isolated" as const, label: t`Isolated` },
-                        { value: "shared" as const, label: t`Shared` },
-                      ] satisfies Array<{ value: "isolated" | "shared" | null; label: string }>
-                    ).map((option) => (
-                      <Toggle
-                        key={option.label}
-                        variant="outline"
-                        size="sm"
-                        disabled={!canManage}
-                        pressed={memoryScope === option.value}
-                        onPressedChange={(pressed) => {
-                          if (canManage && pressed) setMemoryScope(option.value);
-                        }}
-                        className="flex-1 aria-pressed:border-foreground/40 aria-pressed:text-foreground"
+              </SettingsGroup>
+              <SettingsGroup label={t`Permissions`}>
+                <div className="flex min-h-11 items-center justify-between gap-3 text-sm">
+                  <label htmlFor={`${ids}-daily-check-ins`} className={rowLabelClass}>
+                    <Trans>Daily check-ins on unfinished work</Trans>
+                  </label>
+                  <Switch
+                    id={`${ids}-daily-check-ins`}
+                    checked={dailyCheckIns}
+                    disabled={saving || !canManage}
+                    onCheckedChange={(checked) => {
+                      setDailyCheckIns(checked);
+                      void enqueueSave({ dailyCheckIns: checked });
+                    }}
+                  />
+                </div>
+                <div className="flex min-h-11 items-center justify-between gap-3 text-sm">
+                  <label htmlFor={`${ids}-cross-space`} className={rowLabelClass}>
+                    <Trans>Allow cross-space bot communication</Trans>
+                  </label>
+                  <Switch
+                    id={`${ids}-cross-space`}
+                    checked={crossSpaceCommunication}
+                    disabled={saving || !canManage}
+                    onCheckedChange={(checked) => {
+                      setCrossSpaceCommunication(checked);
+                      void enqueueSave({ crossSpaceCommunication: checked });
+                    }}
+                  />
+                </div>
+                <div className="flex min-h-11 items-center justify-between gap-3 text-sm">
+                  <label htmlFor={`${ids}-fleet-management`} className={rowLabelClass}>
+                    <Trans>Manage other bots</Trans>
+                  </label>
+                  <Switch
+                    id={`${ids}-fleet-management`}
+                    checked={fleetManagement}
+                    disabled={saving || !canManage}
+                    onCheckedChange={(checked) => {
+                      setFleetManagement(checked);
+                      void enqueueSave({ fleetManagement: checked });
+                    }}
+                  />
+                </div>
+              </SettingsGroup>
+              <InstructionSettings key={bot.id} bot={bot} canManageWorkspace={canManage} />
+              <SettingsGroup label={t`How other bots see it`} plain>
+                <Textarea
+                  id={`${ids}-description`}
+                  aria-label={t`How other bots see it`}
+                  value={description}
+                  maxLength={BOT_DESCRIPTION_MAX_LENGTH}
+                  readOnly={!canManage}
+                  onChange={(e) => setDescription(e.target.value)}
+                  onBlur={() => {
+                    if (canManage) void enqueueSave();
+                  }}
+                  placeholder={t`What this bot is for`}
+                  rows={2}
+                  className="min-h-16 max-h-96 resize-none field-sizing-content"
+                />
+              </SettingsGroup>
+              <SettingsGroup label={t`Tools`} plain>
+                <section data-testid="bot-settings-tools">
+                  <div className="space-y-2 [&>*]:mt-0">
+                    {canManage ? (
+                      <div>
+                        <NativeSelect
+                          id={`${ids}-disabled-tools`}
+                          aria-label={t`Disable a tool`}
+                          value=""
+                          onChange={(event) => disableBuiltinTool(event.target.value)}
+                          className="w-full"
+                        >
+                          <NativeSelectOption value="">{t`Disable a tool`}</NativeSelectOption>
+                          {BUILTIN_TOOL_NAMES.filter(
+                            (name) => !disabledBuiltinTools.includes(name),
+                          ).map((name) => (
+                            <NativeSelectOption key={name} value={name}>
+                              {humanizeTool(name)}
+                            </NativeSelectOption>
+                          ))}
+                        </NativeSelect>
+                      </div>
+                    ) : disabledBuiltinTools.length === 0 ? (
+                      <p className="text-[13px] text-muted-foreground">
+                        <Trans>All built-in tools enabled</Trans>
+                      </p>
+                    ) : null}
+                    {disabledBuiltinTools.map((toolName) => (
+                      <div
+                        key={toolName}
+                        className="flex min-h-11 items-center justify-between gap-3 text-sm"
                       >
-                        {option.label}
-                      </Toggle>
+                        <span>{humanizeTool(toolName)}</span>
+                        {canManage ? (
+                          <Button
+                            id={`${ids}-disabled-${toolName}`}
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label={t`Enable ${humanizeTool(toolName)}`}
+                            title={t`Enable ${humanizeTool(toolName)}`}
+                            onClick={() => {
+                              const next = disabledBuiltinTools.filter(
+                                (entry) => entry !== toolName,
+                              );
+                              setDisabledBuiltinTools(next);
+                              void enqueueSave({ disabledBuiltinTools: next });
+                            }}
+                          >
+                            <X className="size-4" />
+                          </Button>
+                        ) : null}
+                      </div>
                     ))}
                   </div>
-                </div>
-              ) : null}
-            </SettingsGroup>
-            <SettingsGroup label={t`Voice`}>
-              <label
-                htmlFor={`${ids}-auto-speak`}
-                className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm text-foreground"
-              >
-                <span className={rowLabelClass}>
-                  <Trans>Read replies aloud</Trans>
-                </span>
-                <Switch
-                  id={`${ids}-auto-speak`}
-                  checked={autoSpeak}
-                  disabled={!canManage}
-                  onCheckedChange={(checked) => setAutoSpeak(checked)}
-                />
-              </label>
-              {voices?.length ? (
-                <label
-                  htmlFor={`${ids}-voice`}
-                  className="flex min-h-11 items-center justify-between gap-3 text-sm text-foreground"
-                >
-                  <Trans>Voice</Trans>
-                  <NativeSelect
-                    id={`${ids}-voice`}
-                    className="max-w-2/3"
-                    disabled={!canManage}
-                    value={voiceId}
-                    onChange={(event) => setVoiceId(event.target.value)}
-                  >
-                    <NativeSelectOption value="">{t`Account default`}</NativeSelectOption>
-                    {voices.map((voice) => (
-                      <NativeSelectOption key={voice.id} value={voice.id}>
-                        {voice.label}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                </label>
-              ) : null}
-            </SettingsGroup>
-            <SettingsGroup label={t`Permissions`}>
-              <div className="flex min-h-11 items-center justify-between gap-3 text-sm">
-                <label htmlFor={`${ids}-daily-check-ins`} className={rowLabelClass}>
-                  <Trans>Daily check-ins on unfinished work</Trans>
-                </label>
-                <Switch
-                  id={`${ids}-daily-check-ins`}
-                  checked={dailyCheckIns}
-                  disabled={saving || !canManage}
-                  onCheckedChange={(checked) => {
-                    setDailyCheckIns(checked);
-                    void enqueueSave({ dailyCheckIns: checked });
-                  }}
-                />
-              </div>
-              <div className="flex min-h-11 items-center justify-between gap-3 text-sm">
-                <label htmlFor={`${ids}-cross-space`} className={rowLabelClass}>
-                  <Trans>Allow cross-space bot communication</Trans>
-                </label>
-                <Switch
-                  id={`${ids}-cross-space`}
-                  checked={crossSpaceCommunication}
-                  disabled={saving || !canManage}
-                  onCheckedChange={(checked) => {
-                    setCrossSpaceCommunication(checked);
-                    void enqueueSave({ crossSpaceCommunication: checked });
-                  }}
-                />
-              </div>
-              <div className="flex min-h-11 items-center justify-between gap-3 text-sm">
-                <label htmlFor={`${ids}-fleet-management`} className={rowLabelClass}>
-                  <Trans>Manage other bots</Trans>
-                </label>
-                <Switch
-                  id={`${ids}-fleet-management`}
-                  checked={fleetManagement}
-                  disabled={saving || !canManage}
-                  onCheckedChange={(checked) => {
-                    setFleetManagement(checked);
-                    void enqueueSave({ fleetManagement: checked });
-                  }}
-                />
-              </div>
-            </SettingsGroup>
-            <InstructionSettings key={bot.id} bot={bot} canManageWorkspace={canManage} />
-            <SettingsGroup label={t`How other bots see it`} plain>
-              <Textarea
-                id={`${ids}-description`}
-                aria-label={t`How other bots see it`}
-                value={description}
-                maxLength={BOT_DESCRIPTION_MAX_LENGTH}
-                readOnly={!canManage}
-                onChange={(e) => setDescription(e.target.value)}
-                onBlur={() => {
-                  if (canManage) void enqueueSave();
-                }}
-                placeholder={t`What this bot is for`}
-                rows={2}
-                className="min-h-16 max-h-96 resize-none field-sizing-content"
-              />
-            </SettingsGroup>
-            <SettingsGroup label={t`Tools`} plain>
-              <section data-testid="bot-settings-tools">
-                <div className="space-y-2 [&>*]:mt-0">
-                  {canManage ? (
-                    <div>
-                      <NativeSelect
-                        id={`${ids}-disabled-tools`}
-                        aria-label={t`Disable a tool`}
-                        value=""
-                        onChange={(event) => disableBuiltinTool(event.target.value)}
-                        className="w-full"
-                      >
-                        <NativeSelectOption value="">{t`Disable a tool`}</NativeSelectOption>
-                        {BUILTIN_TOOL_NAMES.filter(
-                          (name) => !disabledBuiltinTools.includes(name),
-                        ).map((name) => (
-                          <NativeSelectOption key={name} value={name}>
-                            {humanizeTool(name)}
-                          </NativeSelectOption>
-                        ))}
-                      </NativeSelect>
-                    </div>
-                  ) : disabledBuiltinTools.length === 0 ? (
-                    <p className="text-[13px] text-muted-foreground">
-                      <Trans>All built-in tools enabled</Trans>
-                    </p>
-                  ) : null}
-                  {disabledBuiltinTools.map((toolName) => (
-                    <div
-                      key={toolName}
-                      className="flex min-h-11 items-center justify-between gap-3 text-sm"
-                    >
-                      <span>{humanizeTool(toolName)}</span>
-                      {canManage ? (
-                        <Button
-                          id={`${ids}-disabled-${toolName}`}
-                          variant="ghost"
-                          size="icon-xs"
-                          aria-label={t`Enable ${humanizeTool(toolName)}`}
-                          title={t`Enable ${humanizeTool(toolName)}`}
-                          onClick={() => {
-                            const next = disabledBuiltinTools.filter((entry) => entry !== toolName);
-                            setDisabledBuiltinTools(next);
-                            void enqueueSave({ disabledBuiltinTools: next });
-                          }}
-                        >
-                          <X className="size-4" />
-                        </Button>
-                      ) : null}
-                    </div>
-                  ))}
-                </div>
-              </section>
-            </SettingsGroup>
-            <div className="overflow-hidden rounded-xl bg-muted/50 px-4">
-              <button
-                type="button"
-                className="flex min-h-12 w-full items-center justify-between text-sm"
-                onClick={() => {
-                  setError(null);
-                  onExport().catch((err: unknown) => setError(errorText(err)));
-                }}
-              >
-                <Trans>Export</Trans>
-                <Download className="size-4 text-muted-foreground" />
-              </button>
-              {canManage ? (
+                </section>
+              </SettingsGroup>
+              <div className="overflow-hidden rounded-xl bg-muted/50 px-4">
                 <button
                   type="button"
-                  className="min-h-12 w-full border-t border-border text-start text-sm text-destructive"
-                  onClick={onClear}
+                  className="flex min-h-12 w-full items-center justify-between text-sm"
+                  onClick={() => {
+                    setError(null);
+                    onExport().catch((err: unknown) => setError(errorText(err)));
+                  }}
                 >
-                  <Trans>Clear conversation</Trans>
+                  <Trans>Export</Trans>
+                  <Download className="size-4 text-muted-foreground" />
                 </button>
-              ) : null}
+                {canManage ? (
+                  <button
+                    type="button"
+                    className="min-h-12 w-full border-t border-border text-start text-sm text-destructive"
+                    onClick={onClear}
+                  >
+                    <Trans>Clear conversation</Trans>
+                  </button>
+                ) : null}
+              </div>
             </div>
-          </div>
-          {canManage && dirty ? (
-            <Button
-              className="sticky bottom-0 mt-5 w-full"
-              disabled={saving}
-              onClick={() => {
-                void enqueueSave({
-                  name,
-                  description,
-                  color,
-                  notifyOnFinish,
-                });
-              }}
-            >
-              <Trans>Save</Trans>
-            </Button>
-          ) : null}
-        </TabsContent>
-      </Tabs>
-      {error ? <p className="mt-2 text-[13px] text-destructive">{error}</p> : null}
+            {canManage && dirty ? (
+              <Button
+                className="sticky bottom-0 mt-5 w-full"
+                disabled={saving}
+                onClick={() => {
+                  void enqueueSave({
+                    name,
+                    description,
+                    color,
+                    notifyOnFinish,
+                  });
+                }}
+              >
+                <Trans>Save</Trans>
+              </Button>
+            ) : null}
+          </TabsContent>
+        </Tabs>
+        {error ? <p className="mt-2 text-[13px] text-destructive">{error}</p> : null}
+      </div>
     </div>
   );
 }

@@ -24,6 +24,7 @@ import {
   modelRoleTarget,
   Prisma,
   voicePreferenceTarget,
+  workspaceOwnerWhere,
 } from "@orkbot/db";
 import { ORPCError } from "@orpc/server";
 import type { RouterDeps } from "#modules/platform/router";
@@ -42,14 +43,14 @@ export async function aiConsentStatus(
   const routineIds = [
     ...new Set([...(query.routineIds ?? []), ...(query.routineId ? [query.routineId] : [])]),
   ];
+  const ownerWhere = workspaceOwnerWhere(actor);
   // Explicit routines are authorized independently of the active chat, including paused ones.
   const requestedRoutines = routineIds.length
     ? await deps.prisma.routine.findMany({
         where: {
           id: { in: routineIds },
-          userId: actor.userId,
-          spaceId: actor.spaceId,
-          bot: { userId: actor.userId, spaceId: actor.spaceId, archivedAt: null },
+          ...ownerWhere,
+          bot: { ...ownerWhere, archivedAt: null },
         },
         select: { id: true, botId: true, modelProvider: true, modelId: true, thinkingLevel: true },
       })
@@ -88,8 +89,7 @@ export async function aiConsentStatus(
       modelsEnabled
         ? deps.prisma.bot.findMany({
             where: {
-              userId: actor.userId,
-              spaceId: actor.spaceId,
+              ...ownerWhere,
               archivedAt: null,
               ...(botIds ? { id: { in: botIds } } : {}),
             },
@@ -100,8 +100,7 @@ export async function aiConsentStatus(
       modelsEnabled
         ? deps.prisma.routine.findMany({
             where: {
-              userId: actor.userId,
-              spaceId: actor.spaceId,
+              ...ownerWhere,
               modelProvider: { not: null },
               modelId: { not: null },
               bot: { archivedAt: null },

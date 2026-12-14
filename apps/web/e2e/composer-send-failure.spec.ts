@@ -227,7 +227,11 @@ test("separate picks with matching file metadata upload their own bytes", {
   }
   expect(metadata[0]).toEqual(metadata[1]);
   await composer.fill("Process both files");
+  const firstSent = page.waitForResponse(
+    (response) => response.url().includes("/rpc/threads/send") && response.ok(),
+  );
   await composer.press("Enter");
+  await firstSent;
   await expect(
     page.getByTestId("transcript").getByText("Process both files", { exact: true }),
   ).toBeVisible();
@@ -267,7 +271,11 @@ test("a retried send after an edit reuses the attachment's uploaded artifact", {
   // Editing the draft gives the retry a new send nonce; the file is unchanged,
   // so its upload must replay the artifact the first attempt already stored.
   await composer.fill("process the file now");
+  const retriedSent = page.waitForResponse(
+    (response) => response.url().includes("/rpc/threads/send") && response.ok(),
+  );
   await composer.press("Enter");
+  await retriedSent;
   await expect(
     page.getByTestId("transcript").getByText("process the file now", { exact: true }),
   ).toBeVisible();

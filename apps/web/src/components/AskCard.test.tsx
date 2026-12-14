@@ -197,6 +197,39 @@ it("keeps an accepted secret Save answered without a block update", async () => 
   expect(container.querySelector(".text-destructive")).toBeNull();
 });
 
+it("clears sensitive input immediately and shows allowlisted permission copy on SecretAskCard FORBIDDEN errors", async () => {
+  const err = Object.assign(
+    new Error("Only organization administrators can manage the organization vault"),
+    { code: "FORBIDDEN" },
+  );
+  await render(secretCard, undefined, async () => {
+    throw err;
+  });
+  await type("API key", "typed-secret-value");
+
+  await act(async () => button("Save")!.click());
+
+  const input = container.querySelector<HTMLInputElement>('input[aria-label="API key"]')!;
+  expect(input.value).toBe("");
+  expect(container.textContent).toContain(
+    "Only organization administrators can manage the organization vault.",
+  );
+});
+
+it("clears sensitive input immediately and keeps a generic error for unknown failures when submitting an inline secret", async () => {
+  await render(secretCard, undefined, async () => {
+    throw new Error("internal stack: typed-secret-value");
+  });
+  await type("API key", "typed-secret-value");
+
+  await act(async () => button("Save")!.click());
+
+  const input = container.querySelector<HTMLInputElement>('input[aria-label="API key"]')!;
+  expect(input.value).toBe("");
+  expect(container.textContent).toContain("Could not submit this answer");
+  expect(container.textContent).not.toContain("internal stack");
+});
+
 const loginCard: AskBlock = {
   kind: "ask",
   text: "Sign in to Example",

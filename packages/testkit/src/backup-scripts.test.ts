@@ -256,6 +256,40 @@ esac
   // The restore drill's pg_restore: accepts only the fake dump's plaintext.
   write(path.join(bin, "pg_restore"), `#!/bin/bash\ngrep -q "custom-format dump"\n`);
   chmodSync(path.join(bin, "pg_restore"), 0o755);
+  if (spawnSync("/bin/sh", ["-c", "command -v flock"]).status !== 0) {
+    // BSD/macOS has no util-linux flock CLI; emulate fd and file-command locking with fcntl.flock.
+    write(
+      path.join(bin, "flock"),
+      `#!/usr/bin/python3
+import fcntl, subprocess, sys
+args = sys.argv[1:]
+flags = fcntl.LOCK_EX
+while args and args[0].startswith("-"):
+  opt = args.pop(0)
+  if opt in ("-n", "--nonblock"):
+    flags |= fcntl.LOCK_NB
+  elif opt in ("-x", "--exclusive"):
+    pass
+  else:
+    sys.exit(2)
+if len(args) == 1 and args[0].isdigit():
+  try:
+    fcntl.flock(int(args[0]), flags)
+  except OSError:
+    sys.exit(1)
+  sys.exit(0)
+if len(args) >= 2:
+  with open(args[0], "a+") as f:
+    try:
+      fcntl.flock(f.fileno(), flags)
+    except OSError:
+      sys.exit(1)
+    sys.exit(subprocess.call(args[1:]))
+sys.exit(2)
+`,
+    );
+    chmodSync(path.join(bin, "flock"), 0o755);
+  }
   // No inherited deployment settings, credentials, or executable search paths.
   const env = {
     PATH: [bin, path.dirname(process.execPath), "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(

@@ -199,3 +199,42 @@ it("applies another process's refusal without rebroadcasting it or accepting sel
   }
   expect(unsubscribe).toHaveBeenCalledOnce();
 });
+
+it("resolves ready after initial synchronize and synchronizes before publishing a direct route", async () => {
+  const order: string[] = [];
+  let releaseRoute!: () => void;
+  const routePending = new Promise<void>((resolve) => {
+    releaseRoute = resolve;
+  });
+  const installation = {
+    resumePendingEnrollment: vi.fn(async () => configuration),
+    addDirectRoute: vi.fn(async () => {
+      order.push("addDirectRoute");
+      await routePending;
+    }),
+  } as unknown as InstallationClient;
+  const authority = {
+    synchronize: vi.fn(async () => {
+      order.push("synchronize");
+      return { workspaces: [] };
+    }),
+    dispose: vi.fn(),
+  } as unknown as WorkspaceAuthority;
+  const stop = startWorkspaceAuthority(
+    installation,
+    authority,
+    vi.fn(),
+    undefined,
+    "https://server.example.test",
+    true,
+  );
+  try {
+    await vi.waitFor(() => expect(installation.addDirectRoute).toHaveBeenCalledOnce());
+    expect(order).toEqual(["synchronize", "addDirectRoute"]);
+    releaseRoute();
+    await stop.ready;
+  } finally {
+    releaseRoute();
+    await stop();
+  }
+});

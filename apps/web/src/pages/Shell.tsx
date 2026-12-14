@@ -25,6 +25,7 @@ import {
   memberName,
   newClientId,
   routineWorkContext,
+  runOwnedAskMessageIds,
   threadSnoozeState,
 } from "@orkbot/core";
 import { fetchFresh, writeSaved } from "@orkbot/core/query";
@@ -311,6 +312,7 @@ function SpaceShell() {
     : panel === "computer" ||
       panel === "routines" ||
       panel === "pages" ||
+      panel === "meetings" ||
       panel === "settings" ||
       panel === "routine";
   // Until the route names the chat reopened from cache, that chat stands in for it.
@@ -360,12 +362,10 @@ function SpaceShell() {
     run: (shortcut) => {
       // The full-screen computer covers the shell and takes the keyboard.
       if (computerOpen) return false;
+      // global dialogs (command menu, shortcuts) win over sidebar/panel shortcuts
       switch (shortcut.type) {
         case "command-menu":
           dialogs.setCommandPaletteOpen((open) => !open);
-          return true;
-        case "new":
-          setCreateMenuOpen(true);
           return true;
         case "shortcuts":
           setShortcutsOpen((open) => !open);
@@ -390,9 +390,15 @@ function SpaceShell() {
       // The command menu picks its own Cmd/Ctrl+1–9 from what it lists.
       if (hasOpenDialog(document, true)) return false;
       switch (shortcut.type) {
+        case "new":
+          if (!canManageWorkspace && !createWorkspaceAllowed) return false;
+          if (isMobileSidebar) setMobileSidebarOpen(true);
+          else if (botsSidebarCollapsed) setBotsSidebarCollapsedPref(false);
+          setCreateMenuOpen(true);
+          return true;
         case "new-group":
           // A space without bots has nobody to add, and the side panel needs a chat to open in.
-          if (!active && !activeGroup) return false;
+          if (!canManageWorkspace || (!active && !activeGroup)) return false;
           setPanel("create-group");
           return true;
         case "integrations":
@@ -699,11 +705,23 @@ function SpaceShell() {
       : null;
   const currentRuns = activeThreadRuns(activeSnapshot);
   const answerableAskIds = useMemo(
-    () => answerableAskMessageIds(activeSnapshot, userId),
-    [activeSnapshot, userId],
+    () =>
+      answerableAskMessageIds(activeSnapshot, userId, {
+        sharedWorkspace,
+        canManageSharedCredentials: sharedWorkspace && canManageWorkspace,
+        canManageWorkspace,
+      }),
+    [activeSnapshot, userId, sharedWorkspace, canManageWorkspace],
   );
   const dismissableAskIds = useMemo(
-    () => dismissableAskMessageIds(activeSnapshot, userId),
+    () =>
+      dismissableAskMessageIds(activeSnapshot, userId, {
+        canManageSharedCredentials: sharedWorkspace && canManageWorkspace,
+      }),
+    [activeSnapshot, userId, sharedWorkspace, canManageWorkspace],
+  );
+  const runOwnedAskIds = useMemo(
+    () => runOwnedAskMessageIds(activeSnapshot, userId),
     [activeSnapshot, userId],
   );
   const workingRuns = currentRuns.filter((run) => isRunWorking(run.status));
@@ -833,6 +851,11 @@ function SpaceShell() {
     rightPanel.openPanelInChat(destKey, kind === "bot" ? "settings" : "group-settings", () =>
       navigate(kind === "bot" ? `/app/${id}` : `/app/g/${id}`),
     );
+  }
+  function closePanelAndOpenChat(kind: "bot" | "group", id: string, move: () => void) {
+    const destKey =
+      userId && currentSpaceId ? rightPanelStorageKey(userId, currentSpaceId, kind, id) : null;
+    rightPanel.openPanelInChat(destKey, null, move);
   }
 
   const replyTargetName = composer.replyTarget
@@ -1078,8 +1101,9 @@ function SpaceShell() {
 
   function openCreatedBot(bot: Bot) {
     roster.addCreatedBot(bot);
-    navigate(`/app/${bot.id}`);
-    setPanel(null);
+    const destKey =
+      userId && currentSpaceId ? rightPanelStorageKey(userId, currentSpaceId, "bot", bot.id) : null;
+    rightPanel.openPanelInChat(destKey, null, () => navigate(`/app/${bot.id}`));
   }
 
   async function createBot(input: CreateBotDialogInput) {
@@ -1285,12 +1309,18 @@ function SpaceShell() {
             voiceReady={Boolean(voiceStatus?.ready)}
             inCall={Boolean(active) && call?.botId === active?.id}
             panelOpen={chatPanelOpen}
+            settingsOpen={
+              inGroup ? panel === "group-settings" : panel !== null && panel !== "computer"
+            }
             computerPanelOpen={inGroup ? panel === "group-settings" : panel === "computer"}
             onOpenNavigation={() => setMobileSidebarOpen(true)}
             onTogglePanel={toggleComputerPanel}
             onOpenSettings={() => {
               if (inGroup) setPanel(panel === "group-settings" ? null : "group-settings");
-              else if (active) setPanel(panel === "settings" ? "computer" : "settings");
+              else if (active) {
+                if (panel !== null && panel !== "computer") setPanel(null);
+                else setPanel(lastBotTab.current === "computer" ? "settings" : lastBotTab.current);
+              }
             }}
             onCall={(bot) => {
               if (call?.botId === bot.id) {
@@ -1364,6 +1394,7 @@ function SpaceShell() {
               loadingOlder={loadingOlder}
               answerableAskIds={answerableAskIds}
               dismissableAskIds={dismissableAskIds}
+              runOwnedAskIds={runOwnedAskIds}
               running={transcriptRunning}
               workingBots={workingBots}
               userBubble={undefined}
@@ -1477,6 +1508,8 @@ function SpaceShell() {
 
       <ShellSidePanel
         rpc={rpc}
+        inert={mobileSidebarOpen}
+        closePanelAndOpenChat={closePanelAndOpenChat}
         canManageWorkspace={canManageWorkspace}
         panel={panel}
         setPanel={setPanel}
@@ -1629,7 +1662,8 @@ function SpaceShell() {
           renameSpace={renameSpace}
           removeSpace={removeSpace}
           refreshSpaces={() => refreshBots()}
-          openAgentImport={() => setPanel("import-agent")}
+          canManageWorkspace={canManageWorkspace}
+          openAgentImport={canManageWorkspace ? () => setPanel("import-agent") : undefined}
           alive={alive}
           user={session.data?.user}
           refetchSession={() => session.refetch({ query: { disableCookieCache: true } })}

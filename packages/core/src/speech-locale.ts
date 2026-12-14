@@ -49,14 +49,35 @@ export function recognitionLocaleTag(
   return Object.values(SPEECH_LOCALE_TAGS).find((tag) => tag.startsWith(`${language}-`)) ?? spoken;
 }
 
-/** `es_ar`, `en-US-u-mu-celsius`, `zh-Hant-TW` → `es-AR`, `en-US`, `zh-TW`. */
+const LEGACY_SPEECH_LANGUAGES: Record<string, string> = {
+  iw: "he",
+  in: "id",
+  ji: "yi",
+};
+
+/** `es_ar`, `en-US-u-mu-celsius`, `zh-cmn-Hant-TW`, `iw-IL` → `es-AR`, `en-US`, `zh-TW`, `he-IL`. */
 function speakerTag(raw: string | null | undefined): string | null {
-  const match = /^([a-z]{2,3})(?:-[a-z]{4})?(?:-([a-z]{2}|\d{3}))?(?:-|$)/i.exec(
-    raw?.trim().replace(/_/g, "-") ?? "",
-  );
-  if (!match?.[1]) return null;
-  const language = match[1].toLowerCase();
-  const region = match[2]?.toUpperCase();
+  const parts = (raw?.trim().replace(/_/g, "-") ?? "").split("-").filter(Boolean);
+  const first = parts[0];
+  if (!first || !/^[a-z]{2,3}$/i.test(first)) return null;
+  const language = LEGACY_SPEECH_LANGUAGES[first.toLowerCase()] ?? first.toLowerCase();
+  let index = 1;
+  while (index < parts.length && /^[a-z]{3}$/i.test(parts[index]!)) index += 1;
+  let script: string | undefined;
+  if (index < parts.length && /^[a-z]{4}$/i.test(parts[index]!)) {
+    const rawScript = parts[index]!.toLowerCase();
+    script = `${rawScript[0]!.toUpperCase()}${rawScript.slice(1)}`;
+    index += 1;
+  }
+  const regionCandidate = parts[index];
+  const region =
+    regionCandidate && /^([a-z]{2}|\d{3})$/i.test(regionCandidate)
+      ? regionCandidate.toUpperCase()
+      : undefined;
+  if (language === "zh") {
+    if (script === "Hans") return region === "SG" ? "zh-SG" : "zh-CN";
+    if (script === "Hant") return region === "HK" || region === "MO" ? `zh-${region}` : "zh-TW";
+  }
   return region ? `${language}-${region}` : language;
 }
 

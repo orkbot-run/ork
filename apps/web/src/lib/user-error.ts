@@ -39,6 +39,17 @@ export function errorText(error: unknown, fallback = t`Something went wrong. Try
     return t`This model cannot read images. Choose a model that supports images.`;
   if (typeof message === "string" && message.trim() === MODEL_IMAGE_INPUT_UNKNOWN)
     return t`Image input is not configured for this model.`;
+  if (
+    typeof message === "string" &&
+    (message.trim() === "Only organization administrators can manage the organization vault" ||
+      message.trim() === "Organization vault access denied")
+  )
+    return t`Only organization administrators can manage the organization vault.`;
+  if (
+    typeof message === "string" &&
+    message.trim() === "Only workspace admins can perform this action."
+  )
+    return t`Only workspace admins can perform this action.`;
   if (typeof message === "string" && message.trim() === CALL_NOT_RINGING_ERROR)
     return t`This call is no longer ringing.`;
   if (errorCode(error) === CONNECTOR_AUTH_UNAVAILABLE)

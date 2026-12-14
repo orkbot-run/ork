@@ -367,7 +367,6 @@ test(
 
     // A search hit on a folded reply expands its marker and scrolls to it.
     await expect(page.getByRole("button", { name: "Send" })).toBeVisible({ timeout: 60_000 });
-    await page.getByTestId("sidebar-search-trigger").click();
     const search = page.getByTestId("sidebar-search").getByRole("textbox");
     await search.fill(foldedReplyText);
     // Researcher's "Messaged Chief" receipt also matches; jump to the folded reply itself.
@@ -380,7 +379,7 @@ test(
       .click();
     await expect(reply).toBeInViewport();
     await captureScreenshot(page, testInfo, "peer-reply-search-jump");
-    await expect(search).toHaveCount(0);
+    await expect(search).toHaveValue("");
 
     // An ask from the woken run stays inline in the recipient's thread; its text folds.
     await expect(page.getByRole("button", { name: "Send" })).toBeVisible({ timeout: 60_000 });

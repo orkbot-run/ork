@@ -224,7 +224,7 @@ function ComputerPreview({
           </button>
         ) : null}
       </div>
-      {canOpen && !computerOpen ? (
+      {canOpen && !computerOpen && !computer?.busyBotName ? (
         <div className="mt-2.5 flex items-center justify-end gap-3 text-[13.5px] text-muted-foreground">
           <button
             type="button"

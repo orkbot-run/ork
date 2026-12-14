@@ -13,7 +13,7 @@ export function startWorkspaceAuthority(
   realtime?: RealtimeFanout,
   publicOrigin?: string,
   resumeEnrollment = false,
-): () => Promise<void> {
+): (() => Promise<void>) & { ready: Promise<void> } {
   let stopped = false;
   let active: Promise<void> | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -22,8 +22,15 @@ export function startWorkspaceAuthority(
   let refreshing = false;
   let again = false;
   let publishedRoute: string | undefined;
+  let markReady!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    markReady = resolve;
+  });
   const tick = async () => {
-    if (stopped) return;
+    if (stopped) {
+      markReady();
+      return;
+    }
     if (refreshing) {
       again = true;
       return;
@@ -35,20 +42,6 @@ export function startWorkspaceAuthority(
         ? await installation.resumePendingEnrollment()
         : await installation.configuration();
       if (configuration) {
-        const routeKey = JSON.stringify([configuration, publicOrigin]);
-        if (publicOrigin && publishedRoute !== routeKey) {
-          try {
-            await installation.addDirectRoute(publicOrigin, configuration);
-            publishedRoute = routeKey;
-          } catch (error) {
-            if (!stopped)
-              onError(
-                new Error("Could not publish the server address; check Accounts compatibility.", {
-                  cause: error,
-                }),
-              );
-          }
-        }
         if (realtime && subscribedServer !== configuration.serverId) {
           await unsubscribe?.();
           unsubscribe = await realtime.subscribe(
@@ -125,6 +118,8 @@ export function startWorkspaceAuthority(
           );
           subscribedServer = configuration.serverId;
         }
+        // Populate the in-memory authority window before publishing a direct route so
+        // waiting clients can reconnect immediately without a transient 401 on boot.
         const projection = await authority.synchronize();
         let provisioned = false;
         for (const workspace of projection.workspaces) {
@@ -137,10 +132,25 @@ export function startWorkspaceAuthority(
           }
         }
         if (provisioned) await authority.synchronize();
+        const routeKey = JSON.stringify([configuration, publicOrigin]);
+        if (publicOrigin && publishedRoute !== routeKey) {
+          try {
+            await installation.addDirectRoute(publicOrigin, configuration);
+            publishedRoute = routeKey;
+          } catch (error) {
+            if (!stopped)
+              onError(
+                new Error("Could not publish the server address; check Accounts compatibility.", {
+                  cause: error,
+                }),
+              );
+          }
+        }
       } else publishedRoute = undefined;
     } catch (error) {
       if (!stopped) onError(error);
     } finally {
+      markReady();
       refreshing = false;
       if (!stopped) {
         timer = setTimeout(
@@ -155,11 +165,15 @@ export function startWorkspaceAuthority(
     }
   };
   active = tick();
-  return async () => {
-    stopped = true;
-    clearTimeout(timer);
-    await unsubscribe?.();
-    await active;
-    authority.dispose();
-  };
+  return Object.assign(
+    async () => {
+      stopped = true;
+      markReady();
+      clearTimeout(timer);
+      await unsubscribe?.();
+      await active;
+      authority.dispose();
+    },
+    { ready },
+  );
 }

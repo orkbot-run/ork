@@ -35,6 +35,7 @@ import { reportClientError } from "./monitoring";
 const SPACE_STORAGE_KEY = "orkbot:space-id";
 export const SPACE_UNAVAILABLE_NOTICE_KEY = "orkbot:space-unavailable-notice";
 export const ORGANIZATION_SPACES_STORAGE_KEY = "orkbot:org-spaces";
+export const RPC_AUTHENTICATED_OK_EVENT = "orkbot:rpc-authenticated-ok";
 
 let spaceSelectionGeneration = 0;
 
@@ -180,10 +181,14 @@ const link = createRpcLink<RpcClientContext>({
   onResponse: (response, call) => {
     const current = () => !call.context.isCurrent || call.context.isCurrent();
     if (!current()) throw new DOMException("Session changed", "AbortError");
-    if (response.ok)
+    if (response.ok) {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event(RPC_AUTHENTICATED_OK_EVENT));
+      }
       void Promise.resolve()
         .then(() => (current() ? desktopBridge()?.accounts?.retryRevocations?.() : undefined))
         .catch(() => undefined);
+    }
     for (const listener of responseListeners) {
       if (!current()) break;
       listener(response);

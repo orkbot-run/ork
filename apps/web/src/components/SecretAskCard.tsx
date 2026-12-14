@@ -10,6 +10,7 @@ import {
 import { Button, Input } from "@orkbot/ui-web";
 import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
+import { errorCode, errorText } from "../lib/user-error";
 import type { AskBlock, AskCardProps } from "./AskCard";
 import { BuiCard } from "./ai/primitives";
 import { siteHost, VaultTile } from "./vault/kinds";
@@ -19,6 +20,39 @@ import { VaultItemEditor } from "./vault/VaultItemEditor";
 
 type FormKind = "login" | "card" | "contact";
 
+const SAFE_SECRET_ASK_ERROR_PREFIXES = [
+  "Only organization administrators",
+  "Only the user who started this run",
+  "Organization vault access denied",
+  "This prompt is no longer awaiting",
+  "A credential with this name",
+  "A command variable with this name",
+  "A website login needs",
+  "This answer is too long",
+  "Invalid credential destination",
+  "Invalid credential length",
+  "Credential cannot be used",
+  "Remove the existing credential",
+  "Credential limit reached",
+  "Invalid card",
+  "Invalid contact",
+  "This Space uses the account vault",
+] as const;
+
+function secretAskFailureText(err: unknown, fallback: string): string {
+  const code = errorCode(err);
+  const message = err instanceof Error ? err.message : typeof err === "string" ? err : undefined;
+  if (
+    code === "FORBIDDEN" ||
+    code === "CONFLICT" ||
+    (typeof message === "string" &&
+      SAFE_SECRET_ASK_ERROR_PREFIXES.some((prefix) => message.startsWith(prefix)))
+  ) {
+    return errorText(err, fallback);
+  }
+  return fallback;
+}
+
 function formKind(block: AskBlock): FormKind | undefined {
   const type = block.credential?.auth.type;
   return type === "login" || type === "card" || type === "contact" ? type : undefined;
@@ -26,7 +60,7 @@ function formKind(block: AskBlock): FormKind | undefined {
 
 /** A card's editor with the saved contacts it can bill to, loaded only once it opens. */
 function CardEditor(props: Parameters<typeof VaultItemEditor>[0]) {
-  const contacts = useVaultContacts();
+  const contacts = useVaultContacts({ enabled: props.mode !== "ask" });
   return <VaultItemEditor {...props} contacts={contacts} />;
 }
 
@@ -35,7 +69,14 @@ function CardEditor(props: Parameters<typeof VaultItemEditor>[0]) {
  * vault's own form; a code, key or variable is one field, typed right in the card. The value lives
  * only in this card's state and is cleared as soon as it is sent.
  */
-export function SecretAskCard({ block, canAnswer, canDismiss, onAnswer, onDismiss }: AskCardProps) {
+export function SecretAskCard({
+  block,
+  canAnswer,
+  canDismiss,
+  canUseOnce = true,
+  onAnswer,
+  onDismiss,
+}: AskCardProps) {
   const { t } = useLingui();
   const [answer, setAnswer] = useState("");
   const [accepted, setAccepted] = useState(false);
@@ -54,8 +95,8 @@ export function SecretAskCard({ block, canAnswer, canDismiss, onAnswer, onDismis
   const commandInput = block.credential?.auth.type === "command";
   const codeInput = Boolean(block.oneTimeCode);
   const codeHost = block.oneTimeCode ? new URL(block.oneTimeCode.origin).host : undefined;
-  // A login, credential or code is for the run's user, so only they can fill one in; others see
-  // the card without fields or buttons.
+  // A login, credential or code is for the run's user (or a shared-org manager when permitted),
+  // so others see the card without fields or buttons; generic connector asks stay open without Dismiss.
   const ownerOnly = Boolean(block.credential || block.oneTimeCode) && !canDismiss;
   const fieldLabel =
     block.purpose === "password" ? t`Password` : block.purpose === "api_key" ? t`API key` : t`Code`;
@@ -102,9 +143,9 @@ export function SecretAskCard({ block, canAnswer, canDismiss, onAnswer, onDismis
     if (submitting || answer.length === 0) return;
     try {
       await send(answer);
-    } catch {
-      // A secret answer's failure may echo the secret, so never show its message.
-      setError(t`Could not submit this answer`);
+    } catch (err) {
+      // Never echo an arbitrary server failure for secret answers, only safe allowlisted codes/prefixes.
+      setError(secretAskFailureText(err, t`Could not submit this answer`));
     }
   }
 
@@ -118,7 +159,7 @@ export function SecretAskCard({ block, canAnswer, canDismiss, onAnswer, onDismis
       await onDismiss();
       setDismissed(true);
     } catch (err) {
-      setError(t`Could not submit this answer`);
+      setError(secretAskFailureText(err, t`Could not submit this answer`));
       throw err;
     } finally {
       setPending(null);
@@ -166,7 +207,8 @@ export function SecretAskCard({ block, canAnswer, canDismiss, onAnswer, onDismis
             : undefined,
         onDismiss: canDismiss ? dismiss : undefined,
         onSave: saveForm,
-        failureText: () => t`Could not submit this answer`,
+        canUseOnce,
+        failureText: (err: unknown) => secretAskFailureText(err, t`Could not submit this answer`),
       }
     : undefined;
 

@@ -9,6 +9,7 @@ import { BotAvatar, Button, Checkbox, Input, SectionHeading } from "@orkbot/ui-w
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { hasOpenDialog } from "../lib/has-open-dialog";
 import { errorText } from "../lib/user-error";
 import { DeleteItemDialog } from "./shell/dialogs";
 
@@ -287,6 +288,7 @@ export function GroupSettings({
   useEffect(() => {
     if (saving || confirmingDelete || covered) return;
     const onKey = (event: KeyboardEvent) => {
+      if (hasOpenDialog(document, true)) return;
       if (
         event.key === "Escape" &&
         !event.defaultPrevented &&

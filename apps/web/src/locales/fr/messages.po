@@ -1763,6 +1763,7 @@ msgstr "Nettoyer"
 
 #: src/components/SecretAskCard.tsx
 #: src/pages/shell/dialogs.tsx
+#: src/pages/shell/shell-sidebar.tsx
 msgid "Clear"
 msgstr "Effacer"
 
@@ -5136,6 +5137,10 @@ msgstr "Mémoire {position}"
 msgid "Memory for {title}"
 msgstr "Mémoire pour {title}"
 
+#: src/pages/MemorySettingsOverlay.tsx
+msgid "Memory provider settings for this workspace are managed by workspace admins."
+msgstr ""
+
 #: src/pages/shell/bot-panel.tsx
 msgid "Memory scope"
 msgstr "Portée de la mémoire"
@@ -5888,12 +5893,21 @@ msgstr ""
 msgid "Only organization administrators can connect integrations."
 msgstr ""
 
+#: src/lib/user-error.ts
+#: src/pages/OrganizationVaultSettings.tsx
+msgid "Only organization administrators can manage the organization vault."
+msgstr ""
+
 #: src/pages/shell/message-cards.tsx
 msgid "Only workspace admins can approve integrations."
 msgstr ""
 
 #: src/components/integrations/plugin-marketplace.tsx
 msgid "Only workspace admins can manage integrations."
+msgstr ""
+
+#: src/lib/user-error.ts
+msgid "Only workspace admins can perform this action."
 msgstr ""
 
 #: src/components/markdown-link-prompt.tsx

@@ -304,25 +304,36 @@ export function createRepos(
             });
         if (!target) throw new IsolationError();
 
-        const aggregate = await tx.botSection.aggregate({
-          where: workspaceOwnerWhere(actor),
-          _max: { position: true },
-        });
-        await tx.botSection.createMany({
-          data: {
-            spaceId: actor.spaceId,
-            userId: actor.userId,
-            name,
-            position: (aggregate._max.position ?? -1) + 1,
-          },
-          skipDuplicates: true,
-        });
-        const section = await tx.botSection.findFirstOrThrow({
+        if (typeof tx.$queryRaw === "function") {
+          await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`bot_sections:${actor.spaceId}`}, 0))::text`;
+        }
+        let section = await tx.botSection.findFirst({
           where: {
             ...workspaceOwnerWhere(actor),
             name,
           },
         });
+        if (!section) {
+          const aggregate = await tx.botSection.aggregate({
+            where: workspaceOwnerWhere(actor),
+            _max: { position: true },
+          });
+          await tx.botSection.createMany({
+            data: {
+              spaceId: actor.spaceId,
+              userId: actor.userId,
+              name,
+              position: (aggregate._max.position ?? -1) + 1,
+            },
+            skipDuplicates: true,
+          });
+          section = await tx.botSection.findFirstOrThrow({
+            where: {
+              ...workspaceOwnerWhere(actor),
+              name,
+            },
+          });
+        }
         if (input.botId) {
           await tx.bot.update({ where: { id: target.id }, data: { sectionId: section.id } });
         } else {
@@ -342,26 +353,32 @@ export function createRepos(
     },
 
     async updateBotSection(actor: Actor, input: { sectionId: string; name: string }) {
-      const existing = await prisma.botSection.findFirst({
-        where: {
-          id: input.sectionId,
-          ...workspaceOwnerWhere(actor),
-        },
-      });
-      if (!existing) throw new IsolationError();
-      if (existing.name === input.name) {
-        return {
-          id: existing.id,
-          name: existing.name,
-          position: existing.position,
-          createdAt: existing.createdAt.toISOString(),
-          updatedAt: existing.updatedAt.toISOString(),
-        } satisfies BotSection;
-      }
       try {
-        const section = await prisma.botSection.update({
-          where: { id: existing.id },
-          data: { name: input.name },
+        const section = await prisma.$transaction(async (tx) => {
+          if (typeof tx.$queryRaw === "function") {
+            await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`bot_sections:${actor.spaceId}`}, 0))::text`;
+          }
+          const existing = await tx.botSection.findFirst({
+            where: {
+              id: input.sectionId,
+              ...workspaceOwnerWhere(actor),
+            },
+          });
+          if (!existing) throw new IsolationError();
+          if (existing.name === input.name) return existing;
+          const conflict = await tx.botSection.findFirst({
+            where: {
+              ...workspaceOwnerWhere(actor),
+              name: input.name,
+              id: { not: existing.id },
+            },
+            select: { id: true },
+          });
+          if (conflict) throw new BotSectionNameConflictError();
+          return tx.botSection.update({
+            where: { id: existing.id },
+            data: { name: input.name },
+          });
         });
         return {
           id: section.id,

@@ -5,11 +5,13 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Bot, Group, ThreadSnapshot } from "@orkbot/contracts";
 import { BotAvatar, Button, GroupAvatar } from "@orkbot/ui-web";
-import { Gift, Menu, Monitor, Phone } from "lucide-react";
+import { Gift, Menu, Monitor, PanelRight, Phone } from "lucide-react";
 import { useState } from "react";
 import { IconTooltip } from "../../components/IconTooltip";
 import { InviteDialog } from "../../components/InviteDialog";
 import { useBilling } from "../../components/SubscriptionGate";
+import { desktopBridge } from "../../lib/desktop";
+import { WindowChrome } from "../WindowChrome";
 
 /** The docked header above the transcript: navigation, the chat's name, call, invite, and inspector toggle. */
 export function ChatHeader({
@@ -21,6 +23,7 @@ export function ChatHeader({
   voiceReady,
   inCall,
   panelOpen,
+  settingsOpen,
   computerPanelOpen,
   onOpenNavigation,
   onTogglePanel,
@@ -36,6 +39,7 @@ export function ChatHeader({
   voiceReady: boolean;
   inCall: boolean;
   panelOpen: boolean;
+  settingsOpen?: boolean;
   computerPanelOpen?: boolean;
   onOpenNavigation: () => void;
   onTogglePanel: () => void;
@@ -48,6 +52,11 @@ export function ChatHeader({
   return (
     <div className="app-drag flex shrink-0 items-center justify-between gap-4 border-b border-sidebar-border bg-background px-4 py-3.5 md:px-5">
       <div className="flex min-w-0 items-center gap-2.5">
+        {desktopBridge() ? (
+          <div className="md:hidden">
+            <WindowChrome compact />
+          </div>
+        ) : null}
         <Button
           variant="ghost"
           size="icon-sm"
@@ -60,7 +69,7 @@ export function ChatHeader({
         <button
           type="button"
           data-testid="bot-settings-trigger"
-          aria-expanded={panelOpen}
+          aria-expanded={settingsOpen ?? panelOpen}
           onClick={onOpenSettings ?? onTogglePanel}
           className="app-no-drag flex min-w-0 items-center gap-2.5 rounded-lg py-0.5 pe-1.5 text-start transition-colors hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
@@ -127,7 +136,11 @@ export function ChatHeader({
             onClick={onTogglePanel}
             className="app-no-drag grid h-7 w-8 place-items-center rounded-lg bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            <Monitor className="size-[17px]" strokeWidth={1.6} aria-hidden="true" />
+            {inGroup ? (
+              <PanelRight className="size-[17px]" strokeWidth={1.6} aria-hidden="true" />
+            ) : (
+              <Monitor className="size-[17px]" strokeWidth={1.6} aria-hidden="true" />
+            )}
           </button>
         </IconTooltip>
       </div>

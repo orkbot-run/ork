@@ -5,7 +5,9 @@
 import { activeBotId, captureScreenshot, completeOnboarding, rpc, signup } from "./helpers";
 import { expect, test } from "./renderer-test";
 
-test("colored user bubbles keep white text in both themes", async ({ page }, testInfo) => {
+test("user bubbles keep high-contrast monochrome surfaces in both themes", async ({
+  page,
+}, testInfo) => {
   await signup(page, `bubble-colors-${Date.now()}@orkbot.test`, "password12", "Bubble Demo");
   await completeOnboarding(page);
   await rpc(page, "bots/update", { botId: activeBotId(page), color: "#A855F7" });
@@ -18,13 +20,15 @@ test("colored user bubbles keep white text in both themes", async ({ page }, tes
   const bubble = page.getByTestId("message-user-bubble").filter({ hasText: message });
   await expect(bubble).toBeVisible();
 
-  for (const theme of ["dark", "light"]) {
+  for (const [theme, expected] of [
+    ["dark", { color: "rgb(26, 26, 26)", background: "rgb(241, 241, 239)" }],
+    ["light", { color: "rgb(255, 255, 255)", background: "rgb(28, 28, 28)" }],
+  ] as const) {
     await page.evaluate((theme) => localStorage.setItem("orkbot.uiAppearance", theme), theme);
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-    await expect(bubble).toHaveCSS("color", "rgb(255, 255, 255)");
-    // #A855F7 deepened in OKLCH to #9C47E9 for AA contrast with white text.
-    await expect(bubble).toHaveCSS("background-color", "rgb(156, 71, 233)");
+    await expect(bubble).toHaveCSS("color", expected.color);
+    await expect(bubble).toHaveCSS("background-color", expected.background);
     await captureScreenshot(page, testInfo, `chat-bubble-white-text-${theme}`);
   }
 });

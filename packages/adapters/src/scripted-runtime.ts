@@ -140,6 +140,9 @@ export class ScriptedAgentRuntime implements AgentRuntime {
           return;
         }
         if (turn.complete) {
+          if (turn.assistant && (turn.toolCalls?.length ?? 0) > 0) {
+            yield { type: "text", text: turn.assistant };
+          }
           yield {
             type: "usage",
             inputTokens: 12,
@@ -199,11 +202,8 @@ export function inferScript(
   }
   if (lower.includes("can you check my gmail inbox?")) {
     return [
-      {
-        assistant: "Connect Gmail and I’ll check your inbox.",
-        toolCalls: [{ name: "connect_app", args: { app: "gmail" } }],
-        complete: true,
-      },
+      { toolCalls: [{ name: "connect_app", args: { app: "gmail" } }] },
+      { assistant: "Connect Gmail and I’ll check your inbox.", complete: true },
     ];
   }
   if (lower.includes("silent routine fixture")) {
@@ -626,11 +626,8 @@ code-b
   }
   if (lower.includes("subagent") || lower.includes("delegate to a helper")) {
     return [
-      {
-        assistant: "spinning up a helper for that.",
-        toolCalls: [{ name: "run_subagent", args: { name: "helper", task: prompt } }],
-        complete: true,
-      },
+      { toolCalls: [{ name: "run_subagent", args: { name: "helper", task: prompt } }] },
+      { assistant: "spinning up a helper for that.", complete: true },
     ];
   }
   if (

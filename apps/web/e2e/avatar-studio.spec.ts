@@ -91,7 +91,7 @@ test("new bots keep their generated variant when colors change and after reload"
 
   await page.reload();
   expect(activeBotId(page)).toBe(botId);
-  await openBotPanelTab(page, "Computer");
+  await openBotPanelTab(page, "Advanced");
   await page.getByTestId("bot-settings").getByTestId("avatar-studio-trigger").click();
   const restored = page.getByTestId("avatar-studio").locator(".orkbot-logo-avatar").first();
   await expect(restored).toBeVisible();

@@ -30,6 +30,17 @@ export type RunWorkspace = {
 
 const MAX_MODEL_FILE_BYTES = 250_000;
 
+/** Trim leading `./` prefixes, and map bare `.` to the bot root when `allowDotRoot` is set. */
+export function normalizeToolWorkspacePath(
+  value: unknown,
+  { allowDotRoot = false }: { allowDotRoot?: boolean } = {},
+): string {
+  let normalized = String(value ?? "");
+  while (normalized.startsWith("./")) normalized = normalized.slice(2);
+  if (allowDotRoot && normalized === ".") return "";
+  return normalized;
+}
+
 /** An optional argument the model must send as a positive integer; anything else is ignored. */
 export function positiveIntegerArg(value: unknown): number | undefined {
   return typeof value === "number" && Number.isInteger(value) && value >= 1 ? value : undefined;
@@ -159,7 +170,7 @@ export async function listFilesFromTool(
   args: Record<string, unknown>,
 ) {
   const { botId, computerMode, computer, context, runSecrets } = workspace;
-  const requestedPath = String(args.path ?? "");
+  const requestedPath = normalizeToolWorkspacePath(args.path, { allowDotRoot: true });
   const entries = await sandbox.listFiles(
     await computer(),
     resolveBotWorkspacePath(computerMode, botId, requestedPath),
@@ -184,7 +195,7 @@ export async function readFileFromTool(
   args: Record<string, unknown>,
 ) {
   const { botId, computerMode, computer, context, runSecrets } = workspace;
-  const filePath = String(args.path ?? "");
+  const filePath = normalizeToolWorkspacePath(args.path);
   const storedPath = resolveBotWorkspacePath(computerMode, botId, filePath);
   let bytes: Uint8Array;
   try {

@@ -45,7 +45,7 @@ test("bot creation, editing, and deletion persist", async ({ page }, testInfo) =
   await page.unroute("**/rpc/bots/create");
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByTestId("side-panel")).toHaveAttribute("data-panel", "closed");
+  await expect(page.getByTestId("side-panel")).toHaveAttribute("data-panel", "computer");
 
   let failedPostCreateRefresh = false;
   await page.route("**/rpc/spaces/list", async (route) => {
@@ -113,9 +113,9 @@ test("bot creation, editing, and deletion persist", async ({ page }, testInfo) =
     exact: true,
   });
   await openBotPanelTab(page, "Computer");
-  await expect(notificationsHeading).toHaveCount(0);
-  await expect(modelSelect).toHaveCount(0);
-  await expect(settings.getByRole("button", { name: "Export", exact: true })).toHaveCount(0);
+  await expect(notificationsHeading).toBeHidden();
+  await expect(modelSelect).toBeHidden();
+  await expect(settings.getByRole("button", { name: "Export", exact: true })).toBeHidden();
   await openBotPanelTab(page, "Advanced");
   await expect(notificationsHeading).toBeVisible();
   await expect(
@@ -200,8 +200,8 @@ test("bot creation, editing, and deletion persist", async ({ page }, testInfo) =
   await expect(sidePanel.getByTestId("computer-more-button")).toHaveCount(0);
   await captureScreenshot(page, testInfo, "27b-computer-panel");
 
-  await editName("Atlas");
   await openBotPanelTab(page, "Advanced");
+  await editName("Atlas");
   await descriptionInput.fill("Builds durable, source-backed research briefs.");
   await descriptionInput.blur();
   await expect(botList.getByRole("button", { name: /^Atlas/ })).toBeVisible();

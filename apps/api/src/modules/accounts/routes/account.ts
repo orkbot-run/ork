@@ -406,14 +406,31 @@ export function accountRoutes(ctx: RouterContext) {
                   clientNonce: callRequestClientNonce(input.callId),
                   role: "bot",
                   thread: {
-                    userId: context.actor.userId,
+                    OR: [
+                      { userId: context.actor.userId },
+                      { runs: { some: { userId: context.actor.userId } } },
+                    ],
                     groupId: null,
-                    bot: { userId: context.actor.userId },
+                    space: {
+                      deletingAt: null,
+                      memberships: { some: { userId: context.actor.userId } },
+                    },
+                    bot: { archivedAt: null },
                   },
                 },
-                select: { threadId: true },
+                select: { threadId: true, runId: true, thread: { select: { userId: true } } },
               });
               if (!message) throw new ORPCError("NOT_FOUND");
+              const runDelegate = (deps.prisma as { run?: typeof deps.prisma.run }).run;
+              if (message.runId && typeof runDelegate?.findFirst === "function") {
+                const owned = await runDelegate.findFirst({
+                  where: { id: message.runId, userId: context.actor.userId },
+                  select: { id: true },
+                });
+                if (!owned) throw new ORPCError("NOT_FOUND");
+              } else if (message.thread?.userId && message.thread.userId !== context.actor.userId) {
+                throw new ORPCError("NOT_FOUND");
+              }
               return settleCallRequest(deps, {
                 threadId: message.threadId,
                 callId: input.callId,

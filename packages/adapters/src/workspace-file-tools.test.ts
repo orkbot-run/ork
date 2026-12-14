@@ -4,9 +4,14 @@
 import type { AdapterContext, ComputerRef, SandboxProvider } from "@orkbot/adapter-kit";
 import { redactSecrets } from "@orkbot/core";
 import { describe, expect, it } from "vitest";
+import { normalizeWorkspacePath } from "./computer-support.js";
 import { TOOL_RESULT_TEXT_LIMIT } from "./pi-runtime-limits.js";
 import type { RunWorkspace } from "./workspace-file-tools.js";
-import { readFileFromTool } from "./workspace-file-tools.js";
+import {
+  listFilesFromTool,
+  normalizeToolWorkspacePath,
+  readFileFromTool,
+} from "./workspace-file-tools.js";
 
 function fileWorkspace(content: string, runSecrets: string[] = []) {
   const bytes = new TextEncoder().encode(content);
@@ -211,5 +216,65 @@ describe("readFileFromTool ranges", () => {
     })) as ReadFileResult;
     expect(result.error).toContain("past the end");
     expect(result.totalLines).toBe(3);
+  });
+});
+
+describe("listFilesFromTool and normalizeToolWorkspacePath", () => {
+  it("normalizes leading dot-slash prefixes and allows bare '.' for workspace listing", async () => {
+    const listedPaths: string[] = [];
+    const computer: ComputerRef = {
+      id: "computer-1",
+      botId: "bot-1",
+      kind: "fake",
+      providerRef: "test-sandbox",
+    };
+    const sandbox = {
+      listFiles: async (_computer: ComputerRef, dir: string) => {
+        listedPaths.push(dir);
+        expect(() => normalizeWorkspacePath(dir)).not.toThrow();
+        return [{ path: dir ? `${dir}/MEMORY.md` : "MEMORY.md", kind: "file", size: 42 }];
+      },
+      readFile: async (_computer: ComputerRef, filePath: string) => {
+        expect(() => normalizeWorkspacePath(filePath)).not.toThrow();
+        return new TextEncoder().encode("ok");
+      },
+    } as unknown as SandboxProvider;
+    const workspace: RunWorkspace = {
+      botId: "bot-1",
+      computerMode: "dedicated",
+      computer: async () => computer,
+      markDirty: () => {},
+      context: {} as AdapterContext,
+      runSecrets: [],
+    };
+
+    expect(await listFilesFromTool(sandbox, workspace, { path: "." })).toEqual({
+      path: "",
+      entries: [{ path: "MEMORY.md", kind: "file", size: 42 }],
+    });
+    expect(await listFilesFromTool(sandbox, workspace, { path: "./" })).toEqual({
+      path: "",
+      entries: [{ path: "MEMORY.md", kind: "file", size: 42 }],
+    });
+    expect(await listFilesFromTool(sandbox, workspace, { path: "./notes" })).toEqual({
+      path: "notes",
+      entries: [{ path: "notes/MEMORY.md", kind: "file", size: 42 }],
+    });
+    expect(listedPaths).toEqual(["", "", "notes"]);
+
+    const read = (await readFileFromTool(sandbox, workspace, {
+      path: "./MEMORY.md",
+    })) as ReadFileResult;
+    expect(read).toMatchObject({ path: "MEMORY.md", content: "ok" });
+  });
+
+  it("still refuses parent traversal when normalized paths reach workspace enforcement", () => {
+    expect(normalizeToolWorkspacePath("./../outside", { allowDotRoot: true })).toBe("../outside");
+    expect(() =>
+      normalizeWorkspacePath(normalizeToolWorkspacePath("./../outside", { allowDotRoot: true })),
+    ).toThrow("Path escapes the computer workspace");
+    expect(() => normalizeWorkspacePath(normalizeToolWorkspacePath(".."))).toThrow(
+      "Path escapes the computer workspace",
+    );
   });
 });

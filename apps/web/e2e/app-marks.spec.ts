@@ -45,8 +45,9 @@ for (const theme of ["light", "dark"]) {
     );
     await signup(page, `app-marks-${theme}-${Date.now()}@orkbot.test`, "password12", "Demo User");
     await completeOnboarding(page);
-    const footer = page.getByTestId("sidebar-footer");
-    const pill = footer.getByRole("button", { name: "Connect apps", exact: true });
+    await page.getByTestId("user-menu-trigger").click();
+    const menu = page.locator('[data-slot="popover-content"]');
+    const pill = menu.getByRole("button", { name: "Connect apps", exact: true });
     const tiles = pill.locator('span[aria-hidden="true"] > span');
     await expect(tiles).toHaveCount(3);
     const images = tiles.locator("img");
@@ -60,19 +61,19 @@ for (const theme of ["light", "dark"]) {
         .poll(() => images.nth(index).evaluate((el) => (el as HTMLImageElement).naturalWidth))
         .toBeGreaterThan(0);
     }
+    const popoverBg = await menu.evaluate((el) => getComputedStyle(el).backgroundColor);
     for (const hover of [false, true]) {
       if (hover) await pill.hover();
       else await page.mouse.move(1000, 400);
-      // Button colors transition after pointer/theme changes; compare the settled surface.
+      // Button colors transition after pointer/theme changes; compare against the popover surface.
       await expect
         .poll(() =>
           pill.evaluate((el) => {
             const tile = el.querySelector('span[aria-hidden="true"] > span')!;
-            return getComputedStyle(tile).boxShadow.includes(getComputedStyle(el).backgroundColor);
+            return getComputedStyle(tile).boxShadow;
           }),
         )
-        .toBe(true);
-      const background = await pill.evaluate((el) => getComputedStyle(el).backgroundColor);
+        .toContain(popoverBg);
       const boxes = await tiles.evaluateAll((els) =>
         els.map((el) => {
           const style = getComputedStyle(el);
@@ -97,12 +98,12 @@ for (const theme of ["light", "dark"]) {
           padding: "4px",
           zIndex: String(index),
         });
-        expect(box.shadow).toContain(background);
+        expect(box.shadow).toContain(popoverBg);
         expect(box.y).toBe(boxes[0]!.y);
         if (index) expect(box.x - boxes[index - 1]!.x).toBe(22);
       }
       const path = testInfo.outputPath(`app-marks-${theme}${hover ? "-hover" : ""}.png`);
-      await footer.screenshot({ path, animations: "disabled" });
+      await menu.screenshot({ path, animations: "disabled" });
       await testInfo.attach(`app-marks-${theme}${hover ? "-hover" : ""}`, {
         path,
         contentType: "image/png",

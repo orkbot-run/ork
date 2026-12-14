@@ -71,6 +71,8 @@ for (const app of ["web", "www"]) {
   await png(square, `${publicDir}/icon-512.png`, 512);
   await ico(rounded, `${publicDir}/favicon.ico`, [16, 32, 48]);
 }
+await mkdir(path("apps/web/src/assets"), { recursive: true });
+await png(square, "apps/web/src/assets/icon-192.png", 192);
 await mkdir(path("apps/www/public/brand"), { recursive: true });
 await png(rounded, "apps/www/public/brand/orkbot-mark.png", 256);
 await png(rounded, "apps/mobile/assets/favicon.png", 128);

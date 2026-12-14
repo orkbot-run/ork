@@ -24,6 +24,7 @@ import type { Prisma, PrismaClient, ThreadEvents } from "@orkbot/db";
 import {
   appendEventInTransaction,
   createThreadMessageInTransaction,
+  isSharedSpace,
   isUniqueViolation,
   runAsSystem,
   THREAD_LOCK_TRANSACTION_OPTIONS,
@@ -52,9 +53,29 @@ export async function callRequestRefusal(
   }
   const minutes = input.phoneCallCooldownMinutes ?? phoneCallSettings().phoneCallCooldownMinutes;
   const since = new Date((input.now ?? Date.now()) - minutes * 60_000);
+  const runDelegate = (prisma as { run?: PrismaClient["run"] }).run;
+  const recentRuns =
+    typeof runDelegate?.findMany === "function"
+      ? await runDelegate.findMany({
+          where: {
+            userId: input.userId,
+            updatedAt: { gte: new Date(since.getTime() - 60_000) },
+          },
+          select: { id: true },
+        })
+      : undefined;
   const recent = await prisma.message.findFirst({
     where: {
-      thread: { userId: input.userId },
+      ...(recentRuns !== undefined
+        ? {
+            OR: [
+              ...(recentRuns.length > 0
+                ? [{ runId: { in: recentRuns.map((row) => row.id) } }]
+                : []),
+              { runId: null, thread: { userId: input.userId } },
+            ],
+          }
+        : { thread: { userId: input.userId } }),
       role: "bot",
       clientNonce: { startsWith: CALL_CLIENT_NONCE_PREFIX, endsWith: ":request" },
       createdAt: { gt: since },
@@ -134,6 +155,7 @@ export async function settleCallRequest(
         id: true,
         blocks: true,
         botId: true,
+        runId: true,
         thread: { select: { spaceId: true, userId: true, bot: { select: { name: true } } } },
       },
     });
@@ -162,10 +184,15 @@ export async function settleCallRequest(
       type: "thread.message.updated",
       payload: { messageId: message.id, role: "bot", blocks, callId: input.callId },
     });
+    const runDelegate = (tx as { run?: PrismaClient["run"] }).run;
+    const run =
+      message.runId && typeof runDelegate?.findUnique === "function"
+        ? await runDelegate.findUnique({ where: { id: message.runId }, select: { userId: true } })
+        : null;
     return {
       next,
       eventSeq: event.seq,
-      userId: message.thread.userId,
+      userId: run?.userId ?? message.thread.userId,
       // Rung out phones end on their own deadline; anything else must stop their ring.
       stopRinging: block.status === "ringing" && !expired,
       botId: message.botId,
@@ -208,6 +235,10 @@ export async function requestUserCall(
   if (!deps.phoneCallsEnabled) return { error: "Calls are disabled." };
   const request = newCallRequest({ ...input, phoneCallRingSeconds: deps.phoneCallRingSeconds });
   if ("error" in request) return request;
+  const shared = await isSharedSpace(deps.prisma, run.spaceId);
+  const ownerWhere = shared
+    ? { spaceId: run.spaceId }
+    : { spaceId: run.spaceId, userId: run.userId };
   // The call cooldown is per person across all their Spaces; every other read and
   // write here names the run's own thread.
   const result = await runAsSystem("check the call cooldown across the user's Spaces", () =>
@@ -216,12 +247,11 @@ export async function requestUserCall(
       const target = await tx.thread.findFirst({
         where: {
           id: run.threadId,
-          spaceId: run.spaceId,
-          userId: run.userId,
+          ...ownerWhere,
           botId: run.botId,
           groupId: null,
           externalConversationId: null,
-          bot: { userId: run.userId, spaceId: run.spaceId, archivedAt: null },
+          bot: { ...ownerWhere, archivedAt: null },
         },
         select: { bot: { select: { name: true } } },
       });
@@ -305,17 +335,20 @@ export async function loadUserIncomingCalls(
         clientNonce: { startsWith: CALL_CLIENT_NONCE_PREFIX, endsWith: ":request" },
         blocks: { path: ["0", "status"], equals: "ringing" },
         thread: {
-          userId,
+          OR: [{ userId }, { runs: { some: { userId } } }],
           groupId: null,
           externalConversationId: null,
-          bot: { userId, archivedAt: null },
+          space: { deletingAt: null, memberships: { some: { userId } } },
+          bot: { archivedAt: null },
         },
       },
       select: {
         role: true,
+        runId: true,
         blocks: true,
         thread: {
           select: {
+            userId: true,
             bot: {
               select: {
                 id: true,
@@ -332,9 +365,30 @@ export async function loadUserIncomingCalls(
       orderBy: { createdAt: "desc" },
       take: 50,
     });
+    const runIds = [
+      ...new Set(
+        messages.map((message) => message.runId).filter((id): id is string => Boolean(id)),
+      ),
+    ];
+    const runDelegate = (prisma as { run?: PrismaClient["run"] }).run;
+    const ownedRunIds =
+      runIds.length > 0 && typeof runDelegate?.findMany === "function"
+        ? new Set(
+            (
+              await runDelegate.findMany({
+                where: { id: { in: runIds }, userId },
+                select: { id: true },
+              })
+            ).map((row) => row.id),
+          )
+        : undefined;
     // Newest first: a bot's newer request replaces its older one, as one bot rings once.
     const seen = new Set<string>();
     return messages.flatMap((message) => {
+      const ownerMatches = message.runId
+        ? (ownedRunIds?.has(message.runId) ?? false)
+        : message.thread.userId === undefined || message.thread.userId === userId;
+      if (!ownerMatches) return [];
       const incomingCall = ringingCall([message]);
       const bot = message.thread.bot;
       if (!incomingCall || !bot || seen.has(bot.id)) return [];

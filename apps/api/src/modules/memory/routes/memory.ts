@@ -236,9 +236,10 @@ export function memoryRoutes(ctx: RouterContext) {
         requireWorkspaceAdmin(context.actor);
         return taughtSkills.appendEvent(context.actor, input.skillId, input.event);
       }),
-      snapshot: authed.skills.snapshot.handler(async ({ context, input }) =>
-        taughtSkills.snapshot(context.actor, input.skillId),
-      ),
+      snapshot: authed.skills.snapshot.handler(async ({ context, input }) => {
+        requireWorkspaceAdmin(context.actor);
+        return taughtSkills.snapshot(context.actor, input.skillId);
+      }),
       stop: authed.skills.stop.handler(async ({ context, input }) => {
         requireWorkspaceAdmin(context.actor);
         return taughtSkills.stop(context.actor, input.skillId);

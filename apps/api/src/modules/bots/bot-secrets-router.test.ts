@@ -697,4 +697,143 @@ describe("vault router", () => {
     expect(refused.text).not.toContain(FAKE_VALUE);
     expect(rows).toEqual([]);
   });
+
+  it("hides organization vault metadata from non-admin members on vault.list and botSecrets.list and returns 403 on reveal/remove", async () => {
+    const sharedBinding = {
+      id: "binding-1",
+      spaceId: "space-1",
+      serverId: "server-1",
+      centralOrganizationId: "central-org-1",
+      localOrganizationId: "org-1",
+      bindingVersion: 1,
+      organizationType: "shared",
+      state: "ready",
+      validUntil: new Date(Date.now() + 60_000),
+      members: [{ userId: "central-user-1", accessVersion: "v1", organizationRole: "member" }],
+    };
+    const now = new Date("2026-09-01T00:00:00.000Z");
+    const prisma = {
+      bot: {
+        findFirst: vi.fn(async () => ({
+          id: "bot-1",
+          userId: "user-admin",
+          spaceId: "space-1",
+          archivedAt: null,
+          thread: null,
+          computer: null,
+        })),
+      },
+      space: {
+        findUnique: vi.fn(async () => ({
+          organizationId: "org-1",
+          admissionWorkspaceId: "binding-1",
+          centralBinding: sharedBinding,
+        })),
+      },
+      centralWorkspaceBinding: {
+        findUniqueOrThrow: vi.fn(async () => sharedBinding),
+        findFirst: vi.fn(async () => sharedBinding),
+      },
+      installationIdentity: {
+        findUnique: vi.fn(async () => ({
+          id: "local",
+          state: "ready",
+          serverId: "server-1",
+          centralOrganizationId: "central-org-1",
+          localOrganizationId: "org-1",
+          bindingVersion: 1,
+        })),
+      },
+      centralWorkspaceAccess: {
+        findUnique: vi.fn(async () => ({
+          workspaceId: "binding-1",
+          userId: "user-member",
+          centralSubject: "central-user-1",
+          role: "member",
+          membershipVersion: "v1",
+          active: true,
+        })),
+      },
+      organizationVaultGrant: {
+        findUnique: vi.fn(async () => ({
+          spaceId: "space-1",
+          organizationId: "org-1",
+          bindingVersion: 1,
+        })),
+      },
+      organizationVaultCredentialGrant: {
+        findMany: vi.fn(async () => [{ credentialId: "cred-1" }]),
+      },
+      organizationVaultCredential: {
+        findMany: vi.fn(async () => [
+          {
+            id: "cred-1",
+            organizationId: "org-1",
+            name: "stripe_key",
+            title: "Stripe",
+            note: "",
+            origin: "https://api.stripe.com",
+            auth: { type: "bearer" },
+            ciphertext: "enc:cred-1",
+            createdAt: now,
+            updatedAt: now,
+          },
+        ]),
+      },
+      spaceSettingOverride: { findUnique: vi.fn(async () => null) },
+      $queryRaw: vi.fn(async () => [{ locked: 1 }]),
+      $transaction: vi.fn(),
+    };
+    prisma.$transaction.mockImplementation(async (fn: (tx: typeof prisma) => unknown) =>
+      fn(prisma),
+    );
+    const deps = {
+      auth: { hasRecentIdentityConfirmation: vi.fn(async () => true) },
+      prisma: prisma as unknown as PrismaClient,
+      secrets: { put: vi.fn(), load: vi.fn(async () => "secret-val"), delete: vi.fn() },
+      env: {
+        defaultProvider: "fake",
+        defaultModel: "fake-model",
+        webOrigin: "http://127.0.0.1:5173",
+        screenProxySecret: "fake-test-secret",
+        sandboxProvider: "fake",
+      },
+      dataDir: "/tmp/orkbot-router-test",
+    } as unknown as RouterDeps;
+    const memberActor = {
+      spaceId: "space-1",
+      userId: "user-member",
+      email: "member@orkbot.test",
+      isDeploymentOwner: false,
+      sharedWorkspace: true,
+      workspaceRole: "member",
+    } satisfies Actor;
+    const handler = new RPCHandler(createRouter(deps));
+    const callAsMember = async (path: string, input: unknown) => {
+      const { response } = await handler.handle(
+        new Request(`http://127.0.0.1/rpc/${path}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ json: input }),
+        }),
+        { prefix: "/rpc", context: { actor: memberActor, sessionId: "session-member" } },
+      );
+      const text = await response!.text();
+      return { status: response!.status, body: JSON.parse(text) as { json: unknown } };
+    };
+
+    const vaultList = await callAsMember("vault/list", {});
+    expect(vaultList.status).toBe(200);
+    expect(vaultList.body.json).toEqual([]);
+
+    const botSecretsList = await callAsMember("botSecrets/list", { botId: "bot-1" });
+    expect(botSecretsList.status).toBe(200);
+    expect(botSecretsList.body.json).toEqual([]);
+
+    const reveal = await callAsMember("vault/reveal", { name: "stripe_key" });
+    expect(reveal.status).toBe(403);
+
+    const remove = await callAsMember("vault/remove", { name: "stripe_key" });
+    expect(remove.status).toBe(403);
+  });
 });

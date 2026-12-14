@@ -1,12 +1,19 @@
 // SPDX-FileCopyrightText: 2026 Ork contributors
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
-import { OrganizationVault, organizationVaultPolicy, pageUrlOrigin } from "@orkbot/adapters";
+import {
+  defaultVaultItemTitle,
+  isSecretAlreadySaved,
+  OrganizationVault,
+  organizationVaultPolicy,
+  pageUrlOrigin,
+} from "@orkbot/adapters";
 import type { Actor } from "@orkbot/contracts";
 import { BotSecretAuth } from "@orkbot/contracts";
 import { recordSecurityEvent } from "@orkbot/db";
 import { ORPCError } from "@orpc/server";
 import { requireIdentityConfirmation } from "#modules/accounts/identity-confirmation";
+import { mapBotSecretStoreError } from "#modules/bots/routes/bots";
 import type { RouterContext } from "#modules/platform/routes/context";
 
 export function organizationVaultRoutes({ deps, authed }: RouterContext) {
@@ -21,9 +28,13 @@ export function organizationVaultRoutes({ deps, authed }: RouterContext) {
       return await work();
     } catch (error) {
       if (error instanceof ORPCError) throw error;
-      if (error instanceof Error && error.message === "Organization vault access denied")
-        throw new ORPCError("FORBIDDEN");
-      throw error;
+      if (
+        error instanceof Error &&
+        error.message === "Credential not found or destination changed"
+      ) {
+        throw new ORPCError("NOT_FOUND", { message: error.message });
+      }
+      throw mapBotSecretStoreError(error);
     }
   };
   return {
@@ -110,19 +121,44 @@ export function organizationVaultRoutes({ deps, authed }: RouterContext) {
             allowUserinfo: false,
             maxLength: 2048,
           });
-          const destination = site ? { ...input.destination, origin: site } : input.destination;
+          const destinationBase = site ? { ...input.destination, origin: site } : input.destination;
+          const { name } = destinationBase;
           if (input.value === undefined) {
-            if (input.createOnly) throw new ORPCError("BAD_REQUEST");
-            await vault.relabel(actor, { ...input, destination });
-          } else
+            if (!name || input.createOnly) throw new ORPCError("BAD_REQUEST");
+            await vault.relabel(actor, { ...input, destination: { ...destinationBase, name } });
+            return { ok: true as const };
+          }
+          if (name) {
             await vault.put(actor, {
-              destination,
+              destination: { ...destinationBase, name },
               plaintext: input.value,
               title: input.title,
               note: input.note,
               createOnly: input.createOnly,
             });
-          return { ok: true as const };
+            return { ok: true as const };
+          }
+          const base = input.title || defaultVaultItemTitle(destinationBase, input.value);
+          for (let attempt = 0; ; attempt++) {
+            const fresh = await vault.newName(actor, base, destinationBase.auth.type);
+            try {
+              await vault.put(actor, {
+                destination: { ...destinationBase, name: fresh },
+                plaintext: input.value,
+                title: input.title,
+                note: input.note,
+                createOnly: true,
+              });
+              return { ok: true as const };
+            } catch (error) {
+              const conflict =
+                isSecretAlreadySaved(error) ||
+                (error instanceof Error &&
+                  (error.message.includes("already exists") ||
+                    error.message === "Credential changed while saving; retry"));
+              if (attempt >= 2 || !conflict) throw error;
+            }
+          }
         }),
       ),
       remove: authed.organizationVault.remove.handler(({ context, input }) =>

@@ -164,6 +164,10 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     maxAttachmentsPerMessage?: number;
   }>();
   const [needsModel, setNeedsModel] = useState<boolean>();
+  const [workspaceAccess, setWorkspaceAccess] = useState({
+    sharedWorkspace: false,
+    canManageWorkspace: true,
+  });
   // Re-read on focus so returning from Models settings updates unsent missing-model messages.
   useFocusEffect(
     useCallback(() => {
@@ -173,6 +177,10 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
           if (cancelled) return;
           setUploadConfig(me);
           setNeedsModel(me.needsModel);
+          setWorkspaceAccess({
+            sharedWorkspace: me.sharedWorkspace === true,
+            canManageWorkspace: me.canManageWorkspace !== false,
+          });
         })
         .catch(() => undefined);
       return () => {
@@ -502,6 +510,8 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     readSeq: readBoundary?.visit === readVisit.current.visit ? readBoundary.seq : null,
     markedUnreadMessageId,
     highlightedMessageId: scroll.highlightedMessageId,
+    sharedWorkspace: workspaceAccess.sharedWorkspace,
+    canManageWorkspace: workspaceAccess.canManageWorkspace,
   });
 
   const workingBots =
@@ -618,7 +628,12 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
             replyTarget={replyTarget}
             replyAuthor={
               replyTarget?.role === "user"
-                ? (channelMessageSender(replyTarget.blocks) ?? t("You"))
+                ? (channelMessageSender(replyTarget.blocks) ??
+                  (workspaceAccess.sharedWorkspace &&
+                  replyTarget.senderUserId &&
+                  replyTarget.senderUserId !== userId
+                    ? replyTarget.senderName?.trim() || t("Teammate")
+                    : t("You")))
                 : (memberName(snap?.members, replyTarget?.botId) ?? displayName ?? t("Bot"))
             }
             replyQuote={replyQuote}

@@ -517,7 +517,12 @@ const ComposerBody = memo(function Composer({
   const slashActionOptions = useMemo(() => {
     if (slashQuery === null) return [];
     const query = slashQuery.trim().toLowerCase();
-    return SLASH_ACTIONS.filter((action) => !query || action.label.toLowerCase().includes(query));
+    return SLASH_ACTIONS.filter(
+      (action) =>
+        !query ||
+        action.label.toLowerCase().includes(query) ||
+        slashActionLabel(action.id).toLowerCase().includes(query),
+    );
   }, [slashQuery]);
 
   const showSlashPicker =

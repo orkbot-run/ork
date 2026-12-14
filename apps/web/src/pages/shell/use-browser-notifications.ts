@@ -3,7 +3,7 @@
 // Inherited Apache material is preserved; notification ownership changes follow LICENSE.md.
 
 import type { Bot, ChatAlert, ProductEvent } from "@orkbot/contracts";
-import { createRefreshCoalescer, isRetryableError, retryDelayMs } from "@orkbot/core";
+import { createRefreshCoalescer, errorStatus, isRetryableError, retryDelayMs } from "@orkbot/core";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import {
@@ -256,7 +256,27 @@ export function useBrowserNotifications(
             if (current()) schedulePoll();
           }
         }
-        if (!current() || (failure !== undefined && !isRetryableError(failure))) return;
+        if (!current()) return;
+        if (failure !== undefined && !isRetryableError(failure)) {
+          if (errorStatus(failure) !== 401 || typeof window === "undefined") return;
+          // Wait passively for an authenticated RPC response so a transient 401 never polls,
+          // while still recovering the live roster stream automatically once auth succeeds.
+          await new Promise<void>((resolve) => {
+            const onAuthenticatedOk = () => {
+              window.removeEventListener("orkbot:rpc-authenticated-ok", onAuthenticatedOk);
+              resolve();
+            };
+            window.addEventListener("orkbot:rpc-authenticated-ok", onAuthenticatedOk, {
+              once: true,
+            });
+            cancelRetry = () => {
+              window.removeEventListener("orkbot:rpc-authenticated-ok", onAuthenticatedOk);
+              resolve();
+            };
+          });
+          cancelRetry = undefined;
+          if (!current()) return;
+        }
         await new Promise<void>((resolve) => {
           const timer = setTimeout(resolve, retryDelayMs(failure, 1_000));
           cancelRetry = () => {

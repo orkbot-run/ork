@@ -20,6 +20,8 @@ export function useRightPanel({
   const [modelFocusRequest, setModelFocusRequest] = useState(0);
   const [panel, setPanelState] = useState<Panel>(null);
   const [restoredPanelKey, setRestoredPanelKey] = useState<string | null>(null);
+  const [userPanelChoice, setUserPanelChoice] = useState(0);
+  const autoDefaultedPanel = useRef(false);
   const panelStorageKeyRef = useRef<string | null>(null);
   const observedPanelKey = useRef<string | null>(null);
   const explicitPanelTarget = useRef<string | null>(null);
@@ -29,9 +31,11 @@ export function useRightPanel({
   panelSearch.current = { searchParams, setSearchParams };
   const setPanel = useCallback((next: Panel | ((current: Panel) => Panel)) => {
     // A user navigation wins over a saved routine still waiting for its list.
+    autoDefaultedPanel.current = false;
     pendingPanelRestore.current = null;
     pendingExplicitPanel.current = panelStorageKeyRef.current === null;
     setRestoredPanelKey(panelStorageKeyRef.current);
+    setUserPanelChoice((count) => count + 1);
     setModelFocusRequest(0);
     setPanelState(next);
     const currentSearch = panelSearch.current;
@@ -44,10 +48,12 @@ export function useRightPanel({
 
   /** Opens `next` in another chat, saved under that chat's `destKey` rather than this one's. */
   function openPanelInChat(destKey: string | null, next: Panel, navigateToChat: () => void) {
+    autoDefaultedPanel.current = false;
     explicitPanelTarget.current = destKey;
     pendingPanelRestore.current = null;
     navigateToChat();
     // Mark the destination key restored so we do not write settings onto the source chat.
+    setUserPanelChoice((count) => count + 1);
     setPanelState(next);
     setRestoredPanelKey(destKey);
   }
@@ -61,6 +67,8 @@ export function useRightPanel({
     setModelFocusRequest,
     restoredPanelKey,
     setRestoredPanelKey,
+    userPanelChoice,
+    autoDefaultedPanel,
     panelStorageKeyRef,
     observedPanelKey,
     explicitPanelTarget,
@@ -104,6 +112,8 @@ export function useRightPanelRestore({
     setPanelState,
     restoredPanelKey,
     setRestoredPanelKey,
+    userPanelChoice,
+    autoDefaultedPanel,
     panelStorageKeyRef,
     observedPanelKey,
     explicitPanelTarget,
@@ -127,6 +137,7 @@ export function useRightPanelRestore({
     if (observedPanelKey.current !== panelStorageKey) {
       observedPanelKey.current = panelStorageKey;
       if (pendingExplicitPanel.current || explicitPanelTarget.current === panelStorageKey) {
+        autoDefaultedPanel.current = false;
         pendingExplicitPanel.current = false;
         explicitPanelTarget.current = null;
         pendingPanelRestore.current = null;
@@ -141,15 +152,21 @@ export function useRightPanelRestore({
       } catch {
         hasSaved = false;
       }
-      pendingPanelRestore.current =
-        !hasSaved && !inGroup && typeof window !== "undefined" && window.innerWidth >= 1024
-          ? { panel: "computer" }
-          : readRightPanelState(panelStorageKey);
+      if (!hasSaved && !inGroup && !searchParams.has("routine")) {
+        autoDefaultedPanel.current = true;
+        pendingPanelRestore.current = {
+          panel: typeof window !== "undefined" && window.innerWidth >= 1024 ? "computer" : null,
+        };
+      } else {
+        autoDefaultedPanel.current = false;
+        pendingPanelRestore.current = readRightPanelState(panelStorageKey);
+      }
     }
     const saved = pendingPanelRestore.current;
     if (!saved) return;
     // Explicit routine links take precedence over a local layout preference.
     if (searchParams.has("routine")) {
+      autoDefaultedPanel.current = false;
       pendingPanelRestore.current = null;
       return;
     }
@@ -168,11 +185,41 @@ export function useRightPanelRestore({
   }, [panelStorageKey, activeId, routinesBotId, routines, searchParams]);
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    function syncAutoDefault() {
+      if (
+        !autoDefaultedPanel.current ||
+        inGroup ||
+        !panelStorageKey ||
+        restoredPanelKey !== panelStorageKey
+      ) {
+        return;
+      }
+      setPanelState(window.innerWidth >= 1024 ? "computer" : null);
+    }
+    window.addEventListener("resize", syncAutoDefault);
+    return () => window.removeEventListener("resize", syncAutoDefault);
+  }, [autoDefaultedPanel, inGroup, panelStorageKey, restoredPanelKey, setPanelState]);
+
+  useEffect(() => {
     // Do not gate writes on ?routine= staying in the URL — a stuck/failed routine
     // list would freeze layout prefs. Deep-link handling uses setPanelState for the
     // bot-switch close so restoredPanelKey stays unset until an intentional setPanel.
-    if (!panelStorageKey || restoredPanelKey !== panelStorageKey || pendingPanelRestore.current)
+    if (
+      !panelStorageKey ||
+      restoredPanelKey !== panelStorageKey ||
+      pendingPanelRestore.current ||
+      autoDefaultedPanel.current
+    ) {
       return;
+    }
     writeRightPanelState(panelStorageKey, panel, editingRoutineId);
-  }, [panelStorageKey, restoredPanelKey, panel, editingRoutineId]);
+  }, [
+    panelStorageKey,
+    restoredPanelKey,
+    panel,
+    editingRoutineId,
+    userPanelChoice,
+    autoDefaultedPanel,
+  ]);
 }

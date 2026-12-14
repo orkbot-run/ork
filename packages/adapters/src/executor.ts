@@ -1408,6 +1408,15 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
             getLogger().info("computer.requested");
             const stored = requireStoredComputer();
             const computer = await provisionComputer(deps, stored.id, context, "bot");
+            await deps.events
+              .append({
+                spaceId: run.spaceId,
+                threadId: thread.id,
+                botId: bot.id,
+                type: "computer.status",
+                payload: { status: "running" },
+              })
+              .catch(() => undefined);
             earlierFiles.computerStarted();
             computerUse.screenRelease = { computer, context, keepWarm: false };
             recordComputerDisk(deps, stored.id, computer, context);

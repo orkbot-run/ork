@@ -23,6 +23,9 @@ describe("matchUiLocale", () => {
     expect(matchUiLocale("zh-Hant-HK", ALL)).toBe("zh-TW");
     expect(matchUiLocale("zh_MO", ALL)).toBe("zh-TW");
     expect(matchUiLocale("zh-Hans-TW", ALL)).toBe("zh-CN");
+    expect(matchUiLocale("zh-cmn-Hant-TW", ALL)).toBe("zh-TW");
+    expect(matchUiLocale("zh-yue-HK", ALL)).toBe("zh-TW");
+    expect(matchUiLocale("zh-cmn-Hans-TW", ALL)).toBe("zh-CN");
     expect(matchUiLocale("zh-TW", FEW)).toBe("en");
   });
 

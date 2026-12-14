@@ -130,7 +130,7 @@ export class KeylessHttpWebProvider implements WebProvider {
       : extractReadableText(body, url);
     return {
       url,
-      title: extracted.title,
+      title: extracted.title.slice(0, 512),
       ...pageWindow(extracted.text.slice(offset), maxChars, offset),
     };
   }
@@ -145,10 +145,12 @@ export function parseDuckDuckGoResults(html: string, maxResults: number): WebSea
     for (const node of Array.from(document.querySelectorAll(".result"))) {
       const link = node.querySelector("a.result__a");
       if (!link) continue;
+      const rawHref = link.getAttribute("href")?.trim();
+      if (!rawHref || rawHref.startsWith("#")) continue;
       const title = normalizeWhitespace(link.textContent ?? "");
       let url: string;
       try {
-        url = unwrapDuckDuckGoUrl(link.getAttribute("href") ?? "");
+        url = unwrapDuckDuckGoUrl(rawHref);
         const parsed = new URL(url);
         if (parsed.protocol !== "http:" && parsed.protocol !== "https:") continue;
         url = parsed.href;
@@ -227,8 +229,39 @@ const COMPACT_BLOCK_TAGS = new Set([
 ]);
 
 const SKIPPED_DOM_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "SVG", "TEMPLATE"]);
+const LINK_LABEL_SKIPPED_TAGS = new Set(["SCRIPT", "STYLE", "SVG", "TEMPLATE"]);
 const MAX_HUB_LINKS = 25;
 const MAX_HUB_LINK_LABEL_CHARS = 120;
+
+function anchorLabelText(anchor: Element): string {
+  const parts: string[] = [];
+  const walk = (node: Node) => {
+    if (node.nodeType === 3) {
+      if (node.nodeValue) parts.push(node.nodeValue);
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    const tag = (node as Element).tagName.toUpperCase();
+    if (LINK_LABEL_SKIPPED_TAGS.has(tag)) return;
+    for (const child of Array.from(node.childNodes)) walk(child);
+  };
+  walk(anchor);
+  const visible = normalizeWhitespace(parts.join(" "));
+  if (visible) return visible;
+  return normalizeWhitespace(anchor.getAttribute("aria-label") ?? "");
+}
+
+function normalizeHttpCandidateUrl(raw: string, baseUrl: string): string | null {
+  try {
+    const parsed = new URL(raw, baseUrl);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    if (parsed.username || parsed.password) return null;
+    parsed.hash = "";
+    return parsed.href;
+  } catch {
+    return null;
+  }
+}
 
 function structuredDomText(root: Element): string {
   const parts: string[] = [];
@@ -240,7 +273,7 @@ function structuredDomText(root: Element): string {
     }
     if (node.nodeType !== 1) return;
     const element = node as Element;
-    const tag = element.tagName;
+    const tag = element.tagName.toUpperCase();
     if (SKIPPED_DOM_TAGS.has(tag)) return;
     if (tag === "BR" || tag === "HR") {
       parts.push("\n");
@@ -262,14 +295,18 @@ function collectSameSiteLinks(
   root: Element,
   pageUrl: string,
 ): Array<{ label: string; href: string }> {
-  const pageSite = urlSite(pageUrl);
+  const baseUrl = root.ownerDocument.baseURI || pageUrl;
+  const normalizedPage = normalizeHttpCandidateUrl(pageUrl, pageUrl) ?? pageUrl;
+  const pageSite = urlSite(normalizedPage);
   if (!pageSite) return [];
-  const seen = new Set<string>();
+  const seen = new Set<string>([normalizedPage]);
   const links: Array<{ label: string; href: string }> = [];
   for (const anchor of Array.from(root.querySelectorAll("a[href]"))) {
-    const href = (anchor as HTMLAnchorElement).href;
-    if (!href || href === pageUrl || seen.has(href) || urlSite(href) !== pageSite) continue;
-    const label = normalizeWhitespace(anchor.textContent ?? "");
+    const rawHref = anchor.getAttribute("href")?.trim();
+    if (!rawHref || rawHref.startsWith("#")) continue;
+    const href = normalizeHttpCandidateUrl(rawHref, baseUrl);
+    if (!href || seen.has(href) || urlSite(href) !== pageSite) continue;
+    const label = anchorLabelText(anchor);
     if (!label || label.length > MAX_HUB_LINK_LABEL_CHARS) continue;
     seen.add(href);
     links.push({ label, href });
@@ -297,9 +334,8 @@ function extractWithReadability(html: string, url: string): { title: string; tex
         footer.remove();
       }
       const nonFooterText = structuredDomText(bodyWithoutFooter);
-      const fullBodyText = structuredDomText(doc.body);
       const hasNonFooter = nonFooterText.length >= 20;
-      const baseText = hasNonFooter ? nonFooterText : fullBodyText;
+      const baseText = hasNonFooter ? nonFooterText : structuredDomText(doc.body);
 
       const readerDoc = doc.cloneNode(true) as Document;
       if (hasNonFooter) {
@@ -318,16 +354,17 @@ function extractWithReadability(html: string, url: string): { title: string; tex
         (articleText.length < 80 &&
           baseText.length > articleText.length &&
           articleText.length < baseText.length * 0.65);
-      const useArticle = Boolean(articleText) && !readabilityTooSparse;
+      const useArticle = Boolean(articleText) && Boolean(baseText) && !readabilityTooSparse;
       const title = useArticle ? article?.title?.trim() || pageTitle : pageTitle;
-      let text = useArticle ? articleText : baseText;
-      if (!text) return null;
-      if (nonFooterText.length < 4_000 && (!useArticle || articleText.length < 400)) {
-        const links = collectSameSiteLinks(bodyWithoutFooter, url);
-        if (links.length > 0) {
-          text = `${text}\n\nLinks:\n${links.map((l) => `- ${l.label}: ${l.href}`).join("\n")}`;
-        }
-      }
+      const rawText = useArticle ? articleText : baseText;
+      const links =
+        nonFooterText.length < 4_000 && (!useArticle || articleText.length < 400)
+          ? collectSameSiteLinks(bodyWithoutFooter, url)
+          : [];
+      if (!rawText && links.length === 0) return null;
+      const text = links.length
+        ? `${rawText ? `${rawText}\n\n` : ""}Links:\n${links.map((l) => `- ${l.label}: ${l.href}`).join("\n")}`
+        : rawText;
       return { title, text };
     } finally {
       dom.window.close();
@@ -340,42 +377,94 @@ function extractWithReadability(html: string, url: string): { title: string; tex
 // These scans give the same result as the obvious regexes (/<title[^>]*>([\s\S]*?)<\/title>/i,
 // /<script[^>]*>[\s\S]*?<\/script>/gi, /<[^>]+>/g), which backtrack quadratically on unclosed tags.
 function stripHtmlFallback(html: string): { title: string; text: string } {
-  const titleOpen = forwardSearch(html, "<title")(0);
-  const titleEnd = titleOpen === -1 ? -1 : html.indexOf(">", titleOpen);
-  const titleClose = titleEnd === -1 ? -1 : forwardSearch(html, "</title>")(titleEnd + 1);
-  const title = titleClose === -1 ? "" : html.slice(titleEnd + 1, titleClose);
+  const rawTitle = extractTitle(html);
+  const title = normalizeWhitespace(rawTitle).slice(0, 512);
   return {
-    title: normalizeWhitespace(title) || "Untitled",
+    title: title || "Untitled",
     text: normalizeArticleText(stripTags(removeElements(removeElements(html, "script"), "style"))),
   };
 }
 
-/** Finds a case-insensitive literal at or after `from`; calls must not move backwards. */
-function forwardSearch(text: string, literal: string): (from: number) => number {
-  const pattern = new RegExp(literal, "gi");
-  let found = -2;
-  return (from) => {
-    if (found === -1 || found >= from) return found;
-    pattern.lastIndex = from;
-    found = pattern.exec(text)?.index ?? -1;
-    return found;
-  };
+function isTagBoundary(ch: string | undefined): boolean {
+  return ch !== undefined && (ch === ">" || ch === "/" || /\s/.test(ch));
+}
+
+/** Finds a case-insensitive `<tag` opening whose name ends at whitespace, `>`, or `/`. */
+function findOpenTag(html: string, tag: string, from: number): number {
+  const needle = `<${tag}`;
+  const lower = html.toLowerCase();
+  let pos = from;
+  for (;;) {
+    const idx = lower.indexOf(needle, pos);
+    if (idx === -1) return -1;
+    if (isTagBoundary(html[idx + needle.length])) return idx;
+    pos = idx + needle.length;
+  }
+}
+
+/** Finds a case-insensitive `</tag>` or `</tag >` closing tag at or after `from`. */
+function findCloseTag(
+  html: string,
+  tag: string,
+  from: number,
+): { start: number; end: number } | null {
+  const needle = `</${tag}`;
+  const lower = html.toLowerCase();
+  let pos = from;
+  for (;;) {
+    const idx = lower.indexOf(needle, pos);
+    if (idx === -1) return null;
+    let cursor = idx + needle.length;
+    while (cursor < html.length && /\s/.test(html[cursor]!)) cursor += 1;
+    if (html[cursor] === ">") return { start: idx, end: cursor + 1 };
+    pos = idx + needle.length;
+  }
+}
+
+function extractTitle(html: string): string {
+  let pos = 0;
+  for (;;) {
+    const open = findOpenTag(html, "title", pos);
+    if (open === -1) return "";
+    const tagEnd = html.indexOf(">", open + 6);
+    if (tagEnd === -1) return "";
+    if (
+      html
+        .slice(open + 6, tagEnd)
+        .trimEnd()
+        .endsWith("/")
+    ) {
+      pos = tagEnd + 1;
+      continue;
+    }
+    const close = findCloseTag(html, "title", tagEnd + 1);
+    return close ? html.slice(tagEnd + 1, close.start) : "";
+  }
 }
 
 function removeElements(html: string, name: string): string {
-  const open = forwardSearch(html, `<${name}`);
-  const end = forwardSearch(html, ">");
-  const close = forwardSearch(html, `</${name}>`);
+  const prefixLen = 1 + name.length;
   let kept = "";
   let position = 0;
   for (;;) {
-    const start = open(position);
-    const startEnd = start === -1 ? -1 : end(start);
-    const finish = startEnd === -1 ? -1 : close(startEnd + 1);
-    // A later opener cannot find a closer this one missed.
-    if (finish === -1) break;
+    const start = findOpenTag(html, name, position);
+    if (start === -1) break;
+    const startEnd = html.indexOf(">", start + prefixLen);
+    if (startEnd === -1) break;
+    if (
+      html
+        .slice(start + prefixLen, startEnd)
+        .trimEnd()
+        .endsWith("/")
+    ) {
+      kept += html.slice(position, start);
+      position = startEnd + 1;
+      continue;
+    }
+    const close = findCloseTag(html, name, startEnd + 1);
+    if (!close) break;
     kept += html.slice(position, start);
-    position = finish + name.length + 3;
+    position = close.end;
   }
   return kept + html.slice(position);
 }

@@ -125,8 +125,13 @@ async function main() {
     // This harness constructs the API library directly with offline identity fixtures.
     // Never inherit production Accounts configuration from a developer's environment.
     process.env.AUTH_PASSWORD_ENABLED = "true";
+    process.env.AUTH_ACCOUNTS_ENABLED = "false";
+    delete process.env.ACCOUNTS_ISSUER;
+    delete process.env.ORKBOT_BOOTSTRAP_SECRET;
+    delete process.env.ORKBOT_DESKTOP_STACK_TOKEN;
+    delete process.env.ORKBOT_DESKTOP_ACCOUNT_KEY;
     for (const key of Object.keys(process.env)) {
-      if (key.startsWith("OIDC_")) delete process.env[key];
+      if (key.startsWith("OIDC_") || key.startsWith("ORK_ACCOUNTS_")) delete process.env[key];
     }
     // Model and speech fixtures listen on loopback, and most test accounts are not the owner.
     process.env.MCP_ALLOW_PRIVATE_ENDPOINT = "true";

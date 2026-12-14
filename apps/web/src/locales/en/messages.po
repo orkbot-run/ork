@@ -1763,6 +1763,7 @@ msgstr "Clean up"
 
 #: src/components/SecretAskCard.tsx
 #: src/pages/shell/dialogs.tsx
+#: src/pages/shell/shell-sidebar.tsx
 msgid "Clear"
 msgstr "Clear"
 
@@ -5136,6 +5137,10 @@ msgstr "Memory {position}"
 msgid "Memory for {title}"
 msgstr "Memory for {title}"
 
+#: src/pages/MemorySettingsOverlay.tsx
+msgid "Memory provider settings for this workspace are managed by workspace admins."
+msgstr "Memory provider settings for this workspace are managed by workspace admins."
+
 #: src/pages/shell/bot-panel.tsx
 msgid "Memory scope"
 msgstr "Memory scope"
@@ -5888,6 +5893,11 @@ msgstr "Only enter a code {codeHost} sent you."
 msgid "Only organization administrators can connect integrations."
 msgstr "Only organization administrators can connect integrations."
 
+#: src/lib/user-error.ts
+#: src/pages/OrganizationVaultSettings.tsx
+msgid "Only organization administrators can manage the organization vault."
+msgstr "Only organization administrators can manage the organization vault."
+
 #: src/pages/shell/message-cards.tsx
 msgid "Only workspace admins can approve integrations."
 msgstr "Only workspace admins can approve integrations."
@@ -5895,6 +5905,10 @@ msgstr "Only workspace admins can approve integrations."
 #: src/components/integrations/plugin-marketplace.tsx
 msgid "Only workspace admins can manage integrations."
 msgstr "Only workspace admins can manage integrations."
+
+#: src/lib/user-error.ts
+msgid "Only workspace admins can perform this action."
+msgstr "Only workspace admins can perform this action."
 
 #: src/components/markdown-link-prompt.tsx
 #: src/components/pages/PagesList.tsx

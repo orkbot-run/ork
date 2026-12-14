@@ -197,6 +197,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
   members,
   canAnswer,
   canDismiss,
+  canUseOnce = true,
   onAnswer,
   onOpenComputer,
   onChoiceDismissed,
@@ -218,6 +219,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
   members?: MobileSnapshot["members"];
   canAnswer: boolean;
   canDismiss: boolean;
+  canUseOnce?: boolean;
   onAnswer: (
     message: MobileMessage,
     answer: string,
@@ -267,6 +269,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
           actionProps={actionProps}
           canAnswer={canAnswer}
           canDismiss={canDismiss}
+          canUseOnce={canUseOnce}
           onAnswer={(answer, fields, remember) =>
             onAnswer(message, answer, fields, undefined, remember)
           }

@@ -176,11 +176,15 @@ impl HostComputer {
         }
     }
 
-    pub async fn pair_device(&self, origin: url::Url, cookies: &str) -> Result<(), String> {
+    pub async fn pair_device(
+        &self,
+        origin: url::Url,
+        auth: crate::host_device::SessionAuth<'_>,
+    ) -> Result<(), String> {
         // Retire the old credential before granting the current sign-in a new one.
         self.device.lock().unwrap_or_else(|e| e.into_inner()).take();
         let epoch = self.runner.epoch();
-        let device = crate::host_device::pair(origin, cookies, self.runner.clone()).await?;
+        let device = crate::host_device::pair(origin, auth, self.runner.clone()).await?;
         let mut active = self.device.lock().unwrap_or_else(|e| e.into_inner());
         if !self.runner.is_enabled() || self.runner.epoch() != epoch {
             return Err("Local computer consent changed.".into());

@@ -44,7 +44,6 @@ import {
 } from "./board.js";
 import { BotAvatarSetSchema } from "./bot-avatar.js";
 import {
-  BotSecretDestinationInput,
   BotSecretMetadata,
   BotSecretPutInput,
   LOGIN_FIELD_LIMIT,
@@ -1797,7 +1796,7 @@ export const appContract = {
     put: oc
       .input(
         z.object({
-          destination: BotSecretDestinationInput,
+          destination: VaultPutInput.shape.destination,
           value: z.string().min(1).max(16384).optional(),
           title: z.string().trim().max(80).optional(),
           note: z.string().trim().max(200).optional(),

@@ -186,9 +186,7 @@ describe("provider focus command", () => {
   it("resolves a workspace-relative program when no window matches", async () => {
     writeExecutable(
       path.join(workspace, "tool"),
-      ["#!/bin/sh", 'pwd > "$FOCUS_RECORDED"', 'printf "%s\\n" "$*" >> "$FOCUS_RECORDED"', ""].join(
-        "\n",
-      ),
+      ["#!/bin/sh", 'printf "%s\\n%s\\n" "$(pwd)" "$*" > "$FOCUS_RECORDED"', ""].join("\n"),
     );
     writeFileSync(windows, "");
     const command = await focusCommand({
@@ -198,7 +196,12 @@ describe("provider focus command", () => {
     });
     const result = runFocus(command);
     expect(result.status, result.stderr).toBe(0);
-    expect(readFileSync(recorded, "utf8").trim().split("\n")).toEqual([workspace, "notes.txt"]);
+    await vi.waitFor(
+      () => {
+        expect(readFileSync(recorded, "utf8").trim().split("\n")).toEqual([workspace, "notes.txt"]);
+      },
+      { timeout: 5_000, interval: 20 },
+    );
   });
 
   it.skipIf(process.platform !== "linux")(

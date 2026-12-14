@@ -19,7 +19,7 @@ import {
 } from "@orkbot/contracts";
 import type { PrismaClient } from "@orkbot/db";
 import { ORPCError } from "@orpc/server";
-import { mapBotSecretInputError } from "#modules/bots/routes/bots";
+import { mapBotSecretStoreError } from "#modules/bots/routes/bots";
 
 type AgentSecretDeps = {
   prisma: PrismaClient;
@@ -50,12 +50,17 @@ async function requireSpaceOwner(prisma: PrismaClient, actor: Actor): Promise<vo
     select: { role: true },
   });
   const roles = membership?.role.split(",").map((role) => role.trim());
-  if (!roles?.includes("owner")) throw new ORPCError("FORBIDDEN");
+  if (!roles?.includes("owner") && !roles?.includes("admin")) throw new ORPCError("FORBIDDEN");
 }
 
 export async function listAgentSecrets(deps: AgentSecretDeps, actor: Actor) {
   await requireSpaceOwner(deps.prisma, actor);
-  const rows = await listBotSecretMetadata(deps.prisma, vaultScope(actor));
+  let rows: Awaited<ReturnType<typeof listBotSecretMetadata>>;
+  try {
+    rows = await listBotSecretMetadata(deps.prisma, vaultScope(actor));
+  } catch (error) {
+    throw mapBotSecretStoreError(error);
+  }
   return rows
     .filter((row) => BotSecretAuth.safeParse(row.auth).data?.type === "command")
     .filter((row) => {
@@ -74,7 +79,13 @@ export async function putAgentSecret(
   // The vault name that exports this variable: an existing one (`netbird-setup-key` exports
   // NETBIRD_SETUP_KEY), else the variable lower-cased. A vault name starts with a letter, so a
   // variable that starts with an underscore has none.
-  const existing = (await listBotSecretMetadata(deps.prisma, vaultScope(actor))).find(
+  let metadata: Awaited<ReturnType<typeof listBotSecretMetadata>>;
+  try {
+    metadata = await listBotSecretMetadata(deps.prisma, vaultScope(actor));
+  } catch (error) {
+    throw mapBotSecretStoreError(error);
+  }
+  const existing = metadata.find(
     (row) =>
       BotSecretAuth.safeParse(row.auth).data?.type === "command" &&
       commandVariableName(row.name) === input.name,
@@ -93,7 +104,7 @@ export async function putAgentSecret(
       plaintext: input.value,
     });
   } catch (error) {
-    throw mapBotSecretInputError(error);
+    throw mapBotSecretStoreError(error);
   }
   if (!row) throw new ORPCError("CONFLICT", { message: "Variable was not saved" });
   return agentSecretDto(row);
@@ -106,10 +117,19 @@ export async function deleteAgentSecret(
 ): Promise<{ ok: true }> {
   await requireSpaceOwner(deps.prisma, actor);
   const scope = vaultScope(actor);
-  const row = await getBotSecretMetadata(deps.prisma, scope, id);
+  let row: Awaited<ReturnType<typeof getBotSecretMetadata>>;
+  try {
+    row = await getBotSecretMetadata(deps.prisma, scope, id);
+  } catch (error) {
+    throw mapBotSecretStoreError(error);
+  }
   if (BotSecretAuth.safeParse(row?.auth).data?.type !== "command") {
     throw new ORPCError("NOT_FOUND");
   }
-  await forgetBotSecret(deps.prisma, scope, id);
+  try {
+    await forgetBotSecret(deps.prisma, scope, id);
+  } catch (error) {
+    throw mapBotSecretStoreError(error);
+  }
   return { ok: true };
 }

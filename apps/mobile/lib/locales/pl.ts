@@ -1801,6 +1801,11 @@ export const PL_MESSAGES: Record<string, string> = {
   "Send check passed.": "Test wysyłania zakończony sukcesem.",
   "Send failed: {error}": "Błąd wysyłania: {error}",
   Error: "Błąd",
+  "Only organization administrators can manage the organization vault.":
+    "Tylko administratorzy organizacji mogą zarządzać sejfem organizacji.",
+  "Only workspace admins can perform this action.":
+    "Tylko administratorzy przestrzeni roboczej mogą wykonać tę akcję.",
+  Teammate: "Członek zespołu",
 };
 
 export const PEER_MESSAGE_FORMS: Partial<Record<Intl.LDMLPluralRule, string>> = {

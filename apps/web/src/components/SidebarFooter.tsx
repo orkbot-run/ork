@@ -105,7 +105,7 @@ export function SidebarFooter({
           className={
             mini
               ? "grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-secondary text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-              : "flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-0.5 text-start outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              : "group flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-0.5 text-start outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           }
         >
           <span
@@ -129,7 +129,9 @@ export function SidebarFooter({
             )}
           </span>
           {!mini ? (
-            <span className="min-w-0 truncate text-[14px] text-foreground/85">{name}</span>
+            <span className="min-w-0 truncate text-[14px] text-foreground/85 transition-colors group-hover:text-foreground">
+              {name}
+            </span>
           ) : null}
         </PopoverTrigger>
         {open ? (

@@ -149,6 +149,7 @@ async function storeOwnedArtifact(
     {
       spaceId: actor.spaceId,
       userId: actor.userId,
+      ...(actor.sharedWorkspace ? { sharedWorkspace: true } : {}),
       botId: input.botId,
       groupId: input.groupId,
       name: input.name,
@@ -502,12 +503,21 @@ export async function deleteArtifactFamily(
     select: { id: true, rootArtifactId: true, botId: true, userId: true },
   });
   if (!anchor) throw new IsolationError();
-  if (actor.sharedWorkspace && !canManageWorkspace(actor) && anchor.userId !== actor.userId) {
-    throw new ORPCError("FORBIDDEN", {
-      message: "Only workspace admins or the uploader can delete this file.",
-    });
-  }
   const rootId = anchor.rootArtifactId ?? anchor.id;
+  if (actor.sharedWorkspace && !canManageWorkspace(actor)) {
+    const owners = await deps.prisma.artifact.findMany({
+      where: {
+        ...workspaceOwnerWhere(actor),
+        OR: [{ id: rootId }, { rootArtifactId: rootId }],
+      },
+      select: { userId: true },
+    });
+    if (anchor.userId !== actor.userId || owners.some((item) => item.userId !== actor.userId)) {
+      throw new ORPCError("FORBIDDEN", {
+        message: "Only workspace admins or the uploader can delete this file.",
+      });
+    }
+  }
 
   for (;;) {
     const members = await deps.prisma.artifact.findMany({

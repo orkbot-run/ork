@@ -417,6 +417,19 @@ export function RoutineEditor({
   }, []);
   const modelOptions = connectedModelOptions(credentials, catalog);
   const selectedModel = draft.modelKey ? parseModelOptionKey(draft.modelKey) : null;
+  const resolvedModelOption = draft.modelKey
+    ? (modelOptions.find((option) => option.key === draft.modelKey) ??
+      (selectedModel
+        ? modelOptions.find((option) => {
+            const parsed = parseModelOptionKey(option.key);
+            return (
+              parsed?.provider === selectedModel.provider &&
+              parsed.modelId === selectedModel.modelId
+            );
+          })
+        : undefined))
+    : undefined;
+  const selectedModelKey = resolvedModelOption?.key ?? draft.modelKey;
   const selectedEntry = selectedModel
     ? catalog.find(
         (entry) => entry.provider === selectedModel.provider && entry.id === selectedModel.modelId,
@@ -583,16 +596,16 @@ export function RoutineEditor({
                   id={`${fieldId}-model`}
                   className="mt-2 w-full"
                   disabled={!canManageWorkspace}
-                  value={draft.modelKey}
+                  value={selectedModelKey}
                   onChange={(event) =>
                     onChange({ ...draft, modelKey: event.target.value, thinkingLevel: "" })
                   }
                 >
                   <NativeSelectOption value="">{t`Bot's model`}</NativeSelectOption>
-                  {draft.modelKey &&
-                  !modelOptions.some((option) => option.key === draft.modelKey) ? (
-                    <NativeSelectOption value={draft.modelKey}>
-                      {selectedModel?.modelId ?? draft.modelKey}
+                  {selectedModelKey &&
+                  !modelOptions.some((option) => option.key === selectedModelKey) ? (
+                    <NativeSelectOption value={selectedModelKey}>
+                      {selectedModel?.modelId ?? selectedModelKey}
                     </NativeSelectOption>
                   ) : null}
                   {modelOptions.map((option) => (

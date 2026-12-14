@@ -107,6 +107,12 @@ export async function signupThroughForm(
   await page.getByRole("button", { name: "Create account" }).click();
 }
 
+/** Opens Integrations from the account menu in the sidebar footer. */
+export async function openIntegrations(page: Page) {
+  await page.getByTestId("user-menu-trigger").click();
+  await page.getByRole("button", { name: "Connect apps", exact: true }).click();
+}
+
 /** Opens Integrations' add menu and picks one of its custom sources. */
 export async function openIntegrationsAdd(page: Page, item: string) {
   const dialog = page.getByRole("dialog", { name: "Integrations", exact: true });

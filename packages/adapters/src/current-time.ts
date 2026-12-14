@@ -1,3 +1,5 @@
+import { matchUiLocale } from "@orkbot/core";
+
 /**
  * Models have no clock. Without an explicit anchor they infer "now" from training data
  * or from timestamps that happen to appear in the conversation, and then reason about
@@ -50,23 +52,18 @@ export const APP_LOCALE_NAMES: Readonly<Record<string, string>> = {
   hi: "Hindi",
 };
 
+const SUPPORTED_APP_LOCALES = Object.keys(APP_LOCALE_NAMES);
+
 function resolveSupportedLanguage(raw: string): { code: string; name: string } | undefined {
-  const normalized = raw.trim().replace(/_/g, "-");
+  const normalized = raw.trim().replace(/_/g, "-").toLowerCase();
   if (!normalized) return undefined;
-  const direct = Object.keys(APP_LOCALE_NAMES).find(
-    (code) => code.toLowerCase() === normalized.toLowerCase(),
-  );
-  if (direct) return { code: direct, name: APP_LOCALE_NAMES[direct]! };
-  const parts = normalized.toLowerCase().split("-");
-  const primary = parts[0] ?? "";
-  let candidate = primary;
-  if (primary === "pt") candidate = "pt-BR";
-  else if (primary === "iw") candidate = "he";
-  else if (primary === "zh") {
-    candidate = ["hant", "tw", "hk", "mo"].includes(parts[1] ?? "") ? "zh-TW" : "zh-CN";
-  }
-  const name = APP_LOCALE_NAMES[candidate];
-  return name ? { code: candidate, name } : undefined;
+  const primary = normalized.split("-")[0] ?? "";
+  const candidate =
+    primary === "zh" || primary === "pt" || primary === "es" || primary === "iw"
+      ? matchUiLocale(normalized, SUPPORTED_APP_LOCALES)
+      : SUPPORTED_APP_LOCALES.find((code) => code.toLowerCase() === primary);
+  const name = candidate ? APP_LOCALE_NAMES[candidate] : undefined;
+  return candidate && name ? { code: candidate, name } : undefined;
 }
 
 /**

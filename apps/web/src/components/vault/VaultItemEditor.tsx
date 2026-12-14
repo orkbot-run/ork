@@ -178,6 +178,8 @@ type EditorFormProps = {
   /** Turns down a chat card instead of answering it. */
   onDismiss?: () => Promise<void>;
   onSave: (result: VaultEditorResult) => Promise<void>;
+  /** False when answering another teammate's prompt in a shared vault, where saving is required. */
+  canUseOnce?: boolean;
   /** The message for a failed save; a chat card's never quotes the server, which may echo a value. */
   failureText: (error: unknown) => string;
 };
@@ -191,6 +193,7 @@ function EditorForm({
   contacts,
   onDismiss,
   onSave,
+  canUseOnce = true,
   failureText,
   busyRef,
   onDone,
@@ -298,11 +301,12 @@ function EditorForm({
         };
     const name = initial?.name;
     if (kind === "login") {
+      const saveToVault = canUseOnce ? remember : true;
       return {
         destination: { name, origin: origin.trim(), auth: { type: "login" } },
         value: encodeLoginSecret({ fields: login }),
         fields: login,
-        ...(asking && !remember ? { remember: false as const } : {}),
+        ...(asking && !saveToVault ? { remember: false as const } : {}),
         ...labels,
       };
     }
@@ -625,7 +629,7 @@ function EditorForm({
         </p>
       ) : null}
       <div className="mt-1 flex items-center gap-2">
-        {asking && kind === "login" ? (
+        {asking && kind === "login" && canUseOnce ? (
           <div className="flex items-center gap-2">
             <Switch
               id={id("remember")}
@@ -649,7 +653,7 @@ function EditorForm({
           </Button>
         ) : null}
         <Button type="submit" data-testid="vault-editor-save" disabled={!ready || busy}>
-          {asking && kind === "login" && !remember ? (
+          {asking && kind === "login" && canUseOnce && !remember ? (
             busy ? (
               <Trans>Sending…</Trans>
             ) : (

@@ -159,7 +159,10 @@ test("compact bot sidebar hides previews and preserves roster status accessibly"
     "rgba(28, 28, 28, 0.56)",
   );
   await previewRow.hover();
-  await expect(previewRow).toHaveCSS("background-color", "rgba(28, 28, 28, 0.06)");
+  await expect(previewRow).toHaveCSS(
+    "background-color",
+    /^(?:rgba\(28, 28, 28, 0\.05\d+\)|oklab\(0\.226\d* [^\s]+ [^\s]+ \/ 0\.0549\d*\))$/,
+  );
   await expect(selectedRow).toHaveCSS("background-color", "rgba(28, 28, 28, 0.08)");
   // Once read, the preview is secondary text.
   await rpc(page, "threads/markRead", { botId: previewBot.id });

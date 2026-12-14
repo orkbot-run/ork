@@ -22,7 +22,7 @@ test("sidebar list fades above the transparent footer and keeps the last row rea
   await page.reload();
   const sidebar = page.getByTestId("bots-sidebar");
   const footer = page.getByTestId("sidebar-footer");
-  const list = sidebar.locator(".rk-scroll").first();
+  const list = sidebar.getByTestId("sidebar-scroll");
   const lastRow = list.getByRole("button", { name: /^Demo chat 19/ }).first();
   await expect(lastRow).toHaveCount(1);
   for (const theme of ["light", "dark"]) {

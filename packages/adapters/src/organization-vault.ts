@@ -15,10 +15,13 @@ import { runAsSystem, runAsSystemInTransaction, workspaceAdmissionBinding } from
 import {
   canReplaceLoginSite,
   itemPreview,
+  nextFreeVaultItemSlug,
   normalizeSecretDestination,
   SECRET_ALREADY_SAVED,
   sameSecretDestination,
   validateBotSecretValue,
+  vaultItemNameStem,
+  vaultItemTitle,
 } from "./bot-secrets.js";
 import { persistPreparedSecret } from "./secret-persistence.js";
 import type { AIActor } from "./server-ai-catalog.js";
@@ -29,6 +32,155 @@ const forbidden = (): never => {
 
 const ADMIN_REQUIRED_FOR_VAULT =
   "Only organization administrators can manage the organization vault";
+
+export async function isOrganizationVaultAdmin(
+  prisma: PrismaClient,
+  scope: { userId: string; spaceId: string },
+): Promise<boolean> {
+  if (typeof prisma.installationIdentity?.findUnique !== "function") return false;
+  try {
+    return await runAsSystem("check organization vault admin status", () =>
+      prisma.$transaction(async (tx) => {
+        await resolveOrganizationVaultAdmin(tx, scope, ADMIN_REQUIRED_FOR_VAULT, false);
+        return true;
+      }),
+    );
+  } catch {
+    return false;
+  }
+}
+
+export const UNGRANTED_ORGANIZATION_COMMAND_VARIABLE_CONFLICT = Symbol(
+  "ungranted-organization-command-variable-conflict",
+);
+
+export type CommandVariableConflict =
+  | string
+  | typeof UNGRANTED_ORGANIZATION_COMMAND_VARIABLE_CONFLICT;
+
+export async function findOrganizationCommandVariableConflict(
+  prisma: PrismaClient,
+  organizationId: string,
+  destination: BotSecretDestination,
+  spaceId?: string,
+): Promise<CommandVariableConflict | undefined> {
+  if (destination.auth.type !== "command") return undefined;
+  const variable = commandVariableName(destination.name);
+  const rows = await runAsSystem("check organization vault command variable collision", () =>
+    prisma.organizationVaultCredential.findMany({
+      where: { organizationId, name: { not: destination.name } },
+      select: { name: true, auth: true },
+    }),
+  );
+  const conflict = rows.find(
+    (row) =>
+      BotSecretAuth.safeParse(row.auth).data?.type === "command" &&
+      commandVariableName(row.name) === variable,
+  );
+  if (!conflict) return undefined;
+  if (spaceId) {
+    const granted = await runAsSystem("check organization vault command variable grant", () =>
+      prisma.organizationVaultCredential.findFirst({
+        where: { organizationId, name: conflict.name, grants: { some: { spaceId } } },
+        select: { name: true },
+      }),
+    );
+    if (!granted) return UNGRANTED_ORGANIZATION_COMMAND_VARIABLE_CONFLICT;
+  }
+  return conflict.name;
+}
+
+export async function newOrganizationBotSecretName(
+  prisma: PrismaClient,
+  scope: { userId: string; spaceId: string },
+  stem: string,
+): Promise<string> {
+  const taken = await runAsSystem("list organization vault item names", () =>
+    prisma.$transaction(async (tx) => {
+      const admin = await resolveOrganizationVaultAdmin(tx, scope, ADMIN_REQUIRED_FOR_VAULT, false);
+      const rows = await tx.organizationVaultCredential.findMany({
+        where: { organizationId: admin.organizationId, name: { startsWith: stem } },
+        select: { name: true },
+      });
+      return new Set(rows.map((row) => row.name));
+    }),
+  );
+  return nextFreeVaultItemSlug(stem, taken);
+}
+
+export async function relabelOrganizationBotSecret(
+  prisma: PrismaClient,
+  scope: { userId: string; spaceId: string },
+  name: string,
+  labels: { title?: string; note?: string },
+): Promise<boolean> {
+  return runAsSystem("relabel organization vault credential from bot secret", () =>
+    prisma.$transaction(async (tx) => {
+      const admin = await resolveOrganizationVaultAdmin(tx, scope, ADMIN_REQUIRED_FOR_VAULT, false);
+      const row = await tx.organizationVaultCredential.findUnique({
+        where: { organizationId_name: { organizationId: admin.organizationId, name } },
+        select: { id: true },
+      });
+      if (!row) return false;
+      const grant = await tx.organizationVaultCredentialGrant.findUnique({
+        where: { credentialId_spaceId: { credentialId: row.id, spaceId: scope.spaceId } },
+        select: { organizationId: true, bindingVersion: true },
+      });
+      if (
+        !grant ||
+        grant.organizationId !== admin.organizationId ||
+        grant.bindingVersion !== admin.bindingVersion
+      ) {
+        return false;
+      }
+      await tx.organizationVaultCredential.update({
+        where: { id: row.id },
+        data: {
+          ...(labels.title !== undefined ? { title: labels.title } : {}),
+          ...(labels.note !== undefined ? { note: labels.note } : {}),
+        },
+      });
+      return true;
+    }),
+  );
+}
+
+export async function forgetOrganizationBotSecretGrant(
+  prisma: PrismaClient,
+  scope: { userId: string; spaceId: string },
+  name: string,
+): Promise<{ removed: true }> {
+  await runAsSystem("revoke organization vault credential grant from workspace", () =>
+    prisma.$transaction(async (tx) => {
+      const admin = await resolveOrganizationVaultAdmin(tx, scope, ADMIN_REQUIRED_FOR_VAULT, false);
+      const row = await tx.organizationVaultCredential.findUnique({
+        where: { organizationId_name: { organizationId: admin.organizationId, name } },
+        select: { id: true },
+      });
+      if (!row) return;
+      await tx.organizationVaultCredentialGrant.deleteMany({
+        where: {
+          credentialId: row.id,
+          spaceId: scope.spaceId,
+          organizationId: admin.organizationId,
+        },
+      });
+      const remaining = await tx.organizationVaultCredentialGrant.count({
+        where: {
+          spaceId: scope.spaceId,
+          organizationId: admin.organizationId,
+          bindingVersion: admin.bindingVersion,
+        },
+      });
+      if (!remaining) {
+        await tx.organizationVaultGrant.deleteMany({
+          where: { spaceId: scope.spaceId, organizationId: admin.organizationId },
+        });
+      }
+    }),
+  );
+  return { removed: true };
+}
 
 async function resolveOrganizationVaultAdmin(
   tx: Prisma.TransactionClient,
@@ -194,8 +346,18 @@ export async function prepareOrganizationBotSecret(input: {
                 commandVariableName(row.name) === variable,
             );
             if (conflict) {
+              const granted = await tx.organizationVaultCredential.findFirst({
+                where: {
+                  organizationId: admin.organizationId,
+                  name: conflict.name,
+                  grants: { some: { spaceId: input.scope.spaceId } },
+                },
+                select: { name: true },
+              });
               throw new Error(
-                `Invalid credential destination — name: ${conflict.name} is already exported as $${variable}`,
+                granted
+                  ? `Invalid credential destination — name: ${conflict.name} is already exported as $${variable}`
+                  : `Invalid credential destination — another organization credential is already exported as $${variable}`,
               );
             }
           }
@@ -397,11 +559,29 @@ export class OrganizationVault {
       }),
     );
     return Promise.all(
-      rows.map(async ({ id, ciphertext, ...row }) => ({
-        ...row,
-        preview: await itemPreview(this.secrets, { id, ciphertext, auth: row.auth }),
-      })),
+      rows.map(async ({ id, ciphertext, ...row }) => {
+        const preview = await itemPreview(this.secrets, { id, ciphertext, auth: row.auth });
+        return {
+          ...row,
+          title: vaultItemTitle(row, preview),
+          preview,
+        };
+      }),
     );
+  }
+
+  async newName(actor: AIActor, base: string, kind: string): Promise<string> {
+    const stem = vaultItemNameStem(base, kind);
+    const rows = await runAsSystem("pick a free name in the organization vault", () =>
+      this.prisma.$transaction(async (tx) => {
+        const admin = await this.administrator(tx, actor);
+        return tx.organizationVaultCredential.findMany({
+          where: { organizationId: admin.organizationId, name: { startsWith: stem } },
+          select: { name: true },
+        });
+      }),
+    );
+    return nextFreeVaultItemSlug(stem, new Set(rows.map((row) => row.name)));
   }
 
   async reveal(actor: AIActor, name: string) {

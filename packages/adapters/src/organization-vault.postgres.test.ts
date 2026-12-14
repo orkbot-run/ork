@@ -1,11 +1,27 @@
 // SPDX-FileCopyrightText: 2026 Ork contributors
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
-import { asSystem, createDb, itemSecretSpace, runAsSystem, runAsTenant } from "@orkbot/db";
+import {
+  answerRunInput,
+  asSystem,
+  createDb,
+  itemSecretSpace,
+  runAsSystem,
+  runAsTenant,
+} from "@orkbot/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { loadBotCommandEnvironment, revealBotSecret, storeBotSecret } from "./bot-secrets.js";
+import {
+  findCommandVariableConflict,
+  forgetBotSecret,
+  loadBotCommandEnvironment,
+  newVaultItemName,
+  relabelVaultItem,
+  revealBotSecret,
+  storeBotSecret,
+} from "./bot-secrets.js";
 import { McpOAuthBroker } from "./mcp-oauth.js";
-import { OrganizationVault } from "./organization-vault.js";
+import { isOrganizationVaultAdmin, OrganizationVault } from "./organization-vault.js";
+import { createRunSecretWriter } from "./run-secret.js";
 import { withSecretPersistence } from "./secret-persistence.js";
 import { EncryptedSecretStore } from "./secrets.js";
 
@@ -230,6 +246,193 @@ postgres("organization vault on the installation", () => {
       app.prisma.$transaction((tx) => itemSecretSpace(tx, unmanaged, true)),
     );
     expect(result).toBeNull();
+  });
+
+  it("unblocks shared-workspace request_secret for org admins and computes vault titles/names", async () => {
+    const seededBotId = `vault-bot-${suffix}`;
+    const seededThreadId = `vault-thread-${suffix}`;
+    const seededTaskId = `vault-task-${suffix}`;
+    const seededRunId = `vault-run-${suffix}`;
+    const seededMessageId = `vault-msg-${suffix}`;
+    const sysDb = asSystem(owner.prisma);
+    await sysDb.member.createMany({
+      data: [
+        {
+          id: `mem-admin-${suffix}`,
+          organizationId: org,
+          userId: adminId,
+          role: "admin",
+          createdAt: new Date(),
+        },
+        {
+          id: `mem-member-${suffix}`,
+          organizationId: org,
+          userId: memberId,
+          role: "member",
+          createdAt: new Date(),
+        },
+      ],
+    });
+    await sysDb.spaceMember.createMany({
+      data: [
+        {
+          id: `sm-admin-${suffix}`,
+          organizationId: org,
+          spaceId: space,
+          userId: adminId,
+          role: "admin",
+          createdAt: new Date(),
+        },
+        {
+          id: `sm-member-${suffix}`,
+          organizationId: org,
+          spaceId: space,
+          userId: memberId,
+          role: "member",
+          createdAt: new Date(),
+        },
+      ],
+    });
+    await sysDb.bot.create({
+      data: {
+        id: seededBotId,
+        spaceId: space,
+        userId: adminId,
+        name: "Vault Bot",
+        color: "#000000",
+        instructions: "",
+      },
+    });
+    await sysDb.thread.create({
+      data: { id: seededThreadId, spaceId: space, userId: memberId, botId: seededBotId },
+    });
+    await sysDb.task.create({
+      data: {
+        id: seededTaskId,
+        spaceId: space,
+        botId: seededBotId,
+        threadId: seededThreadId,
+        userId: memberId,
+        prompt: "Need API key",
+        status: "running",
+      },
+    });
+    const cred = {
+      name: "shared-api-key",
+      origin: "https://api.example.test",
+      auth: { type: "bearer" as const },
+    };
+    await sysDb.run.create({
+      data: {
+        id: seededRunId,
+        spaceId: space,
+        userId: memberId,
+        botId: seededBotId,
+        threadId: seededThreadId,
+        taskId: seededTaskId,
+        status: "waiting_input",
+        trigger: "user",
+      },
+    });
+    await sysDb.externalEffect.create({
+      data: {
+        id: `effect-${suffix}`,
+        runId: seededRunId,
+        spaceId: space,
+        kind: "request_secret",
+        idempotencyKey: `req-${suffix}`,
+        request: { credential: cred },
+        status: "intended",
+      },
+    });
+    await sysDb.message.create({
+      data: {
+        id: seededMessageId,
+        threadId: seededThreadId,
+        runId: seededRunId,
+        seq: 1,
+        role: "bot",
+        blocks: [
+          {
+            kind: "ask",
+            text: "Shared API Key",
+            input: "secret",
+            purpose: "api_key",
+            credential: cred,
+            status: "pending",
+          },
+        ],
+      },
+    });
+
+    await expect(
+      isOrganizationVaultAdmin(app.prisma, { userId: adminId, spaceId: space }),
+    ).resolves.toBe(true);
+    await expect(
+      isOrganizationVaultAdmin(app.prisma, { userId: memberId, spaceId: space }),
+    ).resolves.toBe(false);
+
+    const writer = createRunSecretWriter(secrets);
+    await expect(
+      runAsTenant({ userId: adminId, spaceId: space }, () =>
+        answerRunInput(
+          withSecretPersistence(app.prisma, secrets),
+          {
+            spaceId: space,
+            threadId: seededThreadId,
+            runId: seededRunId,
+            messageId: seededMessageId,
+            answeredByUserId: adminId,
+            answer: "shared-org-secret-value",
+          },
+          undefined,
+          writer,
+        ),
+      ),
+    ).resolves.toBe(true);
+
+    const listed = await vault.list(admin);
+    const saved = listed.find((row) => row.name === "shared-api-key");
+    expect(saved?.title).toBe("Shared API Key");
+    expect(await vault.newName(admin, "Shared API Key", "api_key")).toBe("shared-api-key-2");
+
+    const adminScope = { userId: adminId, spaceId: space };
+    const memberScope = { userId: memberId, spaceId: space };
+    await expect(
+      runAsTenant(memberScope, () =>
+        relabelVaultItem(app.prisma, memberScope, "shared-api-key", { title: "Hijack" }),
+      ),
+    ).rejects.toThrow("Only organization administrators");
+    await expect(
+      runAsTenant(adminScope, () =>
+        relabelVaultItem(app.prisma, adminScope, "shared-api-key", { title: "Updated Shared Key" }),
+      ),
+    ).resolves.toBe(true);
+    await expect(
+      runAsTenant(adminScope, () =>
+        newVaultItemName(app.prisma, adminScope, "Shared API Key", "api_key"),
+      ),
+    ).resolves.toBe("shared-api-key-2");
+    await expect(
+      runAsTenant(adminScope, () =>
+        findCommandVariableConflict(app.prisma, adminScope, {
+          name: "other_cmd",
+          origin: "",
+          auth: { type: "command" },
+        }),
+      ),
+    ).resolves.toBeUndefined();
+    await expect(
+      runAsTenant(memberScope, () => forgetBotSecret(app.prisma, memberScope, "shared-api-key")),
+    ).rejects.toThrow("Only organization administrators");
+    await expect(
+      runAsTenant(adminScope, () => forgetBotSecret(app.prisma, adminScope, "shared-api-key")),
+    ).resolves.toEqual({ removed: true });
+
+    await vault.remove(admin, "shared-api-key");
+    await sysDb.bot.delete({ where: { id: seededBotId } });
+    await sysDb.spaceMember.deleteMany({ where: { spaceId: space } });
+    await sysDb.member.deleteMany({ where: { organizationId: org } });
   });
 
   it("requires organization administration, stores encrypted, and respects workspace grants", async () => {

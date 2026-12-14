@@ -50,6 +50,7 @@ import {
   ModelPreflightFeedback,
   modelPreflightTestingLabel,
 } from "../components/ModelConnectionPreflightNotice";
+import { ModelHeadersEditor } from "../components/ModelHeadersEditor";
 import { PageLoading } from "../components/PageLoading";
 import { useCopyText } from "../lib/copy-text";
 import { getActiveUiLocale } from "../lib/i18n";
@@ -112,6 +113,7 @@ export function OnboardingPage() {
   const [zeroDataRetention, setZeroDataRetention] = useState(false);
   const [apiProtocol, setApiProtocol] = useState<ModelApiProtocol>("chat-completions");
   const [baseUrl, setBaseUrl] = useState("");
+  const [presetCompatible, setPresetCompatible] = useState(false);
   const [headerRows, setHeaderRows] = useState<ModelHeaderRow[] | null>(null);
   const [reasoning, setReasoning] = useState(false);
   const [manualModelId, setManualModelId] = useState(false);
@@ -313,6 +315,7 @@ export function OnboardingPage() {
     cancelOAuthAttempt();
     setProvider(nextProvider);
     setProviderAuth(auth);
+    setPresetCompatible(Boolean(presetBaseUrl));
     setApiKey("");
     setHeaderRows(null);
     const nextModel =
@@ -664,113 +667,148 @@ export function OnboardingPage() {
             </div>
             {provider ? (
               <>
-                {isOpenAiCompatible ? (
-                  <details className="mt-6 text-sm text-foreground">
-                    <summary className="cursor-pointer font-medium">
-                      <Trans>Advanced</Trans>
-                    </summary>
-                    <label htmlFor={`${fieldId}-base-url`} className="block font-medium">
-                      <Trans>Server URL</Trans>
-                      <Input
-                        id={`${fieldId}-base-url`}
-                        value={baseUrl}
-                        onChange={(e) => updateBaseUrl(e.target.value)}
-                        aria-label={t`OpenAI-compatible server URL`}
-                        placeholder="http://127.0.0.1:8000/v1"
-                        autoComplete="off"
-                        className="mt-2"
-                      />
-                    </label>
-                    <div className="mt-3">
-                      <Button
-                        variant="outline"
-                        disabled={probing || !baseUrl.trim()}
-                        onClick={() => void probeServerModels()}
-                      >
-                        {probing ? <Trans>Finding…</Trans> : <Trans>Find models</Trans>}
-                      </Button>
-                      {preflightTarget === "compatible" ? (
-                        <ModelPreflightFeedback success={null} failure={preflightFailure} />
-                      ) : null}
-                    </div>
-                    <div className="mt-4 block">
-                      <span className="font-medium">
-                        <Trans>Model</Trans>
-                      </span>
-                      {probeModels.length && !manualModelId ? (
-                        <FoundModelPicker
-                          models={probeModels}
-                          value={modelId}
-                          onChange={(next) => {
-                            invalidatePreflight();
-                            setManualModelId(next === CUSTOM_MODEL_OPTION);
-                            setModelId(next === CUSTOM_MODEL_OPTION ? "" : next);
-                          }}
-                          otherValue={CUSTOM_MODEL_OPTION}
-                        />
-                      ) : (
-                        <Input
-                          value={modelId}
-                          onChange={(e) => {
-                            setManualModelId(true);
-                            setModelId(e.target.value);
-                            invalidatePreflight();
-                          }}
-                          aria-label={t`Model id`}
-                          placeholder="exact-model-id"
-                          className="mt-2"
-                        />
-                      )}
-                      {probeModels.length && manualModelId ? (
-                        <Button
-                          variant="link"
-                          size="xs"
-                          className="mt-2 px-0 text-muted-foreground"
-                          onClick={() => {
-                            setManualModelId(false);
-                            setModelId(probeModels[0] ?? "");
-                            invalidatePreflight();
-                          }}
-                        >
-                          <Trans>Use a found model</Trans>
-                        </Button>
-                      ) : null}
-                    </div>
-                    <label
-                      className="mb-4 block text-sm font-medium text-foreground"
-                      htmlFor={`${fieldId}-protocol`}
-                    >
-                      <Trans>Protocol</Trans>
-                      <NativeSelect
-                        id={`${fieldId}-protocol`}
-                        value={apiProtocol}
-                        className="mt-2 w-full"
-                        onChange={(event) => {
-                          const protocol = event.target.value as ModelApiProtocol;
-                          setApiProtocol(protocol);
-                          setThinkingLevel(
-                            clampCatalogThinkingLevel(
-                              thinkingLevel,
-                              reasoning ? compatibleThinkingLevels(protocol) : [],
-                            ) as ThinkingLevel | null,
-                          );
-                          resetOpenAiCompatibleProbe();
-                          invalidatePreflight();
-                        }}
-                      >
-                        <NativeSelectOption value="chat-completions">
-                          <Trans>Chat Completions</Trans>
-                        </NativeSelectOption>
-                        <NativeSelectOption value="responses">
-                          <Trans>Responses</Trans>
-                        </NativeSelectOption>
-                        <NativeSelectOption value="anthropic-messages">
-                          <Trans>Messages</Trans>
-                        </NativeSelectOption>
-                      </NativeSelect>
-                    </label>
-                  </details>
-                ) : null}
+                {isOpenAiCompatible
+                  ? (() => {
+                      const serverUrlField = (
+                        <label htmlFor={`${fieldId}-base-url`} className="mt-4 block font-medium">
+                          <Trans>Server URL</Trans>
+                          <Input
+                            id={`${fieldId}-base-url`}
+                            value={baseUrl}
+                            onChange={(e) => updateBaseUrl(e.target.value)}
+                            aria-label={t`OpenAI-compatible server URL`}
+                            placeholder="http://127.0.0.1:8000/v1"
+                            autoComplete="off"
+                            className="mt-2"
+                          />
+                        </label>
+                      );
+                      const findModelsBlock = (
+                        <div className="mt-3">
+                          <Button
+                            variant="outline"
+                            disabled={probing || !baseUrl.trim()}
+                            onClick={() => void probeServerModels()}
+                          >
+                            {probing ? <Trans>Finding…</Trans> : <Trans>Find models</Trans>}
+                          </Button>
+                          {preflightTarget === "compatible" ? (
+                            <ModelPreflightFeedback success={null} failure={preflightFailure} />
+                          ) : null}
+                        </div>
+                      );
+                      const modelIdBlock = (
+                        <div className="mt-4 block">
+                          <span className="font-medium">
+                            <Trans>Model</Trans>
+                          </span>
+                          {probeModels.length && !manualModelId ? (
+                            <FoundModelPicker
+                              models={probeModels}
+                              value={modelId}
+                              onChange={(next) => {
+                                invalidatePreflight();
+                                setManualModelId(next === CUSTOM_MODEL_OPTION);
+                                setModelId(next === CUSTOM_MODEL_OPTION ? "" : next);
+                              }}
+                              otherValue={CUSTOM_MODEL_OPTION}
+                            />
+                          ) : (
+                            <Input
+                              value={modelId}
+                              onChange={(e) => {
+                                setManualModelId(true);
+                                setModelId(e.target.value);
+                                invalidatePreflight();
+                              }}
+                              aria-label={t`Model id`}
+                              placeholder="exact-model-id"
+                              className="mt-2"
+                            />
+                          )}
+                          {probeModels.length && manualModelId ? (
+                            <Button
+                              variant="link"
+                              size="xs"
+                              className="mt-2 px-0 text-muted-foreground"
+                              onClick={() => {
+                                setManualModelId(false);
+                                setModelId(probeModels[0] ?? "");
+                                invalidatePreflight();
+                              }}
+                            >
+                              <Trans>Use a found model</Trans>
+                            </Button>
+                          ) : null}
+                        </div>
+                      );
+                      return (
+                        <>
+                          {!presetCompatible ? (
+                            <div className="text-sm text-foreground">
+                              {serverUrlField}
+                              {findModelsBlock}
+                              {modelIdBlock}
+                            </div>
+                          ) : null}
+                          <details className="mt-6 text-sm text-foreground">
+                            <summary className="cursor-pointer font-medium">
+                              <Trans>Advanced</Trans>
+                            </summary>
+                            {presetCompatible ? (
+                              <>
+                                {serverUrlField}
+                                {findModelsBlock}
+                                {modelIdBlock}
+                              </>
+                            ) : null}
+                            <label
+                              className="mt-4 mb-4 block text-sm font-medium text-foreground"
+                              htmlFor={`${fieldId}-protocol`}
+                            >
+                              <Trans>Protocol</Trans>
+                              <NativeSelect
+                                id={`${fieldId}-protocol`}
+                                value={apiProtocol}
+                                className="mt-2 w-full"
+                                onChange={(event) => {
+                                  const protocol = event.target.value as ModelApiProtocol;
+                                  setApiProtocol(protocol);
+                                  setThinkingLevel(
+                                    clampCatalogThinkingLevel(
+                                      thinkingLevel,
+                                      reasoning ? compatibleThinkingLevels(protocol) : [],
+                                    ) as ThinkingLevel | null,
+                                  );
+                                  resetOpenAiCompatibleProbe();
+                                  invalidatePreflight();
+                                }}
+                              >
+                                <NativeSelectOption value="chat-completions">
+                                  <Trans>Chat Completions</Trans>
+                                </NativeSelectOption>
+                                <NativeSelectOption value="responses">
+                                  <Trans>Responses</Trans>
+                                </NativeSelectOption>
+                                <NativeSelectOption value="anthropic-messages">
+                                  <Trans>Messages</Trans>
+                                </NativeSelectOption>
+                              </NativeSelect>
+                            </label>
+                            <ModelHeadersEditor
+                              rows={headerRows}
+                              onChange={(rows) => {
+                                setHeaderRows(rows);
+                                resetOpenAiCompatibleProbe();
+                                invalidatePreflight();
+                                setError(null);
+                              }}
+                            />
+                          </details>
+                        </>
+                      );
+                    })()
+                  : null}
                 {subscriptionSignIn ? (
                   <div className="mt-4">
                     {oauth ? (

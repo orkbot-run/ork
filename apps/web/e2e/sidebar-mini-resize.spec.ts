@@ -32,12 +32,12 @@ test("sidebar rail keeps chats interactive and remembers a dragged width", async
   const sidebar = page.getByTestId("bots-sidebar");
   const handle = page.getByRole("separator", { name: "Resize bots sidebar" });
   const row = page.locator(`[data-roster-bot-id="${bot.id}"]`);
-  await expect(sidebar).toHaveCSS("width", "316px");
+  await expect(sidebar).toHaveCSS("width", "296px");
   await handle.hover({ position: { x: 4, y: 300 } });
   const edge = (await handle.boundingBox())!;
   await page.mouse.down();
   await expect(sidebar).toHaveCSS("transition-property", "none");
-  await page.mouse.move(edge.x + 88, edge.y + 300, { steps: 10 });
+  await page.mouse.move(edge.x + 108, edge.y + 300, { steps: 10 });
   await expect(sidebar).toHaveCSS("width", "400px");
   await page.mouse.up();
   const preferredWidth = Math.round((await sidebar.boundingBox())!.width);
@@ -45,11 +45,10 @@ test("sidebar rail keeps chats interactive and remembers a dragged width", async
   await expect(handle).toHaveAttribute("aria-valuenow", String(preferredWidth));
   await captureScreenshot(page, testInfo, "sidebar-resized-expanded");
 
-  await sidebar.getByTestId("sidebar-search-trigger").click();
   await sidebar.getByRole("textbox", { name: "Search", exact: true }).fill("no roster matches");
   await expect(row).toHaveCount(0);
   await page.getByTestId("minimize-bots-sidebar").click();
-  await expect(sidebar).toHaveCSS("width", "132px");
+  await expect(sidebar).toHaveCSS("width", "72px");
   await expect(row).toHaveAccessibleName("Research");
   await expect(row).toHaveAccessibleDescription(/unread/);
   await page.getByTestId("restore-bots-sidebar").click();
@@ -58,7 +57,7 @@ test("sidebar rail keeps chats interactive and remembers a dragged width", async
   );
   await sidebar.getByRole("textbox", { name: "Search", exact: true }).fill("");
   await page.getByTestId("minimize-bots-sidebar").click();
-  await expect(sidebar).toHaveCSS("width", "132px");
+  await expect(sidebar).toHaveCSS("width", "72px");
   await row.click();
   await expect(page).toHaveURL(new RegExp(`/app/${bot.id}$`));
   await expect(row).toHaveAttribute("aria-current", "page");
@@ -80,13 +79,13 @@ test("sidebar rail keeps chats interactive and remembers a dragged width", async
   await expect(page.getByTestId("account-menu-header")).toBeHidden();
   await page.getByRole("button", { name: "Close integrations", exact: true }).click();
   await page.reload();
-  await expect(sidebar).toHaveCSS("width", "132px");
+  await expect(sidebar).toHaveCSS("width", "72px");
   await page.getByTestId("restore-bots-sidebar").click();
   await expect(sidebar).toHaveCSS("width", `${preferredWidth}px`);
 
   await handle.focus();
   await handle.press("Home");
-  await expect(sidebar).toHaveCSS("width", "132px");
+  await expect(sidebar).toHaveCSS("width", "72px");
   await handle.hover({ position: { x: 4, y: 300 } });
   const miniEdge = (await handle.boundingBox())!;
   await page.mouse.down();
@@ -100,9 +99,8 @@ test("sidebar rail keeps chats interactive and remembers a dragged width", async
   await page.getByTestId("minimize-bots-sidebar").click();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Open navigation" }).click();
-  await expect(sidebar).toHaveCSS("width", "316px");
-  await expect(sidebar.getByTestId("sidebar-search-trigger")).toBeVisible();
-  await expect(sidebar.getByRole("textbox", { name: "Search", exact: true })).toHaveCount(0);
+  await expect(sidebar).toHaveCSS("width", "296px");
+  await expect(sidebar.getByRole("textbox", { name: "Search", exact: true })).toBeVisible();
   await expect(row.locator("[data-roster-bot-name]")).toBeVisible();
 });
 
@@ -120,9 +118,9 @@ test("sidebar resize follows RTL and reduced motion", async ({ page }, testInfo)
   await expect(sidebar).toHaveCSS("transition-property", "none");
   await handle.focus();
   await handle.press("ArrowLeft");
-  await expect(sidebar).toHaveCSS("width", "348px");
+  await expect(sidebar).toHaveCSS("width", "328px");
   await handle.press("Home");
-  await expect(sidebar).toHaveCSS("width", "132px");
+  await expect(sidebar).toHaveCSS("width", "72px");
   const row = sidebar.locator("[data-roster-bot-id]").first();
   await row.hover();
   const tooltip = page.locator('[data-slot="tooltip-content"]');
@@ -161,7 +159,7 @@ test("narrow desktop keeps the chat width when both panels are open", async ({
   await captureScreenshot(page, testInfo, "sidebar-narrow-panel-overlay");
   await handle.focus();
   await handle.press("Home");
-  await expect(sidebar).toHaveCSS("width", "132px");
+  await expect(sidebar).toHaveCSS("width", "72px");
   await expect(panel).toHaveCSS("position", "relative");
   await expect.poll(async () => (await chat.boundingBox())!.width).toBeGreaterThanOrEqual(320);
 });
@@ -251,17 +249,17 @@ test("sidebar snaps its layout during a held drag in both directions", async ({
   const handle = page.getByRole("separator", { name: "Resize bots sidebar" });
   const minimize = page.getByTestId("minimize-bots-sidebar");
   await page.getByTestId("minimize-bots-sidebar").click();
-  await expect(sidebar).toHaveCSS("width", "132px");
+  await expect(sidebar).toHaveCSS("width", "72px");
   await captureFrame("sidebar-mini-tight-spacing");
   await handle.hover({ position: { x: 4, y: 300 } });
   const edge = (await handle.boundingBox())!;
   const origin = edge.x + 4;
   await page.mouse.down();
   for (const [distance, width, mini, frame] of [
-    [48, 132, true, "01-mini-before-snap"],
+    [48, 72, true, "01-mini-before-snap"],
     [112, 240, false, "02-expanded-on-snap"],
     [240, 312, false, "03-expanded-resizing"],
-    [60, 132, true, "04-mini-on-snap-back"],
+    [60, 72, true, "04-mini-on-snap-back"],
   ] as const) {
     await page.mouse.move(origin + distance, edge.y + 300);
     await expect(sidebar).toHaveCSS("width", `${width}px`);
@@ -271,9 +269,9 @@ test("sidebar snaps its layout during a held drag in both directions", async ({
     await captureFrame(`sidebar-drag-${frame}`);
   }
   await page.mouse.up();
-  await expect(sidebar).toHaveCSS("width", "132px");
+  await expect(sidebar).toHaveCSS("width", "72px");
   await page.reload();
-  await expect(sidebar).toHaveCSS("width", "132px");
+  await expect(sidebar).toHaveCSS("width", "72px");
   await page.getByTestId("restore-bots-sidebar").click();
-  await expect(sidebar).toHaveCSS("width", "316px");
+  await expect(sidebar).toHaveCSS("width", "296px");
 });

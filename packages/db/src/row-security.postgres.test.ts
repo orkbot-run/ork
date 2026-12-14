@@ -626,7 +626,9 @@ describePostgres("row-level security (PostgreSQL)", () => {
         const personalVault =
           policy.policyname === "vault_credentials_central_resource"
             ? ' OR (("spaceId" IS NULL) AND ( SELECT app_personal_vault_allowed() AS app_personal_vault_allowed))'
-            : "";
+            : policy.policyname === "secrets_central_resource"
+              ? " OR ((\"spaceId\" IS NULL) AND (\"userId\" = NULLIF(current_setting('app.user_id'::text, true), ''::text)) AND ((kind = 'voice'::text) OR ((kind = 'model'::text) AND ( SELECT app_personal_vault_allowed() AS app_personal_vault_allowed))))"
+              : "";
         expect(policy.qual, policy.policyname).toBe(
           `(${bypass} OR (NOT ( SELECT app_central_scope_is_managed() AS app_central_scope_is_managed)) OR ("spaceId" = NULLIF(current_setting('app.space_id'::text, true), ''::text))${personalVault})`,
         );

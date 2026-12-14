@@ -13,6 +13,7 @@ import { runCodeKind, runLoginKind, runSecretKind, withTransactionRetry } from "
 import type { ApprovalPausedToolResult } from "./approval-effect.js";
 import { internalTerminatingResult, resolveDuplicateEffectGate } from "./approval-effect.js";
 import { encodeRunCode, encodeRunLogin, prepareBotSecret } from "./bot-secrets.js";
+import { organizationVaultPolicy } from "./organization-vault-policy.js";
 import { persistPreparedSecret } from "./secret-persistence.js";
 
 export function normalizeSecretAskPurpose(purpose: string | undefined): SecretAskPurpose {
@@ -153,10 +154,20 @@ export function createRunSecretWriter(secretStore: SecretStore): RunSecretWriter
             ? loginAnswerValue(ask.loginFields, input)
             : undefined;
         const code = ask.oneTimeCode ? normalizeOneTimeCode(input.answer) : undefined;
+        const otherUserSharedCredential =
+          run.userId !== input.answeredByUserId &&
+          Boolean(ask.credential && !ask.oneTimeCode && input.remember !== false) &&
+          typeof prisma.space?.findUnique === "function" &&
+          (
+            await organizationVaultPolicy(prisma, {
+              userId: input.answeredByUserId,
+              spaceId: input.spaceId,
+            })
+          ).kind === "shared";
         if (
           input.answer.length > BOT_SECRET_VALUE_MAX_LENGTH ||
           (ask.oneTimeCode && !code) ||
-          ((ask.credential || ask.oneTimeCode) && run.userId !== input.answeredByUserId) ||
+          (run.userId !== input.answeredByUserId && !otherUserSharedCredential) ||
           (ask.credential?.auth.type === "login"
             ? !login
             : input.username !== undefined || input.fields !== undefined)
@@ -167,7 +178,12 @@ export function createRunSecretWriter(secretStore: SecretStore): RunSecretWriter
             },
           });
         const plaintext = login ? encodeLoginSecret(login) : (code ?? input.answer);
-        const scope = { userId: run.userId, spaceId: input.spaceId, botId: run.botId };
+        const vaultScope = {
+          userId: input.answeredByUserId,
+          spaceId: input.spaceId,
+          botId: run.botId,
+        };
+        const ephemeralScope = { userId: run.userId, spaceId: input.spaceId, botId: run.botId };
         // With "Save to Vault" off, the login stays with this run, bound to the card's site.
         const runLogin =
           ask.credential?.auth.type === "login" && input.remember === false
@@ -178,7 +194,7 @@ export function createRunSecretWriter(secretStore: SecretStore): RunSecretWriter
             ? await prepareBotSecret({
                 prisma,
                 secretStore,
-                scope,
+                scope: vaultScope,
                 destination: ask.credential,
                 plaintext,
                 replaces: ask.replaces?.id,
@@ -193,7 +209,7 @@ export function createRunSecretWriter(secretStore: SecretStore): RunSecretWriter
                 {
                   operationId: input.runId,
                   traceId: input.runId,
-                  ...scope,
+                  ...ephemeralScope,
                   signal: new AbortController().signal,
                 },
                 { ephemeral: true },

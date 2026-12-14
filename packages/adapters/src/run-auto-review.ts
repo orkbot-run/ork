@@ -24,8 +24,30 @@ import { HttpDecisionProvider } from "./http-decisions.js";
 import { assertModelProviderAllowed, isModelProviderAllowed } from "./model-provider-policy.js";
 import type { EffectiveModelRole } from "./model-roles.js";
 import { findConnectedModelCredential, hasHostedModelCredits } from "./model-selection.js";
+import { resolveRuntimeModel } from "./pi-runtime-models.js";
 import { resolveModelKey } from "./run-model.js";
 import { resolveWorkspaceModel } from "./workspace-model-policy.js";
+
+const REASONING_CHECKER_TIMEOUT_MS = 20_000;
+
+function checkerTimeoutMs(
+  provider: string,
+  modelId: string,
+  reasoning?: boolean,
+  env: NodeJS.ProcessEnv = process.env,
+): number {
+  if (env.ORKBOT_AUTO_REVIEW_TIMEOUT_MS?.trim()) return autoReviewTimeoutMs(env);
+  let usesReasoning = reasoning === true;
+  if (reasoning === undefined) {
+    try {
+      usesReasoning = resolveRuntimeModel({ provider, id: modelId }).model?.reasoning === true;
+    } catch {
+      usesReasoning = false;
+    }
+  }
+  const baseTimeoutMs = autoReviewTimeoutMs(env);
+  return usesReasoning ? Math.max(baseTimeoutMs, REASONING_CHECKER_TIMEOUT_MS) : baseTimeoutMs;
+}
 
 export function selectAutoReviewCandidates(
   settings: EffectiveModelRole | null,
@@ -56,6 +78,7 @@ export function selectAutoReviewCandidates(
     if (configured || candidates.length === 0) {
       candidates.push({
         ...checker,
+        thinkingLevel: checker.thinkingLevel ?? "minimal",
         role: "default",
         ...(configured ? { instance: true } : {}),
         ...(candidates.length > 0 ? { fallback: true } : {}),
@@ -110,7 +133,9 @@ export async function prepareAutoReviewCheckers(
     const checker: AutoReviewCandidate = {
       provider: model.provider,
       model: model.id,
-      thinkingLevel: model.thinkingLevel,
+      // Auto-review only returns a one-line JSON verdict, so clamp default reasoning effort
+      // down from the main chat level to avoid slow thinking loops tripping the checker timeout.
+      thinkingLevel: "minimal",
       role: "default",
     };
     const provider = createAutoReviewProvider("llm", {
@@ -138,6 +163,7 @@ export async function prepareAutoReviewCheckers(
         botId,
         threadId,
         onUsage,
+        timeoutMs: checkerTimeoutMs(model.provider, model.id, model.reasoning),
       },
     });
     return { candidates: [checker], providerFor: async () => provider };
@@ -246,7 +272,7 @@ export async function prepareAutoReviewCheckers(
               userId,
               botId,
               threadId,
-              timeoutMs: autoReviewTimeoutMs(),
+              timeoutMs: checkerTimeoutMs(checker.provider, checker.model, judgeKey.reasoning),
             },
           });
     } catch (error) {

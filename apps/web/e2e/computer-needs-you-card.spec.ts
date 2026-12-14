@@ -153,12 +153,12 @@ test("group takeover preview and replies stay bound to the requested run", async
   await expect(page.getByTestId("computer-viewport")).toBeVisible();
 });
 
-// The expanded bots sidebar's resize edge sits at x = 308-316px; the computer covers it.
+// The expanded bots sidebar's resize edge sits at x = 288-296px; the computer covers it.
 async function expectSidebarEdgeClickReachesComputer(page: Page) {
   const sidebar = page.getByTestId("bots-sidebar");
   await expect(sidebar).not.toHaveAttribute("data-collapsed", "true");
   await expect(page.getByTestId("bots-sidebar-edge")).toHaveCount(0);
-  const point = { x: 312, y: Math.round((page.viewportSize()?.height ?? 720) / 2) };
+  const point = { x: 292, y: Math.round((page.viewportSize()?.height ?? 720) / 2) };
   const hitsComputer = await page.evaluate(
     ({ x, y }) =>
       Boolean(document.elementFromPoint(x, y)?.closest('[data-testid="computer-viewport"]')),

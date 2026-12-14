@@ -4,7 +4,13 @@
 
 import type { McpServer } from "@orkbot/contracts";
 import type { Route } from "@playwright/test";
-import { captureScreenshot, completeOnboarding, openIntegrationsAdd, signup } from "./helpers";
+import {
+  captureScreenshot,
+  completeOnboarding,
+  openIntegrations,
+  openIntegrationsAdd,
+  signup,
+} from "./helpers";
 import { expect, test } from "./renderer-test";
 
 const credentialsTemplate = `{
@@ -88,7 +94,7 @@ test("adds a stdio MCP server with encrypted environment variables", async ({ pa
     });
   });
 
-  await page.getByRole("button", { name: "Connect apps", exact: true }).click();
+  await openIntegrations(page);
   await openIntegrationsAdd(page, "Manage MCP servers");
 
   await page.getByLabel("Server name").fill("Invoices");

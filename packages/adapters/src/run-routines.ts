@@ -19,6 +19,7 @@ import {
   nextRoutineRunDateAcross,
 } from "@orkbot/core";
 import {
+  isSharedSpace,
   isUniqueViolation,
   lockSpaceForWork,
   pauseRoutinesForArchive,
@@ -206,10 +207,13 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
           new Date(Date.now()),
           routine.timezone,
         );
-  const skillCatalog = await listAgentSkillCatalog(deps.prisma, {
+  const sharedWorkspace = await isSharedSpace(deps.prisma, routine.spaceId);
+  const skillScope = {
     spaceId: routine.spaceId,
     userId: routine.userId,
-  });
+    ...(sharedWorkspace ? { sharedWorkspace: true } : {}),
+  };
+  const skillCatalog = await listAgentSkillCatalog(deps.prisma, skillScope);
   const claimed = await deps.prisma.$transaction(async (tx) => {
     await lockSpaceForWork(tx, routine.spaceId);
     const updated = await tx.routine.updateMany({
@@ -239,10 +243,7 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
     if (!current) return null;
     const skillRecords = await loadReferencedAgentSkills(
       tx,
-      {
-        spaceId: routine.spaceId,
-        userId: routine.userId,
-      },
+      skillScope,
       current.prompt,
       skillCatalog,
     );

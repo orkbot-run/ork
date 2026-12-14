@@ -14,7 +14,7 @@ import {
   ListSearchInput,
   Switch,
 } from "@orkbot/ui-web";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useIdentityConfirmation } from "../components/ConfirmIdentityDialog";
@@ -25,6 +25,7 @@ import { VaultItemEditorPage } from "../components/vault/VaultItemEditor";
 import { useSpaceQueries } from "../lib/query";
 import { captureRpcContext } from "../lib/rpc";
 import { useBoundSpaceId, useSpaceRpc } from "../lib/space-rpc";
+import { errorCode, errorText } from "../lib/user-error";
 
 export function OrganizationVaultSettings() {
   const { t } = useLingui();
@@ -36,6 +37,14 @@ export function OrganizationVaultSettings() {
   );
   const rpc = owner.client;
   const queries = useSpaceQueries();
+  const queryClient = useQueryClient();
+  async function invalidateVaultLists() {
+    const optionalQueries = queries as Partial<typeof queries>;
+    const keys = [optionalQueries.vault?.key?.(), optionalQueries.botSecrets?.key?.()];
+    await Promise.all(
+      keys.flatMap((queryKey) => (queryKey ? [queryClient.invalidateQueries({ queryKey })] : [])),
+    );
+  }
   const context = useQuery({
     ...queries.organizationVault.context.queryOptions(),
     queryFn: () => rpc.organizationVault.context(),
@@ -134,13 +143,13 @@ export function OrganizationVaultSettings() {
         contacts={contacts}
         heading={editing.initial ? t`Edit organization secret` : t`Add organization secret`}
         onBack={() => setEditing(null)}
-        failureText={() => t`Could not save the secret. Please try again.`}
+        failureText={(err) => errorText(err, t`Could not save the secret. Please try again.`)}
         onSave={async (result) => {
           if (!result.value && !editing.initial) throw new Error("A value is required");
           await rpc.organizationVault.put({
             destination: {
               ...result.destination,
-              name: result.destination.name || `secret-${crypto.randomUUID()}`,
+              ...(result.destination.name ? { name: result.destination.name } : {}),
             },
             value: result.value,
             title: result.title,
@@ -148,6 +157,7 @@ export function OrganizationVaultSettings() {
             createOnly: !editing.initial,
           });
           await items.refetch();
+          await invalidateVaultLists();
         }}
       />
     );
@@ -200,6 +210,7 @@ export function OrganizationVaultSettings() {
             try {
               await rpc.organizationVault.remove({ name: openedItem.name });
               await items.refetch();
+              await invalidateVaultLists();
               setOpened(null);
               return true;
             } catch {
@@ -242,6 +253,7 @@ export function OrganizationVaultSettings() {
                       allowed,
                     });
                     await spaces.refetch();
+                    await invalidateVaultLists();
                   } catch {
                     if (owner.isCurrent()) setError(t`Could not change workspace access.`);
                   } finally {
@@ -256,70 +268,87 @@ export function OrganizationVaultSettings() {
       </section>
     );
 
+  const forbidden = items.isError && errorCode(items.error) === "FORBIDDEN";
+
   return (
     <section data-testid="organization-vault" className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        <Trans>
-          Your organization's server manages these secrets. Ork Accounts does not receive them. Only
-          organization admins can manage this vault.
-        </Trans>
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        {kindsShown.length > 1 ? (
-          <fieldset className="m-0 flex min-w-0 flex-wrap gap-1 border-0 p-0" aria-label={t`Show`}>
-            {(["all", ...kindsShown] as const).map((kind) => (
-              <Button
-                key={kind}
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-pressed={activeFilter === kind}
-                className="rounded-full text-muted-foreground aria-pressed:bg-accent aria-pressed:text-foreground"
-                onClick={() => setFilter(kind)}
+      {forbidden ? null : (
+        <>
+          <p className="text-sm text-muted-foreground">
+            <Trans>
+              Your organization's server manages these secrets. Ork Accounts does not receive them.
+              Only organization admins can manage this vault.
+            </Trans>
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {kindsShown.length > 1 ? (
+              <fieldset
+                className="m-0 flex min-w-0 flex-wrap gap-1 border-0 p-0"
+                aria-label={t`Show`}
               >
-                {kind === "all" ? t`All` : many[kind]}{" "}
-                <span className="text-faint-foreground tabular-nums">
-                  {kind === "all" ? items.data?.length : counts.get(kind)}
-                </span>
-              </Button>
-            ))}
-          </fieldset>
-        ) : null}
-        <span className="flex-1" />
-        {searching ? (
-          <div className="w-44">
-            <ListSearchInput
-              query={search}
-              setQuery={setSearch}
-              label={t`Search Vault`}
-              placeholder={t`Search`}
-            />
+                {(["all", ...kindsShown] as const).map((kind) => (
+                  <Button
+                    key={kind}
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-pressed={activeFilter === kind}
+                    className="rounded-full text-muted-foreground aria-pressed:bg-accent aria-pressed:text-foreground"
+                    onClick={() => setFilter(kind)}
+                  >
+                    {kind === "all" ? t`All` : many[kind]}{" "}
+                    <span className="text-faint-foreground tabular-nums">
+                      {kind === "all" ? items.data?.length : counts.get(kind)}
+                    </span>
+                  </Button>
+                ))}
+              </fieldset>
+            ) : null}
+            <span className="flex-1" />
+            {searching ? (
+              <div className="w-44">
+                <ListSearchInput
+                  query={search}
+                  setQuery={setSearch}
+                  label={t`Search Vault`}
+                  placeholder={t`Search`}
+                />
+              </div>
+            ) : null}
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                data-testid="vault-new"
+                disabled={busy || !items.isSuccess}
+                render={<Button size="sm" className="rounded-full" />}
+              >
+                <Plus />
+                <Trans>New</Trans>
+                <ChevronDown />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-44">
+                {VAULT_KINDS.map((kind) => (
+                  <Fragment key={kind}>
+                    {kind === "api_key" ? <DropdownMenuSeparator /> : null}
+                    <DropdownMenuItem onClick={() => setEditing({ kind })}>
+                      <VaultTile
+                        kind={kind}
+                        title=""
+                        className="size-5 rounded-none bg-transparent"
+                      />
+                      {one[kind]}
+                    </DropdownMenuItem>
+                  </Fragment>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
-        ) : null}
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            data-testid="vault-new"
-            disabled={busy || !items.isSuccess}
-            render={<Button size="sm" className="rounded-full" />}
-          >
-            <Plus />
-            <Trans>New</Trans>
-            <ChevronDown />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-44">
-            {VAULT_KINDS.map((kind) => (
-              <Fragment key={kind}>
-                {kind === "api_key" ? <DropdownMenuSeparator /> : null}
-                <DropdownMenuItem onClick={() => setEditing({ kind })}>
-                  <VaultTile kind={kind} title="" className="size-5 rounded-none bg-transparent" />
-                  {one[kind]}
-                </DropdownMenuItem>
-              </Fragment>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-      {items.isError ? (
+        </>
+      )}
+      {forbidden ? (
+        <p className="text-sm text-muted-foreground">
+          <Trans>Only organization administrators can manage the organization vault.</Trans>
+        </p>
+      ) : items.isError ? (
         <p role="alert" className="text-sm text-destructive">
           <Trans>Could not load credentials.</Trans>
         </p>

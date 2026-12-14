@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { SidebarProvider } from "@orkbot/ui-web";
 import type { ComponentProps, CSSProperties } from "react";
-import { createContext, useContext } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { BOTS_SIDEBAR_DEFAULT_WIDTH } from "../../lib/bots-sidebar-pref";
 import { useSidebarResize } from "./use-sidebar-resize";
 
@@ -35,9 +35,20 @@ export function BotsSidebarLayout({
     onCollapsedChange,
     onPreviewCollapsedChange,
   });
+  const [desktopViewport, setDesktopViewport] = useState(() =>
+    typeof window === "undefined" ? true : window.innerWidth >= 768,
+  );
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia("(min-width: 768px)");
+    const sync = () => setDesktopViewport(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
   const navigationWidth = collapsed ? width + workspaceRailWidth : width;
   return (
-    <SidebarWidthContext value={navigationWidth}>
+    <SidebarWidthContext value={desktopViewport ? navigationWidth : 0}>
       <SidebarProvider
         {...props}
         open={!collapsed}

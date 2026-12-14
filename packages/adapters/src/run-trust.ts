@@ -127,7 +127,7 @@ export function createRunTrustLoaders(
       if (run.trigger === "routine") return routineTaskInstructions(taskPrompt);
       if (run.trigger === "webhook") {
         const routines = await deps.prisma.routine.findMany({
-          where: { botId: botId, spaceId: run.spaceId, userId: run.userId },
+          where: { botId: botId, spaceId: run.spaceId },
           select: { name: true, prompt: true },
         });
         return inboundRoutinePrompts(taskPrompt, routines).join("\n\n");

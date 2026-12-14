@@ -380,6 +380,57 @@ describe("keyless HTTP web provider", () => {
       results: [],
     });
   });
+
+  it("skips fragment DuckDuckGo hits, SVG/script children inside anchors, userinfo links, and extracts noscript hubs", () => {
+    const ddgHtml = `
+      <div class="result">
+        <a class="result__a" href="#section-only">Jump</a>
+      </div>
+      <div class="result">
+        <a class="result__a" href="https://duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.test%2Fpost">Post</a>
+        <div class="result__snippet">Read more</div>
+      </div>
+    `;
+    expect(parseDuckDuckGoResults(ddgHtml, 5)).toEqual([
+      { title: "Post", url: "https://example.test/post", snippet: "Read more" },
+    ]);
+
+    const hubHtml = `
+      <html>
+        <head><title>Portal</title></head>
+        <body>
+          <a href="#top">Back to top</a>
+          <a href="https://user:pass@example.test/secret">Bad creds link</a>
+          <a href="/docs#intro"><svg><title>Icon</title></svg>Documentation</a>
+          <a href="/docs#second">Documentation duplicate</a>
+          <a href="/pricing" aria-label="Pricing"><svg aria-hidden="true"></svg></a>
+        </body>
+      </html>
+    `;
+    const extracted = extractReadableText(hubHtml, "https://example.test/#main");
+    expect(extracted.title).toBe("Portal");
+    const linksSection = extracted.text.split("\n\nLinks:\n")[1] ?? "";
+    expect(linksSection).toContain("- Documentation: https://example.test/docs");
+    expect(linksSection).toContain("- Pricing: https://example.test/pricing");
+    expect(linksSection).not.toContain("Icon");
+    expect(linksSection).not.toContain("user:pass");
+    expect(linksSection).not.toContain("duplicate");
+
+    const noscriptHubHtml = `
+      <html>
+        <head><title>Empty Portal</title></head>
+        <body>
+          <noscript><p>Enable JS</p></noscript>
+          <a href="/docs" aria-label="Docs"><svg><title>Icon</title></svg></a>
+        </body>
+      </html>
+    `;
+    const noscriptExtracted = extractReadableText(noscriptHubHtml, "https://example.test/");
+    expect(noscriptExtracted).toEqual({
+      title: "Empty Portal",
+      text: "Links:\n- Docs: https://example.test/docs",
+    });
+  });
 });
 
 describe("web tool apply with fake provider", () => {
