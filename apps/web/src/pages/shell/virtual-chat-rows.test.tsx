@@ -205,4 +205,42 @@ describe("VirtualChatRows scroll stability", () => {
     triggerResize(targetRow!, 240);
     expect(scroller.scrollTop).toBe(1_160);
   });
+
+  it("caches initial row height immediately while scrolling so unmounting preserves downstream offsets", () => {
+    const heights = new Map<number, number>();
+    for (let i = 0; i < 45; i++) heights.set(i, 80);
+    const scroller = setupList(heights);
+
+    // Move to 1,400 so rows ~10..27 are mounted and row 8 is unmounted.
+    act(() => {
+      scroller.scrollTop = 1_400;
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    flushFrames();
+    expect(scroller.querySelector('[data-index="8"]')).toBeNull();
+
+    // Give row 8 a 142px height (+62 over the 80px estimate) and scroll up while isScrolling is true.
+    act(() => {
+      heights.set(8, 142);
+      scroller.scrollTop = 1_000;
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    flushFrames();
+    expect(scroller.querySelector('[data-index="8"]')).not.toBeNull();
+
+    // Scroll back down before any ResizeObserver fires so row 8 unmounts again.
+    act(() => {
+      scroller.scrollTop = 1_500;
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    flushFrames();
+    expect(scroller.querySelector('[data-index="8"]')).toBeNull();
+
+    // The first mounted row after row 8 should keep the +62px offset from row 8's 142px height.
+    const firstMounted = scroller.querySelector<HTMLElement>("[data-chat-row]");
+    expect(firstMounted).not.toBeNull();
+    const firstIndex = Number(firstMounted!.dataset.index);
+    expect(firstIndex).toBeGreaterThan(8);
+    expect(firstMounted!.style.marginTop).toBe(`${firstIndex * 88 + 62}px`);
+  });
 });

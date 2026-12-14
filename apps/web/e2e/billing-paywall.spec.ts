@@ -27,11 +27,15 @@ function billingStatus(overrides: Partial<BillingStatus>): BillingStatus {
 }
 
 async function enableBilling(route: Route, path: "me" | "bootstrap") {
-  const response = await route.fetch();
-  const body = (await response.json()) as { json?: Record<string, unknown> };
-  const me = path === "me" ? body.json : (body.json?.me as Record<string, unknown> | undefined);
-  if (me) me.billingEnabled = true;
-  await route.fulfill({ response, json: body });
+  try {
+    const response = await route.fetch();
+    const body = (await response.json()) as { json?: Record<string, unknown> };
+    const me = path === "me" ? body.json : (body.json?.me as Record<string, unknown> | undefined);
+    if (me) me.billingEnabled = true;
+    await route.fulfill({ response, json: body });
+  } catch {
+    return;
+  }
 }
 
 for (const plan of ["model credits", "seat plan"] as const) {

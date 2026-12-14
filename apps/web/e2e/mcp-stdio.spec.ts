@@ -101,7 +101,7 @@ test("adds a stdio MCP server with encrypted environment variables", async ({ pa
   await page.getByRole("tab", { name: "STDIO", exact: true }).click();
   await page.getByLabel("Command").fill("npx");
   await page.getByLabel("Arguments").fill("-y invoices-mcp@1.0.0");
-  await page.getByText("Advanced", { exact: true }).click();
+  await page.getByRole("button", { name: "Advanced", exact: true }).click();
 
   const names = page.getByRole("textbox", { name: "Name", exact: true });
   const values = page.getByLabel("Value", { exact: true });

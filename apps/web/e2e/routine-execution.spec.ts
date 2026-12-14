@@ -320,9 +320,14 @@ test("active routine names survive reload and global Stop keeps all active work 
     .toBe("waiting_input");
   await expect(context).toContainText("Morning verification");
   await expect(context).toContainText("Evening verification");
-  await expect(page.getByRole("button", { name: "Stop all", exact: true })).toBeEnabled();
+  await expect(
+    page.getByTestId("composer-bar").getByRole("button", { name: "Stop all", exact: true }),
+  ).toBeEnabled();
   await captureScreenshot(page, testInfo, "routine-current-names");
-  await page.getByRole("button", { name: "Stop all", exact: true }).click();
+  await page
+    .getByTestId("composer-bar")
+    .getByRole("button", { name: "Stop all", exact: true })
+    .click();
   await expect.poll(async () => (await snapshot()).activeRuns?.length ?? 0).toBe(0);
   await expect(context).toHaveCount(0);
 });

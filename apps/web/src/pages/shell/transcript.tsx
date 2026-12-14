@@ -372,14 +372,14 @@ export const Transcript = memo(function Transcript({
     // Restore after the new page commits, when the header and measured rows
     // have their new geometry. Measuring newly visible rows can change it again.
     let frame: number;
-    let framesLeft = 6;
+    let framesLeft = 12;
     let stableFrames = 0;
     const restore = () => {
       const element = scrollRef.current;
       const row = element?.querySelector(`[data-message-id="${CSS.escape(prependAnchor.id)}"]`);
       if (element && row) {
         const delta = row.getBoundingClientRect().top - prependAnchor.top;
-        if (Math.abs(delta) > 1) {
+        if (Math.abs(delta) > 0.5) {
           element.scrollTop += delta;
           stableFrames = 0;
         } else {

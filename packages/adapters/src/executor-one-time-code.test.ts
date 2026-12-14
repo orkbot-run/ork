@@ -318,11 +318,23 @@ describe("request_secret for a one-time code", () => {
     ]);
   });
 
-  it("shows the code card whatever purpose the bot names", async () => {
+  it("normalizes non-credential purposes to an otp code card", async () => {
     const run = world();
-    await run.attempt([requestCode({ purpose: "api_key" })]);
+    await run.attempt([requestCode({ purpose: "other" })]);
     expect(run.asked[0]!.blocks[0]).toMatchObject({ purpose: "otp" });
   });
+
+  it.each(["api_key", "password"] as const)(
+    "refuses oneTimeCode with purpose %s without creating a card",
+    async (purpose) => {
+      const run = world();
+      const [result] = await run.attempt([requestCode({ purpose })]);
+      expect(result).toMatchObject({
+        error: expect.stringContaining('purpose "otp"'),
+      });
+      expect(run.asked).toEqual([]);
+    },
+  );
 
   it.each([
     ["an HTTP page", { origin: "http://login.example.test" }],

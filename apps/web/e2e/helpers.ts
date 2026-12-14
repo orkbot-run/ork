@@ -129,18 +129,27 @@ export async function openBotPanelTab(page: Page, name: string) {
   const tab = page.getByTestId("bot-settings").getByRole("tab", { name, exact: true });
   const settingsButton = page.getByTestId("bot-panel-settings-button");
   const computerToggle = page.getByTestId("computer-panel-toggle");
-  // A reloaded page restores its saved panel a moment after it draws, so a single pass can
-  // race that restore; the sequence is retried until the tab shows.
-  await expect(async () => {
-    if (name === "Computer") {
+  if (name === "Computer") {
+    await computerToggle.waitFor({ state: "visible", timeout: 20_000 });
+    // Desktop auto-opens the computer rail on load; cycling it ensures
+    // Shell.toggleComputerPanel() runs refreshThread() after test routes are installed.
+    if ((await computerToggle.getAttribute("aria-pressed")) === "true") {
+      await computerToggle.click();
+      await expect(computerToggle).toHaveAttribute("aria-pressed", "false", { timeout: 2_000 });
+    }
+    await expect(async () => {
       if ((await computerToggle.getAttribute("aria-pressed")) !== "true") {
         await computerToggle.click();
       }
       await expect(page.getByTestId("side-panel")).toHaveAttribute("data-panel", "computer", {
         timeout: 2_000,
       });
-      return;
-    }
+    }).toPass({ timeout: 20_000 });
+    return;
+  }
+  // A reloaded page restores its saved panel a moment after it draws, so a single pass can
+  // race that restore; the sequence is retried until the tab shows.
+  await expect(async () => {
     if (!(await tab.isVisible())) {
       if (await settingsButton.isVisible()) {
         await settingsButton.click();

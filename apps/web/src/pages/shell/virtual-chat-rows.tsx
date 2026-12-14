@@ -141,6 +141,24 @@ export function VirtualChatRows<Row>({
     gap,
   });
   virtualizer.shouldAdjustScrollPositionOnItemSizeChange = shouldAdjustScrollOnItemResize;
+  const measureRow = useCallback(
+    (node: HTMLDivElement | null) => {
+      virtualizer.measureElement(node);
+      if (!node?.isConnected) return;
+      const index = virtualizer.indexFromElement(node);
+      if (index < 0 || index >= keys.length) return;
+      const key = keys[index]!;
+      // TanStack Virtual skips synchronous mount measurement while isScrolling is true,
+      // relying on a deferred ResizeObserver rAF. A newly mounted overscan row in normal
+      // flex flow can shift scrollTop and unmount on the next frame before that rAF fires,
+      // oscillating between its real height and its 80px estimate. Cache its first layout
+      // height immediately so unmounting preserves downstream offsets.
+      if (virtualizer.itemSizeCache.has(key)) return;
+      const height = node.offsetHeight;
+      if (height > 0) virtualizer.resizeItem(index, height);
+    },
+    [keys, virtualizer],
+  );
   useLayoutEffect(() => {
     if (!windowed || !scrollControllerRef) return;
     scrollControllerRef.current = {
@@ -188,7 +206,7 @@ export function VirtualChatRows<Row>({
       {mounted.map(({ index, spaceBefore }) => (
         <div
           key={keys[index]}
-          ref={enabled ? virtualizer.measureElement : undefined}
+          ref={enabled ? measureRow : undefined}
           data-index={index}
           data-chat-row={keys[index]}
           className="flex min-w-0 flex-col gap-2"
