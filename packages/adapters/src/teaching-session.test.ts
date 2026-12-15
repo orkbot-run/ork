@@ -6,11 +6,14 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   appendRecordingEvent,
+  appendTeachingInputBatch,
   applyTeachingDesktopInput,
+  collapsePrintableDesktopInputs,
   completeTeachingSession,
   emptyRecording,
   expireTaughtSkillTeaching,
   recordTeachingInputEvent,
+  toTeachRecordingEvent,
 } from "./teaching-session.js";
 
 function skillRow(
@@ -651,5 +654,58 @@ describe("applyTeachingDesktopInput", () => {
       },
       expect.anything(),
     );
+  });
+});
+
+describe("collapsePrintableDesktopInputs", () => {
+  it("merges consecutive single-char keys into one clipboard input while keeping special keys and sensitive input separate", () => {
+    const collapsed = collapsePrintableDesktopInputs([
+      { kind: "key", key: "h" },
+      { kind: "key", key: "i" },
+      { kind: "key", key: "!" },
+      { kind: "key", key: "Enter" },
+      { kind: "key", key: "a", sensitive: true },
+      { kind: "key", key: "b" },
+      { kind: "pointer", x: 10, y: 20, button: "left", type: "click" },
+      { kind: "key", key: "😀" },
+      { kind: "key", key: "x" },
+    ]);
+    expect(collapsed).toEqual([
+      { kind: "clipboard", text: "hi!" },
+      { kind: "key", key: "Enter" },
+      { kind: "key", key: "a", sensitive: true },
+      { kind: "clipboard", text: "b" },
+      { kind: "pointer", x: 10, y: 20, button: "left", type: "click" },
+      { kind: "clipboard", text: "😀x" },
+    ]);
+  });
+});
+
+describe("appendTeachingInputBatch", () => {
+  it("persists multiple sanitized events in one transaction and stops on stale or expired state", async () => {
+    const { deps, current, tx } = recordingDeps(skillRow());
+    const result = await appendTeachingInputBatch(deps as never, "skill-1", [
+      toTeachRecordingEvent({ kind: "key", key: "o" }, "2026-01-01T00:00:00.000Z"),
+      toTeachRecordingEvent({ kind: "key", key: "k" }, "2026-01-01T00:00:00.010Z"),
+      toTeachRecordingEvent(
+        { kind: "clipboard", text: "secret", sensitive: true },
+        "2026-01-01T00:00:00.020Z",
+      ),
+    ]);
+    expect(result).toBe("recorded");
+    expect(deps.prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx.taughtSkill.update).toHaveBeenCalledTimes(1);
+    expect(current().recording.events).toEqual([
+      { at: "2026-01-01T00:00:00.000Z", kind: "key", key: "o" },
+      { at: "2026-01-01T00:00:00.010Z", kind: "key", key: "k" },
+      { at: "2026-01-01T00:00:00.020Z", kind: "clipboard", sensitive: true },
+    ]);
+
+    const staleDeps = recordingDeps(skillRow({ status: "draft" }));
+    expect(
+      await appendTeachingInputBatch(staleDeps.deps as never, "skill-1", [
+        toTeachRecordingEvent({ kind: "key", key: "a" }),
+      ]),
+    ).toBe("stale");
   });
 });

@@ -5,6 +5,7 @@ import { createHash, generateKeyPairSync, X509Certificate } from "node:crypto";
 import { EventEmitter, once } from "node:events";
 import type { IncomingMessage } from "node:http";
 import { Agent, createServer, request } from "node:http";
+import type { Duplex } from "node:stream";
 import type { TLSSocket } from "node:tls";
 import { connect } from "node:tls";
 import { createInstallationTlsIdentity, installationTlsName } from "@orkbot/auth/installation-tls";
@@ -13,7 +14,7 @@ import {
   installationTransportIdentitySchema,
 } from "@orkbot/contracts";
 import { afterEach, describe, expect, it } from "vitest";
-import { createWebSocketStream, WebSocket } from "ws";
+import { createWebSocketStream, WebSocket, WebSocketServer } from "ws";
 import { InstallationTransport } from "./installation-transport.js";
 
 const cleanup: Array<() => void | Promise<void>> = [];
@@ -21,7 +22,13 @@ afterEach(async () => {
   for (const close of cleanup.splice(0).reverse()) await close();
 });
 
-async function fixture(options: { unavailable?: boolean; bindingVersion?: number } = {}) {
+async function fixture(
+  options: {
+    unavailable?: boolean;
+    bindingVersion?: number;
+    upgrade?: (req: IncomingMessage, socket: Duplex, head: Buffer) => void;
+  } = {},
+) {
   const keys = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const fingerprint = createHash("sha256")
     .update(keys.publicKey.export({ format: "der", type: "spki" }))
@@ -47,6 +54,7 @@ async function fixture(options: { unavailable?: boolean; bindingVersion?: number
       if (options.unavailable) throw new Error("not paired");
       return { ...identity, bindingVersion: options.bindingVersion ?? identity.bindingVersion };
     },
+    ...(options.upgrade ? { upgrade: options.upgrade } : {}),
     listener: async (req, res) => {
       res.once("close", () => events.emit("responseClosed"));
       const call = {
@@ -437,5 +445,175 @@ describe("installation transport", () => {
     });
     expect(response.statusCode).toBe(404);
     response.resume();
+  });
+
+  it("destroys inner HTTP upgrades when no upgrade handler is configured", async () => {
+    const f = await fixture();
+    const socket = await channel(f);
+    await once(socket, "secureConnect", { signal: AbortSignal.timeout(5000) });
+    const innerWs = new WebSocket("ws://server.example/api/computer/stream?botId=bot-1", {
+      createConnection: () => socket,
+      origin: "orkbot://",
+    });
+    const closed = new Promise<void>((resolve) => innerWs.once("close", () => resolve()));
+    innerWs.on("error", () => undefined);
+    await closed;
+  });
+
+  it("upgrades inner WebSockets over TLS 1.3, strips forwarding headers, and closes on transport shutdown", async () => {
+    const wss = new WebSocketServer({ noServer: true });
+    cleanup.push(() => {
+      wss.close();
+    });
+    const seenHeaders: Array<IncomingMessage["headers"]> = [];
+    const options: {
+      bindingVersion: number;
+      upgrade: (req: IncomingMessage, socket: Duplex, head: Buffer) => void;
+    } = {
+      bindingVersion: 1,
+      upgrade: (req, socket, head) => {
+        seenHeaders.push({ ...req.headers });
+        wss.handleUpgrade(req, socket, head, (ws) => {
+          ws.on("message", (data, isBinary) => {
+            ws.send(data, { binary: isBinary });
+          });
+        });
+      },
+    };
+    const f = await fixture(options);
+    const socket = await channel(f);
+    await once(socket, "secureConnect", { signal: AbortSignal.timeout(5000) });
+    const innerWs = new WebSocket("ws://server.example/api/computer/stream?botId=bot-1", {
+      createConnection: () => socket,
+      origin: "orkbot://",
+      headers: {
+        authorization: "Bearer test-product-token",
+        forwarded: "for=127.0.0.1",
+        "x-forwarded-for": "127.0.0.1",
+        "x-forwarded-host": "evil.example",
+        "x-real-ip": "127.0.0.1",
+      },
+    });
+    cleanup.push(() => {
+      innerWs.terminate();
+    });
+    await once(innerWs, "open", { signal: AbortSignal.timeout(5000) });
+    expect(seenHeaders).toHaveLength(1);
+    expect(seenHeaders[0]).not.toHaveProperty("forwarded");
+    expect(seenHeaders[0]).not.toHaveProperty("x-forwarded-for");
+    expect(seenHeaders[0]).not.toHaveProperty("x-forwarded-host");
+    expect(seenHeaders[0]).not.toHaveProperty("x-real-ip");
+    expect(seenHeaders[0]?.authorization).toBe("Bearer test-product-token");
+
+    innerWs.send("hello-ws");
+    const [textMsg, textBinary] = await once(innerWs, "message", {
+      signal: AbortSignal.timeout(5000),
+    });
+    expect(textBinary).toBe(false);
+    expect(textMsg.toString()).toBe("hello-ws");
+
+    const largeBinary = Buffer.alloc(128 * 1024, 0xab);
+    innerWs.send(largeBinary);
+    const [binMsg, isBin] = await once(innerWs, "message", { signal: AbortSignal.timeout(5000) });
+    expect(isBin).toBe(true);
+    expect(Buffer.compare(binMsg as Buffer, largeBinary)).toBe(0);
+
+    const closed = once(innerWs, "close", { signal: AbortSignal.timeout(5000) });
+    f.adapter.close();
+    await closed;
+  });
+
+  it("rejects inner upgrades with bad host, scheme-relative path, sequential channel, or stale binding", async () => {
+    const wss = new WebSocketServer({ noServer: true });
+    const upgrades: string[] = [];
+    cleanup.push(() => {
+      wss.close();
+    });
+    const opts: {
+      bindingVersion: number;
+      upgrade: (req: IncomingMessage, socket: Duplex, head: Buffer) => void;
+    } = {
+      bindingVersion: 1,
+      upgrade: (req, socket, head) => {
+        upgrades.push(req.url ?? "");
+        wss.handleUpgrade(req, socket, head, () => undefined);
+      },
+    };
+    const f = await fixture(opts);
+
+    // 1. Bad Host
+    {
+      const socket = await channel(f);
+      await once(socket, "secureConnect", { signal: AbortSignal.timeout(2000) });
+      const ws = new WebSocket("ws://evil.example/api/computer/stream", {
+        createConnection: () => socket,
+      });
+      ws.on("error", () => undefined);
+      const [req, response] = await once(ws, "unexpected-response", {
+        signal: AbortSignal.timeout(2000),
+      });
+      expect(response.statusCode).toBe(421);
+      response.destroy();
+      req.destroy();
+    }
+
+    // 2. Scheme-relative path //evil
+    {
+      const socket = await channel(f);
+      await once(socket, "secureConnect", { signal: AbortSignal.timeout(2000) });
+      let received = "";
+      socket.on("data", (chunk: Buffer) => {
+        received += chunk.toString("utf8");
+      });
+      const rawEnded = new Promise<void>((resolve) => {
+        socket.once("end", () => resolve());
+        socket.once("close", () => resolve());
+      });
+      socket.write(
+        "GET //evil.example/stream HTTP/1.1\r\nHost: server.example\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n",
+      );
+      await Promise.race([
+        rawEnded,
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error(`timeout-path:${JSON.stringify(received)}`)), 2000),
+        ),
+      ]);
+      expect(received).toContain("HTTP/1.1 421");
+      socket.destroy();
+    }
+
+    // 3. Pooled sequential-v1 channel cannot upgrade
+    {
+      const socket = await channel(f, { reuse: true });
+      await once(socket, "secureConnect", { signal: AbortSignal.timeout(2000) });
+      const ws = new WebSocket("ws://server.example/api/computer/stream", {
+        createConnection: () => socket,
+      });
+      ws.on("error", () => undefined);
+      const [req, response] = await once(ws, "unexpected-response", {
+        signal: AbortSignal.timeout(2000),
+      });
+      expect(response.statusCode).toBe(421);
+      response.destroy();
+      req.destroy();
+    }
+
+    // 4. Stale binding version cannot upgrade
+    {
+      const socket = await channel(f);
+      await once(socket, "secureConnect", { signal: AbortSignal.timeout(2000) });
+      opts.bindingVersion = 2;
+      const ws = new WebSocket("ws://server.example/api/computer/stream", {
+        createConnection: () => socket,
+      });
+      const closed = new Promise<void>((resolve) => ws.once("close", () => resolve()));
+      ws.on("error", () => undefined);
+      await Promise.race([
+        closed,
+        new Promise((_, reject) => setTimeout(() => reject(new Error("timeout-binding")), 2000)),
+      ]);
+    }
+
+    expect(upgrades).toHaveLength(0);
   });
 });

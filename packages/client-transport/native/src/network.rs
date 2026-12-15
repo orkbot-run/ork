@@ -15,19 +15,21 @@ use rustls::pki_types::ServerName;
 use rustls::ClientConfig;
 use rustls_platform_verifier::BuilderVerifierExt;
 use serde::Deserialize;
-use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::net::TcpStream;
 use tokio::task::AbortHandle;
 use tokio_rustls::TlsConnector;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::http::{HeaderName, HeaderValue, Uri};
 use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
-use tokio_tungstenite::tungstenite::{http::HeaderValue, Message};
+use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{client_async_with_config, MaybeTlsStream, WebSocketStream};
 use tokio_util::sync::CancellationToken;
 use url::Url;
 
 use crate::{
-    HttpRequest, HttpResponseHead, InstallationHttp, TransportError, BUFFER_LIMIT, MAX_CHUNK,
+    client_config, verify_peer, HttpHeader, HttpRequest, HttpResponseHead, InstallationHttp,
+    InstallationWebSocket, TransportError, BUFFER_LIMIT, MAX_CHUNK,
 };
 
 #[derive(Deserialize)]
@@ -253,13 +255,11 @@ impl InstallationConnection {
             .clone()
             .ok_or(TransportError::NotStarted)
     }
-    async fn connect(&self) -> Result<Socket, TransportError> {
-        let mut socket = socket(
-            &self.address,
-            self.relay_ticket.as_deref(),
-            self.allow_reuse.load(Ordering::SeqCst),
-        )
-        .await?;
+    async fn connect_outer(
+        &self,
+        allow_reuse: bool,
+    ) -> Result<(Socket, Vec<u8>, String, bool), TransportError> {
+        let mut socket = socket(&self.address, self.relay_ticket.as_deref(), allow_reuse).await?;
         let message = socket
             .next()
             .await
@@ -273,7 +273,7 @@ impl InstallationConnection {
         }
         let identity: Identity =
             serde_json::from_str(&text).map_err(|_| TransportError::InvalidIdentity)?;
-        let reusable = self.allow_reuse.load(Ordering::SeqCst)
+        let reusable = allow_reuse
             && self.relay_ticket.is_none()
             && identity.protocol == "ork-installation-tls-sequential-v1";
         if !(identity.protocol == "ork-installation-tls-v1" || reusable)
@@ -295,6 +295,13 @@ impl InstallationConnection {
         if logical_origin.len() > 2048 {
             return Err(TransportError::InvalidIdentity);
         }
+        Ok((socket, certificate, logical_origin, reusable))
+    }
+
+    async fn connect(&self) -> Result<Socket, TransportError> {
+        let (socket, certificate, logical_origin, reusable) = self
+            .connect_outer(self.allow_reuse.load(Ordering::SeqCst))
+            .await?;
         let operation =
             InstallationHttp::new(certificate, self.fingerprint.clone(), logical_origin)?;
         if reusable {
@@ -306,6 +313,239 @@ impl InstallationConnection {
         }
         *self.inner.lock().map_err(|_| TransportError::Closed)? = Some(operation);
         Ok(socket)
+    }
+}
+
+fn validate_ws_request(
+    path: &str,
+    headers: &[HttpHeader],
+) -> Result<Vec<(HeaderName, HeaderValue)>, TransportError> {
+    if path.len() > 16 * 1024
+        || !path.starts_with('/')
+        || path.starts_with("//")
+        || path.bytes().any(|b| b <= b' ' || b == 0x7f)
+        || headers.len() > 64
+        || headers
+            .iter()
+            .map(|h| h.name.len() + h.value.len())
+            .sum::<usize>()
+            > 32 * 1024
+    {
+        return Err(TransportError::InvalidRequest);
+    }
+    let uri = path
+        .parse::<Uri>()
+        .map_err(|_| TransportError::InvalidRequest)?;
+    if uri.scheme().is_some() || uri.authority().is_some() {
+        return Err(TransportError::InvalidRequest);
+    }
+    let mut validated = Vec::with_capacity(headers.len());
+    for header in headers {
+        let name = HeaderName::from_bytes(header.name.as_bytes())
+            .map_err(|_| TransportError::InvalidRequest)?;
+        let lower = name.as_str();
+        if matches!(
+            lower,
+            "host"
+                | "origin"
+                | "connection"
+                | "upgrade"
+                | "content-length"
+                | "transfer-encoding"
+                | "proxy-authorization"
+                | "proxy-authenticate"
+                | "proxy-connection"
+                | "te"
+                | "trailer"
+                | "keep-alive"
+                | "accept-encoding"
+                | "forwarded"
+                | "x-real-ip"
+        ) || lower.starts_with("sec-websocket-")
+            || lower.starts_with("x-forwarded-")
+        {
+            return Err(TransportError::InvalidRequest);
+        }
+        let value =
+            HeaderValue::from_str(&header.value).map_err(|_| TransportError::InvalidRequest)?;
+        validated.push((name, value));
+    }
+    Ok(validated)
+}
+
+impl InstallationConnection {
+    /// Open a dedicated inner WebSocket inside the pinned TLS 1.3 installation tunnel.
+    pub async fn open_websocket(
+        self: &Arc<Self>,
+        path: String,
+        headers: Vec<HttpHeader>,
+    ) -> Result<InstallationWebSocket, TransportError> {
+        if self.canceled.is_cancelled() {
+            return Err(TransportError::Canceled);
+        }
+        let validated_headers = validate_ws_request(&path, &headers)?;
+        if self.started.swap(true, Ordering::SeqCst) {
+            return Err(TransportError::AlreadyStarted);
+        }
+        self.requests.fetch_add(1, Ordering::SeqCst);
+        let connected = tokio::select! {
+            biased;
+            _ = self.canceled.cancelled() => Err(TransportError::Canceled),
+            result = tokio::time::timeout(Duration::from_secs(8), self.connect_outer(false)) =>
+                result.map_err(|_| TransportError::NetworkRefused).and_then(|result| result),
+        };
+        let (socket, certificate, logical_origin, _) = match connected {
+            Ok(parts) => parts,
+            Err(error) => {
+                self.cancel();
+                return Err(error);
+            }
+        };
+        let url = match Url::parse(&logical_origin) {
+            Ok(url)
+                if url.origin().ascii_serialization() == logical_origin
+                    && url.username().is_empty()
+                    && url.password().is_none()
+                    && url.query().is_none()
+                    && url.fragment().is_none() =>
+            {
+                url
+            }
+            _ => {
+                self.cancel();
+                return Err(TransportError::InvalidIdentity);
+            }
+        };
+        let authority: String = url[url::Position::BeforeHost..url::Position::AfterPort].into();
+        let (tls_config, server_name) = match client_config(certificate, &self.fingerprint) {
+            Ok(cfg) => cfg,
+            Err(error) => {
+                self.cancel();
+                return Err(error);
+            }
+        };
+        let (inside, outside) = tokio::io::duplex(BUFFER_LIMIT);
+        let (mut pump_read, mut pump_write) = tokio::io::split(outside);
+        let (writer, mut reader) = socket.split();
+        let writer = Arc::new(tokio::sync::Mutex::new(writer));
+        let outgoing_writer = writer.clone();
+        let out_handle = tokio::spawn(async move {
+            let mut buffer = vec![0u8; BUFFER_LIMIT];
+            while let Ok(count) = pump_read.read(&mut buffer).await {
+                if count == 0
+                    || outgoing_writer
+                        .lock()
+                        .await
+                        .send(Message::Binary(buffer[..count].to_vec().into()))
+                        .await
+                        .is_err()
+                {
+                    break;
+                }
+            }
+            let _ = outgoing_writer.lock().await.close().await;
+        })
+        .abort_handle();
+        let in_handle = tokio::spawn(async move {
+            while let Some(Ok(message)) = reader.next().await {
+                match message {
+                    Message::Binary(bytes) => {
+                        if bytes.len() > MAX_CHUNK || pump_write.write_all(&bytes).await.is_err() {
+                            break;
+                        }
+                    }
+                    Message::Ping(bytes) => {
+                        if writer
+                            .lock()
+                            .await
+                            .send(Message::Pong(bytes))
+                            .await
+                            .is_err()
+                        {
+                            break;
+                        }
+                    }
+                    Message::Pong(_) => {}
+                    _ => break,
+                }
+            }
+            let _ = pump_write.shutdown().await;
+        })
+        .abort_handle();
+        self.register(out_handle.clone());
+        self.register(in_handle.clone());
+
+        let connector = TlsConnector::from(tls_config);
+        let tls_result = tokio::select! {
+            biased;
+            _ = self.canceled.cancelled() => Err(TransportError::Canceled),
+            result = tokio::time::timeout(
+                Duration::from_secs(8),
+                connector.connect_with(server_name, inside, |conn| {
+                    conn.set_buffer_limit(Some(BUFFER_LIMIT));
+                }),
+            ) => match result {
+                Ok(Ok(stream)) => Ok(stream),
+                _ => Err(TransportError::TlsRefused),
+            },
+        };
+        let tls_stream = match tls_result {
+            Ok(stream) => match verify_peer(stream.get_ref().1, &self.fingerprint) {
+                Ok(()) => stream,
+                Err(error) => {
+                    self.cancel();
+                    return Err(error);
+                }
+            },
+            Err(error) => {
+                self.cancel();
+                return Err(error);
+            }
+        };
+
+        let ws_uri = format!("ws://{authority}{path}");
+        let mut request = match ws_uri.into_client_request() {
+            Ok(req) => req,
+            Err(_) => {
+                self.cancel();
+                return Err(TransportError::InvalidRequest);
+            }
+        };
+        request
+            .headers_mut()
+            .insert("origin", HeaderValue::from_static("orkbot://"));
+        for (name, value) in validated_headers {
+            request.headers_mut().append(name, value);
+        }
+        let ws_config = WebSocketConfig::default()
+            .read_buffer_size(BUFFER_LIMIT)
+            .write_buffer_size(0)
+            .max_write_buffer_size(MAX_CHUNK)
+            .max_frame_size(Some(4 * 1024 * 1024))
+            .max_message_size(Some(8 * 1024 * 1024));
+        let upgraded = tokio::select! {
+            biased;
+            _ = self.canceled.cancelled() => Err(TransportError::Canceled),
+            result = tokio::time::timeout(
+                Duration::from_secs(8),
+                client_async_with_config(request, tls_stream, Some(ws_config)),
+            ) => match result {
+                Ok(Ok((ws_stream, _))) => Ok(ws_stream),
+                _ => Err(TransportError::HttpRefused),
+            },
+        };
+        match upgraded {
+            Ok(ws_stream) => Ok(InstallationWebSocket::new(
+                Arc::clone(self),
+                ws_stream,
+                self.canceled.child_token(),
+                vec![out_handle, in_handle],
+            )),
+            Err(error) => {
+                self.cancel();
+                Err(error)
+            }
+        }
     }
 }
 

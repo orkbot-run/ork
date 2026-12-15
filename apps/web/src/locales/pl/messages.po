@@ -3710,6 +3710,10 @@ msgstr "Szkic umiejętności"
 msgid "Drag, drop, or paste an image"
 msgstr "Przeciągnij, upuść lub wklej obraz"
 
+#: src/pages/Shell.tsx
+msgid "Drop images or files to attach"
+msgstr "Upuść obrazy lub pliki, aby załączyć"
+
 #: src/pages/BotContextMenu.tsx
 msgid "Duplicate"
 msgstr "Duplikuj"

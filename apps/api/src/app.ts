@@ -200,6 +200,7 @@ import {
   TEAM_CHAT_STARTUP_SHUTDOWN_MS,
   TeamChatStartupRetries,
 } from "#modules/bots/team-chat-startup";
+import { ComputerStreamHub } from "#modules/computers/computer-stream";
 import { homeRetentionSweep } from "#modules/computers/home-retention";
 import { mountLocalComputerHost } from "#modules/computers/local-settings";
 import { mountScreenTarget } from "#modules/computers/screen-proxy";
@@ -1005,7 +1006,9 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     : undefined;
   serverUpdates?.start();
 
+  let computerStreamHub: ComputerStreamHub | undefined;
   const router = createRouter({
+    flushTeachingStream: (skillId) => computerStreamHub?.flushSkill(skillId) ?? Promise.resolve(),
     workspaceAuthority,
     serverAI,
     serverAIOAuth,
@@ -1291,6 +1294,18 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     );
   };
   const sessionActor = async (request: Request) => (await requestSession(request))?.actor ?? null;
+  computerStreamHub = new ComputerStreamHub({
+    prisma,
+    events,
+    jobs,
+    sandbox,
+    requestSession: async (request) => {
+      const session = await requestSession(request);
+      return session ? { actor: session.actor, central: session.central } : null;
+    },
+    workspaceAuthority,
+    trustedOrigin: (origin) => isTrustedOrigin(origin, env),
+  });
   app.use("/api/*", async (c, next) => {
     const session = await requestSession(c.req.raw);
     if (!session?.central) return next();
@@ -1886,6 +1901,13 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
         origin: env.webOrigin,
         identity: () => installation.transportIdentity(),
         listener: installationHttpListener(env.webOrigin, app.fetch),
+        upgrade: (request, socket, head) => {
+          if (computerStreamHub?.accepts(request)) {
+            computerStreamHub.handleUpgrade(request, socket, head);
+          } else {
+            socket.destroy();
+          }
+        },
       })
     : undefined;
   const stopInstallationRelay =
@@ -1912,20 +1934,20 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     runtime,
     awaitIdle: inMemoryJobs ? () => inMemoryJobs.awaitIdle() : undefined,
     backgroundFailures: inMemoryJobs ? () => inMemoryJobs.failureCounts() : undefined,
-    handleUpgrade:
-      installationTransport || userDeviceHub
-        ? (request, socket, head) => {
-            if (installationTransport?.accepts(request))
-              installationTransport.handleUpgrade(request, socket, head);
-            else if (userDeviceHub) userDeviceHub.handleUpgrade(request, socket, head);
-            else socket.destroy();
-          }
-        : undefined,
+    handleUpgrade: (request, socket, head) => {
+      if (installationTransport?.accepts(request))
+        installationTransport.handleUpgrade(request, socket, head);
+      else if (computerStreamHub?.accepts(request))
+        computerStreamHub.handleUpgrade(request, socket, head);
+      else if (userDeviceHub) userDeviceHub.handleUpgrade(request, socket, head);
+      else socket.destroy();
+    },
     stop: async () => {
       // Handlers still running would otherwise query the pool after it ends.
       const requestsSettled = settleWithTimeout(inFlight.settled(), REQUEST_DRAIN_MS);
       // Signal shutdown before disposing authority watches, which also abort their signals.
       shutdown.abort();
+      await computerStreamHub?.close();
       installationTransport?.close();
       await stopInstallationRelay?.();
       await stopServerClaim?.();

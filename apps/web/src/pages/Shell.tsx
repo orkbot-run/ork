@@ -50,6 +50,7 @@ import { CallCard, CallReturnBar } from "../components/call/CallCard";
 import { IncomingCall } from "../components/call/IncomingCall";
 import { PageLoading } from "../components/PageLoading";
 import { PageViewHost } from "../components/pages/PageViewHost";
+import { flushTeachComputerInput } from "../components/teach/teach-computer-input-chain";
 import type { ArtifactTarget } from "../lib/artifact-open";
 import { authClient } from "../lib/auth";
 import { peekBootstrapSeed } from "../lib/bootstrap";
@@ -68,6 +69,7 @@ import { computersAreUnavailable } from "../lib/computer-sandbox";
 import { desktopBridge } from "../lib/desktop";
 import { hasOpenDialog } from "../lib/has-open-dialog";
 import { PagesProvider, usePagesForChat } from "../lib/pages";
+import { extractDroppedFiles, isFileDrag } from "../lib/pending-attachments";
 import { markAfterPaint, markOnce } from "../lib/performance";
 import { usePreloadRecoveryState } from "../lib/preload-recovery";
 import { lastChatKey, lastChatOf, queryClient, spaceQueries, spaceSeedKey } from "../lib/query";
@@ -75,7 +77,6 @@ import type { Panel } from "../lib/right-panel-state";
 import { rightPanelStorageKey } from "../lib/right-panel-state";
 import { createSpaceRpc, selectedSpaceId, selectSpace } from "../lib/rpc";
 import { useSpaceEpoch } from "../lib/space-switch";
-
 import { getToolActivityEnabled, subscribeToolActivity } from "../lib/tool-activity-preference";
 import type { AppearancePreference } from "../lib/ui-appearance";
 import { getUiAppearancePreference, setUiAppearance } from "../lib/ui-appearance";
@@ -356,6 +357,27 @@ function SpaceShell() {
   const [findOpen, setFindOpen] = useState(false);
   const findInputRef = useRef<HTMLInputElement>(null);
   const chatColumnRef = useRef<HTMLDivElement>(null);
+  const chatDragDepth = useRef(0);
+  const [chatDraggingFiles, setChatDraggingFiles] = useState(false);
+  useEffect(() => {
+    const preventFileNavigation = (event: globalThis.DragEvent) => {
+      if (isFileDrag(event.dataTransfer)) event.preventDefault();
+    };
+    const resetDrag = () => {
+      chatDragDepth.current = 0;
+      setChatDraggingFiles(false);
+    };
+    window.addEventListener("dragover", preventFileNavigation);
+    window.addEventListener("drop", resetDrag, true);
+    window.addEventListener("drop", preventFileNavigation);
+    window.addEventListener("dragend", resetDrag);
+    return () => {
+      window.removeEventListener("dragover", preventFileNavigation);
+      window.removeEventListener("drop", resetDrag, true);
+      window.removeEventListener("drop", preventFileNavigation);
+      window.removeEventListener("dragend", resetDrag);
+    };
+  }, []);
   // Matches belong to the chat they were found in.
   useEffect(() => setFindOpen(false), [botId, groupId]);
   useShellShortcuts({
@@ -958,6 +980,7 @@ function SpaceShell() {
     if (!recording) return;
     setTeachBusy(true);
     try {
+      await flushTeachComputerInput(id);
       await rpc.skills.stop({ skillId: recording.id });
       await refreshThreadRef.current(id);
       setComputerOpen(false);
@@ -1275,8 +1298,47 @@ function SpaceShell() {
       <main
         aria-hidden={mobileSidebarOpen || undefined}
         inert={mobileSidebarOpen}
-        className="isolate flex min-w-0 flex-1 flex-col bg-background"
+        onDragEnter={(event) => {
+          const canDrop = Boolean((active || activeGroup) && !recordingSkill);
+          if (!canDrop || !isFileDrag(event.dataTransfer)) return;
+          event.preventDefault();
+          chatDragDepth.current += 1;
+          setChatDraggingFiles(true);
+        }}
+        onDragOver={(event) => {
+          const canDrop = Boolean((active || activeGroup) && !recordingSkill);
+          if (!canDrop || !isFileDrag(event.dataTransfer)) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "copy";
+          setChatDraggingFiles(true);
+        }}
+        onDragLeave={(event) => {
+          const canDrop = Boolean((active || activeGroup) && !recordingSkill);
+          if (!canDrop || !isFileDrag(event.dataTransfer)) return;
+          chatDragDepth.current = Math.max(0, chatDragDepth.current - 1);
+          if (chatDragDepth.current === 0) setChatDraggingFiles(false);
+        }}
+        onDrop={(event) => {
+          chatDragDepth.current = 0;
+          setChatDraggingFiles(false);
+          const canDrop = Boolean((active || activeGroup) && !recordingSkill);
+          if (event.defaultPrevented || !canDrop || !isFileDrag(event.dataTransfer)) return;
+          event.preventDefault();
+          const files = extractDroppedFiles(event.dataTransfer);
+          if (files.length > 0) composer.onAttachmentPick(files);
+        }}
+        className="relative isolate flex min-w-0 flex-1 flex-col bg-background"
       >
+        {chatDraggingFiles && (active || activeGroup) && !recordingSkill ? (
+          <div
+            data-testid="chat-drop-overlay"
+            className="pointer-events-none absolute inset-3 z-40 flex items-center justify-center rounded-2xl border-2 border-dashed border-ring bg-background/85 backdrop-blur-xs"
+          >
+            <span className="text-sm font-medium text-foreground">
+              <Trans>Drop images or files to attach</Trans>
+            </span>
+          </div>
+        ) : null}
         {/* Inside main so the composer and its menus stay above it. */}
         {!mobileSidebarOpen ? (
           <div

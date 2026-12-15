@@ -404,6 +404,7 @@ export function createRouterContext(deps: RouterDeps) {
     sandbox: deps.sandbox,
     home: deps.home,
     dataDir: deps.dataDir,
+    flushTeachingStream: deps.flushTeachingStream,
   });
   const agentSkills = createAgentSkillsService(deps.prisma);
 

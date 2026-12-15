@@ -3,7 +3,7 @@
 // Inherited teaching gestures are retained. Native HTTP input scoping follows LICENSE.md.
 
 import { t } from "@lingui/core/macro";
-import type { RpcInput, RpcOutput, TaughtSkill } from "@orkbot/contracts";
+import type { ComputerStreamInputEvent, RpcInput, RpcOutput, TaughtSkill } from "@orkbot/contracts";
 import {
   computerInputForDomKey,
   DEFAULT_COMPUTER_SCREEN,
@@ -12,7 +12,16 @@ import {
 } from "@orkbot/core";
 import { useEffect, useRef } from "react";
 import { rpc } from "../../lib/rpc";
-import { enqueueTeachComputerInput } from "./teach-computer-input-chain";
+import {
+  enqueueTeachComputerInput,
+  getComputerStreamInput,
+  registerTeachInputFlusher,
+} from "./teach-computer-input-chain";
+
+function toRpcInput(botId: string, event: ComputerStreamInputEvent): RpcInput<"computer/input"> {
+  const { kind, ...payload } = event;
+  return { botId, kind, payload };
+}
 
 export function TeachCaptureOverlay({
   botId,
@@ -22,6 +31,7 @@ export function TeachCaptureOverlay({
   screenHeight,
   live = false,
   send = rpc.computer.input,
+  useStream,
   onInputError,
 }: {
   botId: string;
@@ -31,11 +41,13 @@ export function TeachCaptureOverlay({
   screenHeight?: number;
   live?: boolean;
   send?: (input: RpcInput<"computer/input">) => Promise<RpcOutput<"computer/input">>;
+  useStream?: boolean;
   onInputError?: (error: unknown) => void;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const width = screenWidth ?? DEFAULT_COMPUTER_SCREEN.width;
   const height = screenHeight ?? DEFAULT_COMPUTER_SCREEN.height;
+  const streamAllowed = useStream ?? send === rpc.computer.input;
 
   useEffect(() => {
     if (!enabled || (!live && !skill) || (skill && skill.status !== "recording")) return;
@@ -45,12 +57,31 @@ export function TeachCaptureOverlay({
     let active = true;
     if (live) target.focus({ preventScroll: true });
 
-    function enqueueInput(task: () => Promise<void>) {
-      void enqueueTeachComputerInput(botId, async () => {
+    function enqueueInput(task: () => Promise<void>): Promise<void> {
+      const queued = enqueueTeachComputerInput(botId, async () => {
         if (active) await task();
-      }).catch((error) => {
+      });
+      void queued.catch((error) => {
         if (active) onInputError?.(error);
       });
+      return queued;
+    }
+
+    async function dispatchInputs(events: ComputerStreamInputEvent[]) {
+      if (events.length === 0) return;
+      const stream = streamAllowed ? getComputerStreamInput(botId) : undefined;
+      if (stream) {
+        try {
+          await stream.sendInputs(events);
+          return;
+        } catch {
+          // Fall back to the HTTP RPC channel if the stream closed mid-flight.
+        }
+      }
+      for (const event of events) {
+        if (!active) return;
+        await send(toRpcInput(botId, event));
+      }
     }
 
     function pointerAt(event: MouseEvent) {
@@ -66,19 +97,15 @@ export function TeachCaptureOverlay({
       y: number,
       button: "left" | "right" = "left",
     ) {
-      await send({
-        botId,
-        kind: "pointer",
-        payload: { x, y, button, type },
-      });
+      await dispatchInputs([{ kind: "pointer", x, y, button, type }]);
     }
 
     async function sendKey(key: string) {
-      await send({ botId, kind: "key", payload: { key } });
+      await dispatchInputs([{ kind: "key", key }]);
     }
 
     async function sendClipboard(text: string) {
-      await send({ botId, kind: "clipboard", payload: { text } });
+      await dispatchInputs([{ kind: "clipboard", text }]);
     }
 
     async function sendScroll(
@@ -87,10 +114,46 @@ export function TeachCaptureOverlay({
       x: number,
       y: number,
     ) {
-      await send({
-        botId,
-        kind: "scroll",
-        payload: { direction, amount, x, y },
+      await dispatchInputs([{ kind: "scroll", direction, amount, x, y }]);
+    }
+
+    // First printable key dispatches immediately; additional keys typed while an RPC/WS send
+    // is in flight buffer here and flush together on completion or before any non-text action.
+    let pendingKeys: string[] = [];
+    let keyInFlight = false;
+
+    function buildKeyInputs(keys: string[]): ComputerStreamInputEvent[] {
+      if (keys.length === 0) return [];
+      if (!live) {
+        return keys.map((key) => ({ kind: "key", key }));
+      }
+      if (keys.length === 1) {
+        return [{ kind: "key", key: keys[0]! }];
+      }
+      return [{ kind: "clipboard", text: keys.join("") }];
+    }
+
+    function flushPendingKeys(): Promise<void> {
+      if (!active || pendingKeys.length === 0) return Promise.resolve();
+      const batch = pendingKeys;
+      pendingKeys = [];
+      const inputs = buildKeyInputs(batch);
+      return enqueueInput(() => dispatchInputs(inputs));
+    }
+
+    function pumpKeys() {
+      if (!active || keyInFlight || pendingKeys.length === 0) return;
+      const batch = pendingKeys;
+      pendingKeys = [];
+      const inputs = buildKeyInputs(batch);
+      keyInFlight = true;
+      void enqueueInput(async () => {
+        try {
+          await dispatchInputs(inputs);
+        } finally {
+          keyInFlight = false;
+          pumpKeys();
+        }
       });
     }
 
@@ -103,7 +166,8 @@ export function TeachCaptureOverlay({
       event.preventDefault();
       target.setPointerCapture(event.pointerId);
       const { x, y } = pointerAt(event);
-      enqueueInput(() => sendPointer("down", x, y, buttonFor(event)));
+      void flushPendingKeys();
+      void enqueueInput(() => sendPointer("down", x, y, buttonFor(event)));
     }
 
     // Each input is one request, one recording write and one sandbox action, so a raw pointer
@@ -144,8 +208,13 @@ export function TeachCaptureOverlay({
       pendingMove = null;
       // The final position has to reach the sandbox before the release; dropped intermediate
       // moves are fine, a release at a stale position is not.
-      if (dragged) enqueueInput(() => sendPointer("move", x, y, button));
-      enqueueInput(() => sendPointer("up", x, y, button));
+      if (dragged) {
+        void flushPendingKeys();
+        void enqueueInput(() => sendPointer("move", x, y, button));
+      } else {
+        void flushPendingKeys();
+      }
+      void enqueueInput(() => sendPointer("up", x, y, button));
     }
 
     function onWheel(event: WheelEvent) {
@@ -157,7 +226,8 @@ export function TeachCaptureOverlay({
       const amount = Math.min(20, Math.max(1, Math.round(Math.abs(delta) / 80) || 1));
       // The computer scrolls what is under the same point on its screen.
       const { x, y } = pointerAt(event);
-      enqueueInput(() => sendScroll(direction, amount, x, y));
+      void flushPendingKeys();
+      void enqueueInput(() => sendScroll(direction, amount, x, y));
     }
 
     const isApple =
@@ -198,7 +268,8 @@ export function TeachCaptureOverlay({
       if (isAltGrText) {
         event.preventDefault();
         event.stopPropagation();
-        enqueueInput(() => sendClipboard(event.key));
+        void flushPendingKeys();
+        void enqueueInput(() => sendClipboard(event.key));
         return;
       }
       const pasteShortcut =
@@ -210,7 +281,8 @@ export function TeachCaptureOverlay({
       if (pasteShortcut) {
         event.preventDefault();
         event.stopPropagation();
-        enqueueInput(async () => {
+        void flushPendingKeys();
+        void enqueueInput(async () => {
           const text = await navigator.clipboard?.readText?.().catch(() => "");
           if (text) await sendClipboard(text);
           else await sendKey("ctrl+v");
@@ -250,7 +322,8 @@ export function TeachCaptureOverlay({
               .join("+");
             event.preventDefault();
             event.stopPropagation();
-            enqueueInput(() => sendKey(chord));
+            void flushPendingKeys();
+            void enqueueInput(() => sendKey(chord));
             return;
           }
         }
@@ -276,7 +349,15 @@ export function TeachCaptureOverlay({
       if (!key) return;
       event.preventDefault();
       if (live) event.stopPropagation();
-      enqueueInput(() => sendKey(key));
+      const printableChar =
+        !event.ctrlKey && !event.altKey && !event.metaKey && Array.from(key).length === 1;
+      if (printableChar) {
+        pendingKeys.push(key);
+        pumpKeys();
+        return;
+      }
+      void flushPendingKeys();
+      void enqueueInput(() => sendKey(key));
     }
 
     function onPaste(event: ClipboardEvent) {
@@ -285,18 +366,21 @@ export function TeachCaptureOverlay({
       if (!text) return;
       event.preventDefault();
       event.stopPropagation();
-      enqueueInput(() => sendClipboard(text));
+      void flushPendingKeys();
+      void enqueueInput(() => sendClipboard(text));
     }
 
     function onCompositionEnd(event: CompositionEvent) {
       if (!live || !event.data) return;
-      enqueueInput(() => sendClipboard(event.data));
+      void flushPendingKeys();
+      void enqueueInput(() => sendClipboard(event.data));
     }
 
     function onContextMenu(event: Event) {
       event.preventDefault();
     }
 
+    const unregisterFlusher = registerTeachInputFlusher(botId, flushPendingKeys);
     target.addEventListener("pointerdown", onPointerDown);
     target.addEventListener("pointermove", onPointerMove);
     target.addEventListener("pointerup", onPointerUp);
@@ -310,7 +394,9 @@ export function TeachCaptureOverlay({
       target.addEventListener("compositionend", onCompositionEnd as EventListener);
     }
     return () => {
+      unregisterFlusher();
       active = false;
+      pendingKeys = [];
       pendingMove = null;
       target.removeEventListener("pointerdown", onPointerDown);
       target.removeEventListener("pointermove", onPointerMove);
@@ -324,7 +410,7 @@ export function TeachCaptureOverlay({
         target.removeEventListener("compositionend", onCompositionEnd as EventListener);
       }
     };
-  }, [botId, enabled, height, skill, width, live, send, onInputError]);
+  }, [botId, enabled, height, skill, width, live, send, streamAllowed, onInputError]);
 
   if (!enabled || (!live && !skill) || (skill && skill.status !== "recording")) return null;
 

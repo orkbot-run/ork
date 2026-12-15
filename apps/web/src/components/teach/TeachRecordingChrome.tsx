@@ -5,7 +5,7 @@ import { CornerDownLeft } from "lucide-react";
 import type { FormEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import { rpc } from "../../lib/rpc";
-import { enqueueTeachComputerInput } from "./teach-computer-input-chain";
+import { enqueueTeachComputerInput, getComputerStreamInput } from "./teach-computer-input-chain";
 
 export function formatRemaining(expiresAt: string | null): string {
   if (!expiresAt) return "10:00";
@@ -128,11 +128,24 @@ function ProtectedTeachInput({ botId, skillId }: { botId: string; skillId: strin
     void enqueueTeachComputerInput(botId, async () => {
       try {
         if (activeSkillIdRef.current !== queuedSkillId) return;
-        await rpc.computer.input({
-          botId,
-          kind: "clipboard",
-          payload: { text, sensitive: true, skillId: queuedSkillId },
-        });
+        const payload = { text, sensitive: true, skillId: queuedSkillId } as const;
+        const stream = getComputerStreamInput(botId);
+        let sentViaStream = false;
+        if (stream) {
+          try {
+            await stream.sendInputs([{ kind: "clipboard", ...payload }]);
+            sentViaStream = true;
+          } catch {
+            // Fall back to HTTP RPC if the WebSocket stream closed mid-send.
+          }
+        }
+        if (!sentViaStream) {
+          await rpc.computer.input({
+            botId,
+            kind: "clipboard",
+            payload,
+          });
+        }
         if (activeSkillIdRef.current !== queuedSkillId) return;
         setProtectedText((current) => (current === text ? "" : current));
       } catch {

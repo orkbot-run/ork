@@ -6,6 +6,7 @@
 mod accounts;
 mod auth;
 mod browser_auth;
+mod clipboard;
 mod credentials;
 mod document;
 mod host_computer;
@@ -600,6 +601,38 @@ async fn native_command(
             state.transport.cancel(&document.label, &document.id, &id);
             Ok(unit)
         }
+        Command::TransportWsOpen { id, path, headers } => {
+            let ticket = installation_ticket(&app, &state, &document).await?;
+            let pairs = headers
+                .into_iter()
+                .map(|header| (header.name, header.value))
+                .collect();
+            state
+                .transport
+                .ws_open(&document.label, &document.id, &id, &path, pairs, ticket)
+                .await?;
+            Ok(unit)
+        }
+        Command::TransportWsSend { id, kind, data } => {
+            state
+                .transport
+                .ws_send(&document.label, &document.id, &id, &kind, &data)
+                .await?;
+            Ok(unit)
+        }
+        Command::TransportWsRecv { id } => serde_json::to_value(
+            state
+                .transport
+                .ws_recv(&document.label, &document.id, &id)
+                .await?,
+        )
+        .map_err(|_| "Desktop state unavailable.".to_owned()),
+        Command::TransportWsClose { id } => {
+            state.transport.ws_close(&document.label, &document.id, &id);
+            Ok(unit)
+        }
+        Command::ClipboardReadImage => serde_json::to_value(clipboard::read_image(&app).await?)
+            .map_err(|_| "Clipboard unavailable.".to_owned()),
         Command::AccountsSignInToServer => {
             installation_login::sign_in(&app, &state, &document).await
         }

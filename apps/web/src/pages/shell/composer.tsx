@@ -64,9 +64,15 @@ import {
   subscribeComposerDraft,
   writeComposerDraft,
 } from "../../lib/composer-draft";
+import { desktopBridge } from "../../lib/desktop";
 import { hasOpenDialog } from "../../lib/has-open-dialog";
 import { usePageSession } from "../../lib/pages";
-import { isFileDrag, isFilePaste } from "../../lib/pending-attachments";
+import {
+  extractClipboardFiles,
+  extractDroppedFiles,
+  isFileDrag,
+  readDesktopClipboardImage,
+} from "../../lib/pending-attachments";
 import { TRANSCRIPT_CONTENT_PADDING } from "../../lib/transcript-layout";
 import { ComposerReplyPreview } from "./chat-context";
 import type { PendingAttachment } from "./chat-shared";
@@ -334,25 +340,25 @@ const ComposerBody = memo(function Composer({
   const prevReplyTarget = useRef<ThreadMessage | null>(null);
   const mentionListboxId = useId();
   const dragDepth = useRef(0);
+  const windowDragDepth = useRef(0);
   const [draggingFiles, setDraggingFiles] = useState(false);
   const [fileDragActive, setFileDragActive] = useState(false);
   useEffect(() => {
     // The transparent padding passes ordinary clicks through, but remains a file drop target.
-    let depth = 0;
     const enter = (event: globalThis.DragEvent) => {
       if (!isFileDrag(event.dataTransfer)) return;
-      depth += 1;
+      windowDragDepth.current += 1;
       setFileDragActive(true);
     };
     const finish = () => {
-      depth = 0;
+      windowDragDepth.current = 0;
       dragDepth.current = 0;
       setFileDragActive(false);
       setDraggingFiles(false);
     };
     const leave = () => {
-      depth = Math.max(0, depth - 1);
-      if (depth === 0) finish();
+      windowDragDepth.current = Math.max(0, windowDragDepth.current - 1);
+      if (windowDragDepth.current === 0) finish();
     };
     window.addEventListener("dragenter", enter);
     window.addEventListener("dragleave", leave);
@@ -377,10 +383,18 @@ const ComposerBody = memo(function Composer({
   const draftKeyRef = useRef(draftKey);
   draftKeyRef.current = draftKey;
   const mountedRef = useRef(true);
+  const pasteSeenRef = useRef(false);
+  const desktopPasteTimerRef = useRef<number | null>(null);
+  const disabledRef = useRef(Boolean(disabled));
+  disabledRef.current = Boolean(disabled);
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      if (desktopPasteTimerRef.current !== null) {
+        window.clearTimeout(desktopPasteTimerRef.current);
+        desktopPasteTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -388,6 +402,91 @@ const ComposerBody = memo(function Composer({
     if (!files?.length) return;
     if (onAttachmentPick(files)) markEdited();
   }
+  const pickAttachmentsRef = useRef(pickAttachments);
+  pickAttachmentsRef.current = pickAttachments;
+
+  async function tryDesktopClipboardImagePaste() {
+    const file = await readDesktopClipboardImage();
+    if (!file || !mountedRef.current || disabledRef.current) return;
+    pickAttachmentsRef.current([file]);
+  }
+
+  function scheduleDesktopPasteFallback() {
+    if (disabledRef.current || !desktopBridge()?.clipboard?.readImage) return;
+    pasteSeenRef.current = false;
+    const draftBefore = compositionRef.current.text;
+    if (desktopPasteTimerRef.current !== null) {
+      window.clearTimeout(desktopPasteTimerRef.current);
+    }
+    desktopPasteTimerRef.current = window.setTimeout(() => {
+      desktopPasteTimerRef.current = null;
+      if (
+        pasteSeenRef.current ||
+        !mountedRef.current ||
+        disabledRef.current ||
+        compositionRef.current.text !== draftBefore
+      ) {
+        return;
+      }
+      void tryDesktopClipboardImagePaste();
+    }, 40);
+  }
+
+  useEffect(() => {
+    if (disabled) return;
+    const apple = isApplePlatform();
+    const shouldHandleWindowPaste = (target: EventTarget | null) => {
+      if (disabledRef.current || hasOpenDialog(document)) return false;
+      if (target === textareaRef.current) return false;
+      if (
+        target instanceof Element &&
+        target.closest(
+          "input, textarea, select, [contenteditable], [role='dialog'], [aria-modal='true'], [data-computer-screen], [data-testid='teach-capture-overlay']",
+        )
+      ) {
+        return false;
+      }
+      return true;
+    };
+    const onWindowPaste = (event: globalThis.ClipboardEvent) => {
+      if (!shouldHandleWindowPaste(event.target)) return;
+      pasteSeenRef.current = true;
+      const clipboardData = event.clipboardData;
+      if (!clipboardData) return;
+      const files = extractClipboardFiles(clipboardData);
+      if (files.length > 0) {
+        event.preventDefault();
+        pickAttachmentsRef.current(files);
+        return;
+      }
+      if (
+        !clipboardData.getData("text/plain") &&
+        !clipboardData.getData("text/html") &&
+        desktopBridge()?.clipboard?.readImage
+      ) {
+        void tryDesktopClipboardImagePaste();
+      }
+    };
+    const onWindowKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.repeat ||
+        event.altKey ||
+        event.shiftKey ||
+        event.key?.toLowerCase() !== "v" ||
+        !primaryModifier(event, apple)
+      ) {
+        return;
+      }
+      if (!shouldHandleWindowPaste(event.target)) return;
+      scheduleDesktopPasteFallback();
+    };
+    window.addEventListener("paste", onWindowPaste);
+    window.addEventListener("keydown", onWindowKeyDown);
+    return () => {
+      window.removeEventListener("paste", onWindowPaste);
+      window.removeEventListener("keydown", onWindowKeyDown);
+    };
+  }, [disabled, textareaRef]);
 
   const knownMentions = [...(mentionTargets ?? []), ...selectedMentions];
 
@@ -646,17 +745,33 @@ const ComposerBody = memo(function Composer({
     const dataTransfer = event.dataTransfer;
     if (!isFileDrag(dataTransfer)) return;
     event.preventDefault();
+    event.stopPropagation();
+    windowDragDepth.current = 0;
     dragDepth.current = 0;
+    setFileDragActive(false);
     setDraggingFiles(false);
-    if (!disabled) pickAttachments(dataTransfer.files);
+    if (disabled) return;
+    const files = extractDroppedFiles(dataTransfer);
+    if (files.length > 0) pickAttachments(files);
   }
 
   function handlePaste(event: ClipboardEvent<HTMLTextAreaElement>) {
+    pasteSeenRef.current = true;
     const clipboardData = event.clipboardData;
-    // Only intercept real FileList pastes; leave text-only / empty-files native.
-    if (disabled || !clipboardData || !isFilePaste(clipboardData)) return;
+    if (disabled || !clipboardData) return;
+    const files = extractClipboardFiles(clipboardData);
+    if (files.length === 0) {
+      if (
+        !clipboardData.getData("text/plain") &&
+        !clipboardData.getData("text/html") &&
+        desktopBridge()?.clipboard?.readImage
+      ) {
+        void tryDesktopClipboardImagePaste();
+      }
+      return;
+    }
     event.preventDefault();
-    pickAttachments(clipboardData.files);
+    pickAttachments(files);
     const text = clipboardData.getData("text/plain");
     if (!text) return;
     const textarea = event.currentTarget;
@@ -1021,6 +1136,17 @@ const ComposerBody = memo(function Composer({
                 if (action.type === "send") {
                   event.preventDefault();
                   void send();
+                  return;
+                }
+                if (
+                  !disabled &&
+                  !event.repeat &&
+                  !event.altKey &&
+                  !event.shiftKey &&
+                  event.key?.toLowerCase() === "v" &&
+                  primaryModifier(event, isApplePlatform())
+                ) {
+                  scheduleDesktopPasteFallback();
                   return;
                 }
                 if (

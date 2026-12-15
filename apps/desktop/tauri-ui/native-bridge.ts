@@ -8,8 +8,10 @@ import { createNativeFetch } from "@orkbot/client-transport/native-fetch";
 import type {
   DesktopMenuCommand,
   OrkDesktop,
+  OrkDesktopClipboardImage,
   OrkDesktopOAuthCallback,
   OrkDesktopSpeechEvent,
+  OrkDesktopWebSocket,
 } from "@orkbot/contracts";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -68,6 +70,32 @@ if (
   subscribe<void>("pairing", () => {
     void call<void>("pairing.sync").catch(() => undefined);
   });
+  const randomUuid = () => {
+    // getRandomValues also exists on the oldest supported macOS WebView.
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6]! & 15) | 64;
+    bytes[8] = (bytes[8]! & 63) | 128;
+    const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  };
+  const encodeBase64 = (bytes: Uint8Array) => {
+    const chunkSize = 0x8000;
+    const parts: string[] = [];
+    for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+      parts.push(String.fromCharCode(...bytes.subarray(offset, offset + chunkSize)));
+    }
+    return btoa(parts.join(""));
+  };
+  const decodeBase64 = (base64: string) => {
+    const raw = atob(base64);
+    const bytes = new Uint8Array(raw.length);
+    for (let index = 0; index < raw.length; index += 1) {
+      bytes[index] = raw.charCodeAt(index);
+    }
+    return bytes;
+  };
+  let retired = false;
+  const pendingSockets = new Set<string>();
   const bridge: OrkDesktop = {
     accounts: {
       signIn: () => call("accounts.signIn"),
@@ -193,6 +221,69 @@ if (
           },
         }
       : {}),
+    clipboard: {
+      readImage: () => call<OrkDesktopClipboardImage | null>("clipboard.readImage"),
+    },
+    ...(config.transport
+      ? {
+          transport: {
+            openWebSocket: async (
+              path: string,
+              headers: ReadonlyArray<readonly [string, string]> = [],
+            ): Promise<OrkDesktopWebSocket> => {
+              if (retired) throw new Error("Transport retired.");
+              const id = randomUuid();
+              pendingSockets.add(id);
+              try {
+                await call<void>("transport.wsOpen", {
+                  id,
+                  path,
+                  headers: headers.map(([name, value]) => ({ name, value })),
+                });
+              } catch (error) {
+                pendingSockets.delete(id);
+                throw error;
+              }
+              if (retired) {
+                pendingSockets.delete(id);
+                void call<void>("transport.wsClose", { id }).catch(() => undefined);
+                throw new Error("Transport retired.");
+              }
+              let closed = false;
+              return {
+                sendText: (data: string) =>
+                  call<void>("transport.wsSend", { id, kind: "text", data }),
+                sendBinary: (data: Uint8Array) =>
+                  call<void>("transport.wsSend", {
+                    id,
+                    kind: "binary",
+                    data: encodeBase64(data),
+                  }),
+                recv: async () => {
+                  if (closed) return null;
+                  const frame = await call<
+                    { kind: "text"; data: string } | { kind: "binary"; data: string } | null
+                  >("transport.wsRecv", { id });
+                  if (!frame) {
+                    closed = true;
+                    pendingSockets.delete(id);
+                    return null;
+                  }
+                  return frame.kind === "text"
+                    ? frame
+                    : { kind: "binary", data: decodeBase64(frame.data) };
+                },
+                close: async () => {
+                  if (closed) return;
+                  closed = true;
+                  pendingSockets.delete(id);
+                  await call<void>("transport.wsClose", { id }).catch(() => undefined);
+                },
+              };
+            },
+          },
+        }
+      : {}),
   };
   for (const value of Object.values(bridge)) {
     if (typeof value === "object" && value !== null) Object.freeze(value);
@@ -223,7 +314,6 @@ if (
   }
   if (config.transport) {
     const pending = new Set<string>();
-    let retired = false;
     // Keep a bounded startup trace in the existing User Timing diagnostics. All phases
     // belong to one request; names contain no route, identity, or response data.
     let measuredRequest: string | undefined;
@@ -280,14 +370,7 @@ if (
         origin: config.origin,
         current: () => !retired,
       },
-      () => {
-        // getRandomValues also exists on the oldest supported macOS WebView.
-        const bytes = crypto.getRandomValues(new Uint8Array(16));
-        bytes[6] = (bytes[6]! & 15) | 64;
-        bytes[8] = (bytes[8]! & 63) | 128;
-        const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-        return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-      },
+      randomUuid,
     );
     const ordinary = window.fetch.bind(window);
     window.fetch = (input, init) => {
@@ -310,6 +393,9 @@ if (
         for (const id of pending)
           void call<void>("transport.cancel", { id }).catch(() => undefined);
         pending.clear();
+        for (const id of pendingSockets)
+          void call<void>("transport.wsClose", { id }).catch(() => undefined);
+        pendingSockets.clear();
       },
       { once: true },
     );
