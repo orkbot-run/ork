@@ -41,3 +41,96 @@ export function firstVisibleTranscriptRow(
   }
   return null;
 }
+
+export type EstimatedTranscriptRow =
+  | { kind: "voiceChat" }
+  | {
+      kind: "message";
+      message: {
+        role: string;
+        blocks: ReadonlyArray<{
+          kind: string;
+          text?: string;
+          steps?: readonly unknown[];
+        }>;
+      };
+    };
+
+/**
+ * Fast O(1)-style height estimate for virtualized chat rows before DOM measurement,
+ * preventing huge layout deltas on multi-paragraph markdown and table replies.
+ */
+export function estimateTranscriptRowHeight(
+  item: EstimatedTranscriptRow,
+  options?: {
+    hasSeparator?: boolean;
+    hasUnreadDivider?: boolean;
+    showToolActivity?: boolean;
+  },
+): number {
+  const extra = (options?.hasSeparator ? 36 : 0) + (options?.hasUnreadDivider ? 36 : 0);
+  if (item.kind === "voiceChat") return 120 + extra;
+
+  const { role, blocks } = item.message;
+  const lineWidth = role === "user" ? 50 : 58;
+  let contentHeight = 0;
+  let hasTextBubble = false;
+
+  for (const block of blocks) {
+    if (block.kind === "text" || block.kind === "progress") {
+      hasTextBubble = true;
+      const text = block.text ?? "";
+      let lines = 1;
+      let tableLines = 0;
+      let col = 0;
+      let atLineStart = true;
+      for (let i = 0; i < text.length; i += 1) {
+        const code = text.charCodeAt(i);
+        if (code === 10) {
+          lines += 1;
+          col = 0;
+          atLineStart = true;
+        } else {
+          if (atLineStart) {
+            if (code === 124) tableLines += 1;
+            if (code !== 32 && code !== 9) atLineStart = false;
+          }
+          col += 1;
+          if (col >= lineWidth) {
+            lines += 1;
+            col = 0;
+          }
+        }
+      }
+      contentHeight += lines * 22 + tableLines * 12;
+    } else if (block.kind === "steps") {
+      if (options?.showToolActivity) contentHeight += 48;
+    } else if (
+      block.kind === "ask" ||
+      block.kind === "mcp_approval" ||
+      block.kind === "choice" ||
+      block.kind === "app_connect" ||
+      block.kind === "import_setup" ||
+      block.kind === "subagent"
+    ) {
+      contentHeight += 180;
+    } else if (block.kind === "image" || block.kind === "chart" || block.kind === "page") {
+      contentHeight += 260;
+    } else if (block.kind === "file") {
+      contentHeight += 72;
+    } else if (
+      block.kind === "handoff" ||
+      block.kind === "meta" ||
+      block.kind === "channel_message" ||
+      block.kind === "child_bot" ||
+      block.kind === "bot_message_sent" ||
+      block.kind === "bot_message_received"
+    ) {
+      contentHeight += 40;
+    }
+  }
+
+  const padding = hasTextBubble ? (role === "user" ? 28 : 44) : 16;
+  const total = Math.round(contentHeight + padding + extra);
+  return Math.max(44, Math.min(4_500, total));
+}

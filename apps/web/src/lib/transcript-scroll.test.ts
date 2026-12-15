@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  estimateTranscriptRowHeight,
   longReplyScrollTop,
   transcriptCanSnapAfterFrame,
   transcriptIsNearEnd,
@@ -53,5 +54,64 @@ describe("transcriptMovedDown", () => {
     expect(transcriptMovedDown(null, 920)).toBe(false);
     expect(transcriptMovedDown(950, 920)).toBe(false);
     expect(transcriptMovedDown(920, 950)).toBe(true);
+  });
+});
+
+describe("estimateTranscriptRowHeight", () => {
+  it("estimates compact user bubbles near the minimum row height", () => {
+    const height = estimateTranscriptRowHeight({
+      kind: "message",
+      message: { role: "user", blocks: [{ kind: "text", text: "ok" }] },
+    });
+    expect(height).toBeGreaterThanOrEqual(44);
+    expect(height).toBeLessThanOrEqual(64);
+  });
+
+  it("scales proportionally for long markdown replies with tables", () => {
+    const tableRows = Array.from(
+      { length: 12 },
+      (_, i) => `| Item ${i} | Details value ${i} |`,
+    ).join("\n");
+    const height = estimateTranscriptRowHeight({
+      kind: "message",
+      message: {
+        role: "bot",
+        blocks: [
+          { kind: "text", text: `${"Paragraph line of explanation.\n".repeat(40)}${tableRows}` },
+        ],
+      },
+    });
+    expect(height).toBeGreaterThan(1_000);
+    expect(height).toBeLessThanOrEqual(4_500);
+  });
+
+  it("accounts for ask, image, steps, dividers, and voice chats", () => {
+    const voice = estimateTranscriptRowHeight(
+      { kind: "voiceChat" },
+      { hasSeparator: true, hasUnreadDivider: true },
+    );
+    expect(voice).toBe(192);
+
+    const askNoTools = estimateTranscriptRowHeight(
+      {
+        kind: "message",
+        message: { role: "bot", blocks: [{ kind: "steps", steps: [1, 2] }, { kind: "ask" }] },
+      },
+      { showToolActivity: false },
+    );
+    const askWithTools = estimateTranscriptRowHeight(
+      {
+        kind: "message",
+        message: { role: "bot", blocks: [{ kind: "steps", steps: [1, 2] }, { kind: "ask" }] },
+      },
+      { showToolActivity: true },
+    );
+    expect(askWithTools).toBe(askNoTools + 48);
+
+    const imageHeight = estimateTranscriptRowHeight({
+      kind: "message",
+      message: { role: "bot", blocks: [{ kind: "image" }] },
+    });
+    expect(imageHeight).toBeGreaterThanOrEqual(260);
   });
 });
