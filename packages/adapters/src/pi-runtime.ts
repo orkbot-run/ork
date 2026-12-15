@@ -1183,8 +1183,23 @@ export class PiAgentRuntime implements AgentRuntime {
               if (message.role !== "assistant") continue;
               for (const call of message.content) {
                 if (call.type !== "toolCall" || !unresolved.has(call)) continue;
-                const tool = tools.find((candidate) => candidate.name === call.name);
+                const directTool = tools.find((candidate) => candidate.name === call.name);
+                const unwrapped =
+                  !directTool &&
+                  call.name === USE_TOOL &&
+                  typeof call.arguments.name === "string" &&
+                  call.arguments.name !== USE_TOOL
+                    ? tools.find((candidate) => candidate.name === call.arguments.name)
+                    : undefined;
+                const tool = directTool ?? unwrapped;
                 if (!tool) throw new Error("Pending checkpoint tool is no longer available");
+                const rawArguments = unwrapped
+                  ? call.arguments.arguments &&
+                    typeof call.arguments.arguments === "object" &&
+                    !Array.isArray(call.arguments.arguments)
+                    ? (call.arguments.arguments as typeof call.arguments)
+                    : {}
+                  : call.arguments;
                 const interaction =
                   call.id === restored.pendingToolCallId &&
                   (call.name === "ask_user" || call.name === "request_takeover");
@@ -1193,8 +1208,9 @@ export class PiAgentRuntime implements AgentRuntime {
                   signal.throwIfAborted();
                   const args = validateToolArguments(tool, {
                     ...call,
-                    arguments: (tool.prepareArguments?.(call.arguments) ??
-                      call.arguments) as typeof call.arguments,
+                    name: tool.name,
+                    arguments: (tool.prepareArguments?.(rawArguments) ??
+                      rawArguments) as typeof call.arguments,
                   });
                   result = interaction
                     ? {

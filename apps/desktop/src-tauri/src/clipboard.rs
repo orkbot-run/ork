@@ -1,9 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Ork contributors
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+#[cfg(any(target_os = "linux", test))]
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Serialize;
 
+#[cfg(any(target_os = "linux", test))]
 pub const MAX_CLIPBOARD_IMAGE_BYTES: usize = 20 * 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -14,6 +16,7 @@ pub struct ClipboardImage {
     pub data_base64: String,
 }
 
+#[cfg(any(target_os = "linux", test))]
 pub fn encode_clipboard_image(bytes: &[u8], mime_type: &str) -> Result<ClipboardImage, String> {
     if bytes.is_empty() || bytes.len() > MAX_CLIPBOARD_IMAGE_BYTES {
         return Err("Clipboard image is empty or too large.".into());
