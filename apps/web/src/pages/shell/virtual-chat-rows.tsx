@@ -4,13 +4,23 @@
 import type { Range, VirtualItem, Virtualizer } from "@tanstack/react-virtual";
 import { defaultRangeExtractor, elementScroll, useVirtualizer } from "@tanstack/react-virtual";
 import type { ReactNode, RefObject } from "react";
-import { useCallback, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 
 const OVERSCAN = 6;
 const WINDOW_THRESHOLD = 32;
 const INITIAL_RECT = { width: 0, height: 600 };
 const DEFAULT_ROW_ESTIMATE = 80;
+const WHEEL_HOLD_IDLE_MS = 220;
+const WHEEL_HOLD_BOUNDARY_MARGIN = 300;
 
 /**
  * Compensate positive growth above the viewport even while scrolling down so expanding
@@ -89,9 +99,29 @@ export function VirtualChatRows<Row>({
   const getScrollElement = useCallback(() => listRef.current?.parentElement ?? null, []);
   const [, forceSyncRender] = useReducer((count: number) => count + 1, 0);
   const inReactLifecycleRef = useRef(false);
+  const holdOffsetRef = useRef(0);
+  const wheelActiveRef = useRef(false);
+  const flushHoldOffset = useCallback((element: HTMLElement | null) => {
+    const hold = holdOffsetRef.current;
+    if (!element || hold === 0) return;
+    holdOffsetRef.current = 0;
+    const nextTop = Math.max(0, element.scrollTop + hold);
+    if (hold > 0 && !inReactLifecycleRef.current) {
+      // Expand container height before increasing scrollTop so writes near the bottom never clamp.
+      flushSync(forceSyncRender);
+      element.scrollTop = nextTop;
+      return;
+    }
+    element.scrollTop = nextTop;
+    if (!inReactLifecycleRef.current) {
+      flushSync(forceSyncRender);
+    } else {
+      forceSyncRender();
+    }
+  }, []);
   const initialOffset = useCallback(() => {
     if (positioned.current) {
-      return listRef.current?.parentElement?.scrollTop ?? 0;
+      return (listRef.current?.parentElement?.scrollTop ?? 0) + holdOffsetRef.current;
     }
     if (!startAtEnd) return 0;
     let total = 0;
@@ -105,6 +135,61 @@ export function VirtualChatRows<Row>({
       flushSync(forceSyncRender);
     }
   }, []);
+  const observeElementOffset = useCallback(
+    (
+      instance: Virtualizer<HTMLElement, HTMLElement>,
+      cb: (offset: number, isScrolling: boolean) => void,
+    ) => {
+      const element = instance.scrollElement;
+      const targetWindow = instance.targetWindow;
+      if (!element || !targetWindow) return;
+      const registerScrollend = Boolean(
+        instance.options.useScrollendEvent && "onscrollend" in targetWindow,
+      );
+      let resetTimer: number | undefined;
+      const readOffset = () => {
+        const hold = holdOffsetRef.current;
+        if (hold === 0) return element.scrollTop;
+        const elTop = element.scrollTop;
+        const virtualTop = elTop + hold;
+        if (
+          elTop <= WHEEL_HOLD_BOUNDARY_MARGIN ||
+          virtualTop <= WHEEL_HOLD_BOUNDARY_MARGIN ||
+          elTop + element.clientHeight >= element.scrollHeight - WHEEL_HOLD_BOUNDARY_MARGIN
+        ) {
+          flushHoldOffset(element);
+          return element.scrollTop;
+        }
+        return virtualTop;
+      };
+      const onScroll = () => {
+        const offset = readOffset();
+        if (!registerScrollend) {
+          targetWindow.clearTimeout(resetTimer);
+          resetTimer = targetWindow.setTimeout(
+            () => cb(readOffset(), false),
+            instance.options.isScrollingResetDelay ?? 150,
+          );
+        }
+        cb(offset, true);
+      };
+      const onScrollEnd = () => {
+        cb(readOffset(), false);
+      };
+      element.addEventListener("scroll", onScroll, { passive: true });
+      if (registerScrollend) {
+        element.addEventListener("scrollend", onScrollEnd, { passive: true });
+      }
+      return () => {
+        element.removeEventListener("scroll", onScroll);
+        if (registerScrollend) {
+          element.removeEventListener("scrollend", onScrollEnd);
+        }
+        targetWindow.clearTimeout(resetTimer);
+      };
+    },
+    [flushHoldOffset],
+  );
   const scrollToFn = useCallback(
     (
       offset: number,
@@ -113,12 +198,38 @@ export function VirtualChatRows<Row>({
     ) => {
       const element = instance.scrollElement;
       if (element && options.adjustments && options.behavior !== "smooth") {
-        // Apply item-resize deltas relative to live scrollTop and sync instance.scrollOffset
-        // so deferred rAF measurements stay aligned with active wheel/trackpad progress.
-        const liveTop = element.scrollTop;
-        element.scrollTop = Math.max(0, liveTop + options.adjustments);
-        instance.scrollOffset = liveTop;
+        const hold = holdOffsetRef.current;
+        const liveElementTop = element.scrollTop;
+        const liveVirtualTop = liveElementTop + hold;
+        const nextVirtualTop = liveVirtualTop + options.adjustments;
+        const canHoldDuringWheel =
+          wheelActiveRef.current &&
+          liveElementTop > WHEEL_HOLD_BOUNDARY_MARGIN &&
+          nextVirtualTop > WHEEL_HOLD_BOUNDARY_MARGIN &&
+          liveElementTop + element.clientHeight < element.scrollHeight - WHEEL_HOLD_BOUNDARY_MARGIN;
+        if (canHoldDuringWheel) {
+          holdOffsetRef.current = hold + options.adjustments;
+          // virtual-core's applyScrollAdjustment immediately adds options.adjustments
+          // to instance.scrollOffset, keeping it aligned with liveElementTop + nextHold.
+          instance.scrollOffset = liveVirtualTop;
+          return;
+        }
+        holdOffsetRef.current = 0;
+        const nextElementTop = Math.max(0, nextVirtualTop);
+        element.scrollTop = nextElementTop;
+        // virtual-core adds options.adjustments right after scrollToFn returns.
+        instance.scrollOffset = nextElementTop - options.adjustments;
         return;
+      }
+      if (element && holdOffsetRef.current !== 0) {
+        const hold = holdOffsetRef.current;
+        holdOffsetRef.current = 0;
+        if (!inReactLifecycleRef.current) {
+          flushSync(forceSyncRender);
+        } else {
+          forceSyncRender();
+        }
+        element.scrollTop = Math.max(0, element.scrollTop + hold);
       }
       elementScroll(offset, options, instance);
     },
@@ -175,6 +286,7 @@ export function VirtualChatRows<Row>({
     // jump close to the end pinned to its message instead of the tail.
     scrollEndThreshold: scrollControllerRef ? -1 : 1,
     scrollToFn,
+    observeElementOffset,
     useFlushSync: false,
     onChange: onVirtualizerChange,
     useAnimationFrameWithResizeObserver: true,
@@ -250,15 +362,59 @@ export function VirtualChatRows<Row>({
       inReactLifecycleRef.current = wasInLifecycle;
     }
   });
+  useEffect(() => {
+    if (!windowed) return;
+    const scroller = getScrollElement();
+    if (!scroller) return;
+    let idleTimer: number | undefined;
+    const finishWheel = () => {
+      window.clearTimeout(idleTimer);
+      wheelActiveRef.current = false;
+      flushHoldOffset(scroller);
+    };
+    const onWheel = () => {
+      wheelActiveRef.current = true;
+      window.clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(finishWheel, WHEEL_HOLD_IDLE_MS);
+    };
+    scroller.addEventListener("wheel", onWheel, { passive: true });
+    scroller.addEventListener("pointerdown", finishWheel, { passive: true });
+    scroller.addEventListener("keydown", finishWheel, { passive: true });
+    return () => {
+      window.clearTimeout(idleTimer);
+      scroller.removeEventListener("wheel", onWheel);
+      scroller.removeEventListener("pointerdown", finishWheel);
+      scroller.removeEventListener("keydown", finishWheel);
+      wheelActiveRef.current = false;
+      const hold = holdOffsetRef.current;
+      if (hold !== 0) {
+        holdOffsetRef.current = 0;
+        scroller.scrollTop = Math.max(0, scroller.scrollTop + hold);
+      }
+    };
+  }, [enabled, flushHoldOffset, getScrollElement, windowed]);
+  useLayoutEffect(() => {
+    if (windowed) return;
+    const hold = holdOffsetRef.current;
+    if (hold === 0) return;
+    holdOffsetRef.current = 0;
+    const scroller = getScrollElement();
+    if (scroller) {
+      scroller.scrollTop = Math.max(0, scroller.scrollTop + hold);
+    }
+  }, [getScrollElement, windowed]);
   if (!hasRows) return null;
 
+  const holdOffset = windowed ? holdOffsetRef.current : 0;
   const windowRows = windowed ? virtualizer.getVirtualItems() : [];
 
   return (
     <div
       ref={listRef}
       className={windowed ? "relative shrink-0" : "flex shrink-0 flex-col"}
-      style={windowed ? { height: virtualizer.getTotalSize() } : undefined}
+      style={
+        windowed ? { height: Math.max(0, virtualizer.getTotalSize() - holdOffset) } : undefined
+      }
       data-chat-window={windowed ? "virtual" : "expanded"}
       onFocusCapture={(event) => {
         setFocusedKey(event.target.closest<HTMLElement>("[data-chat-row]")?.dataset.chatRow);
@@ -275,7 +431,12 @@ export function VirtualChatRows<Row>({
               data-index={index}
               data-chat-row={keys[index]}
               className="absolute inset-x-0 flex min-w-0 flex-col gap-2"
-              style={{ top: Math.max(0, start - scrollMargin) }}
+              style={{
+                top:
+                  holdOffset === 0
+                    ? Math.max(0, start - scrollMargin)
+                    : start - scrollMargin - holdOffset,
+              }}
             >
               {children(rows[index]!)}
             </div>

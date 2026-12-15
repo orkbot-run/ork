@@ -471,4 +471,54 @@ describe("following a newly sent reply", () => {
     update(700);
     expect(scroller.scrollTop).toBe(1_500);
   });
+
+  it("scales upward mouse-wheel steps smoothly on Linux WebKitGTK while ignoring zoom wheels", () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
+    );
+    const rafCallbacks: FrameRequestCallback[] = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      rafCallbacks.push(cb);
+      return rafCallbacks.length;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => undefined);
+
+    const { scroller, update } = sendFixture();
+    update(200);
+    expect(scroller.scrollTop).toBe(1_500);
+
+    const zoomWheel = new WheelEvent("wheel", {
+      deltaY: -53,
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      scroller.dispatchEvent(zoomWheel);
+    });
+    expect(zoomWheel.defaultPrevented).toBe(false);
+    expect(rafCallbacks).toHaveLength(0);
+
+    const wheelUp = new WheelEvent("wheel", {
+      deltaY: -53,
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      scroller.dispatchEvent(wheelUp);
+    });
+    expect(wheelUp.defaultPrevented).toBe(true);
+
+    act(() => {
+      for (let i = 0; i < 20 && rafCallbacks.length > 0; i += 1) {
+        const next = rafCallbacks.shift()!;
+        next(performance.now());
+      }
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+
+    expect(scroller.scrollTop).toBeCloseTo(1_500 - 132.5, 0);
+    update(700);
+    expect(scroller.scrollTop).toBeCloseTo(1_500 - 132.5, 0);
+  });
 });

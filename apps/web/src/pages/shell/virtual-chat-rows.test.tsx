@@ -317,4 +317,121 @@ describe("VirtualChatRows scroll stability", () => {
     expect(listEl.style.height).not.toBe("");
     expect(scroller.querySelector<HTMLElement>("[data-chat-row]")!.className).toContain("absolute");
   });
+
+  it("defers above-fold scrollTop adjustment into visual hold during active upward wheel scroll and flushes once wheel ends", () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const heights = new Map<number, number>();
+    for (let i = 0; i < 45; i++) heights.set(i, 80);
+    const { scroller } = setupList(heights);
+
+    act(() => {
+      scroller.scrollTop = 1_400;
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    flushFrames();
+
+    act(() => {
+      scroller.dispatchEvent(new WheelEvent("wheel", { deltaY: -120, bubbles: true }));
+      heights.set(8, 240);
+      scroller.scrollTop = 1_000;
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    flushFrames();
+
+    expect(scroller.scrollTop).toBe(1_000);
+    const row12Held = scroller.querySelector<HTMLElement>('[data-index="12"]')!;
+    expect(row12Held.style.top).toBe(`${12 * 88}px`);
+
+    // Intermediate scrollend events fired between wheel ticks/rAF steps must not break the hold.
+    act(() => {
+      scroller.dispatchEvent(new Event("scrollend"));
+    });
+    flushFrames();
+    expect(scroller.scrollTop).toBe(1_000);
+    expect(scroller.querySelector<HTMLElement>('[data-index="12"]')!.style.top).toBe(
+      `${12 * 88}px`,
+    );
+    expect(errorSpy).not.toHaveBeenCalled();
+
+    act(() => {
+      scroller.dispatchEvent(new Event("pointerdown"));
+    });
+    flushFrames();
+
+    expect(scroller.scrollTop).toBe(1_160);
+    const row12Flushed = scroller.querySelector<HTMLElement>('[data-index="12"]')!;
+    expect(row12Flushed.style.top).toBe(`${12 * 88 + 160}px`);
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it("flushes visual hold offset after the wheel idle timer elapses", () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.useFakeTimers();
+    try {
+      const heights = new Map<number, number>();
+      for (let i = 0; i < 45; i++) heights.set(i, 80);
+      const { scroller } = setupList(heights);
+
+      act(() => {
+        scroller.scrollTop = 1_400;
+        scroller.dispatchEvent(new Event("scroll"));
+      });
+      flushFrames();
+
+      act(() => {
+        scroller.dispatchEvent(new WheelEvent("wheel", { deltaY: -120, bubbles: true }));
+        heights.set(8, 240);
+        scroller.scrollTop = 1_000;
+        scroller.dispatchEvent(new Event("scroll"));
+      });
+      flushFrames();
+      expect(scroller.scrollTop).toBe(1_000);
+
+      act(() => {
+        vi.advanceTimersByTime(220);
+      });
+      flushFrames();
+
+      expect(scroller.scrollTop).toBe(1_160);
+      expect(scroller.querySelector<HTMLElement>('[data-index="12"]')!.style.top).toBe(
+        `${12 * 88 + 160}px`,
+      );
+      expect(errorSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("flushes visual hold offset before hitting the top scroll ceiling", () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const heights = new Map<number, number>();
+    for (let i = 0; i < 45; i++) heights.set(i, 80);
+    const { scroller } = setupList(heights);
+
+    act(() => {
+      scroller.scrollTop = 1_400;
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    flushFrames();
+
+    act(() => {
+      scroller.dispatchEvent(new WheelEvent("wheel", { deltaY: -120, bubbles: true }));
+      heights.set(8, 240);
+      scroller.scrollTop = 1_000;
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    flushFrames();
+    expect(scroller.scrollTop).toBe(1_000);
+
+    act(() => {
+      scroller.scrollTop = 250;
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    flushFrames();
+
+    expect(scroller.scrollTop).toBe(410);
+    const row8 = scroller.querySelector<HTMLElement>('[data-index="8"]')!;
+    expect(row8.style.top).toBe(`${8 * 88}px`);
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
 });
