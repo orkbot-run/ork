@@ -3,12 +3,16 @@
 // Inherited Apache-2.0 proxy behavior is preserved. Native callback routing is an Ork addition.
 
 import { isIP } from "node:net";
+import { COMPUTER_STREAM_PATH } from "@orkbot/contracts/computer-frame";
+import { INSTALLATION_TRANSPORT_PATH } from "@orkbot/contracts/installation-transport";
 import { USER_DEVICE_CONNECT_PATH } from "@orkbot/contracts/user-devices";
 import type { ProxyOptions } from "vite";
 import { appendForwardedFor } from "./forwarded-for.js";
 
 /** Vite treats a proxy key starting with `^` as a pattern for the request's path and query. */
 export const DEVICE_SOCKET = `^${USER_DEVICE_CONNECT_PATH}(?:\\?|$)`;
+export const INSTALLATION_TRANSPORT_SOCKET = `^${INSTALLATION_TRANSPORT_PATH}(?:\\?|$)`;
+export const COMPUTER_STREAM_SOCKET = `^${COMPUTER_STREAM_PATH}(?:\\?|$)`;
 
 /**
  * What the Vite development server forwards to the API. Production uses the Node gateway.
@@ -47,9 +51,10 @@ export function apiProxy(
   return {
     "/api": options(false),
     "^/callback(?:\\?|$)": options(false),
-    // A user's own computer keeps its device socket open here, the API's only upgrade. Vite
-    // matches other keys as prefixes, so this one is anchored to the exact path.
+    // Exact API WebSocket endpoints; Vite matches other keys as prefixes, so these are anchored.
     [DEVICE_SOCKET]: options(true),
+    [INSTALLATION_TRANSPORT_SOCKET]: options(true),
+    [COMPUTER_STREAM_SOCKET]: options(true),
     "/rpc": options(false),
     // Native app domain association, served by the API from deployment settings.
     "/.well-known/apple-app-site-association": options(false),

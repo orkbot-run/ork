@@ -30,7 +30,7 @@ export function TeachCaptureOverlay({
   screenWidth,
   screenHeight,
   live = false,
-  send = rpc.computer.input,
+  send,
   useStream,
   onInputError,
 }: {
@@ -45,24 +45,38 @@ export function TeachCaptureOverlay({
   onInputError?: (error: unknown) => void;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  const onInputErrorRef = useRef(onInputError);
+  onInputErrorRef.current = onInputError;
   const width = screenWidth ?? DEFAULT_COMPUTER_SCREEN.width;
   const height = screenHeight ?? DEFAULT_COMPUTER_SCREEN.height;
-  const streamAllowed = useStream ?? send === rpc.computer.input;
+  const skillId = skill?.id ?? null;
+  const skillRecording = skill?.status === "recording";
+  const overlayActive = enabled && (live || Boolean(skill)) && (!skill || skillRecording);
+  const streamAllowed = useStream ?? send === undefined;
 
   useEffect(() => {
-    if (!enabled || (!live && !skill) || (skill && skill.status !== "recording")) return;
+    if (!overlayActive) return;
     const overlay = rootRef.current;
     if (!overlay) return;
     const target: HTMLDivElement = overlay;
     let active = true;
-    if (live) target.focus({ preventScroll: true });
+    target.focus({ preventScroll: true });
+
+    function isPageControlTarget(eventTarget: EventTarget | null): boolean {
+      return (
+        eventTarget instanceof HTMLElement &&
+        Boolean(eventTarget.closest("button, input, textarea, select, a, [contenteditable]"))
+      );
+    }
 
     function enqueueInput(task: () => Promise<void>): Promise<void> {
       const queued = enqueueTeachComputerInput(botId, async () => {
         if (active) await task();
       });
       void queued.catch((error) => {
-        if (active) onInputError?.(error);
+        if (active) onInputErrorRef.current?.(error);
       });
       return queued;
     }
@@ -78,9 +92,11 @@ export function TeachCaptureOverlay({
           // Fall back to the HTTP RPC channel if the stream closed mid-flight.
         }
       }
+      const fallbackSend =
+        sendRef.current ?? ((input: RpcInput<"computer/input">) => rpc.computer.input(input));
       for (const event of events) {
         if (!active) return;
-        await send(toRpcInput(botId, event));
+        await fallbackSend(toRpcInput(botId, event));
       }
     }
 
@@ -162,9 +178,9 @@ export function TeachCaptureOverlay({
     }
 
     function onPointerDown(event: PointerEvent) {
-      if (live) target.focus({ preventScroll: true });
+      target.focus({ preventScroll: true });
       event.preventDefault();
-      target.setPointerCapture(event.pointerId);
+      target.setPointerCapture?.(event.pointerId);
       const { x, y } = pointerAt(event);
       void flushPendingKeys();
       void enqueueInput(() => sendPointer("down", x, y, buttonFor(event)));
@@ -201,7 +217,9 @@ export function TeachCaptureOverlay({
 
     function onPointerUp(event: PointerEvent) {
       event.preventDefault();
-      if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);
+      if (target.hasPointerCapture?.(event.pointerId)) {
+        target.releasePointerCapture?.(event.pointerId);
+      }
       const { x, y } = pointerAt(event);
       const button = buttonFor(event);
       const dragged = pendingMove !== null;
@@ -251,17 +269,13 @@ export function TeachCaptureOverlay({
       }
       // Keys aimed at page controls (the Stop teaching button, dialogs) must keep working;
       // only keystrokes with no other target belong to the demo.
-      if (
-        event.target instanceof HTMLElement &&
-        event.target.closest("button, input, textarea, select, a, [contenteditable]")
-      ) {
+      if (isPageControlTarget(event.target)) {
         return;
       }
       const isSingleChar = Array.from(event.key).length === 1;
       // AltGr (Windows/Linux Right Alt) and Option diacritics emit localized printable text.
       // Forward the resolved character via clipboard/type instead of an invalid modifier chord.
       const isAltGrText =
-        live &&
         isSingleChar &&
         !event.metaKey &&
         (event.getModifierState?.("AltGraph") || (event.altKey && /[^\x20-\x7e]/.test(event.key)));
@@ -273,7 +287,6 @@ export function TeachCaptureOverlay({
         return;
       }
       const pasteShortcut =
-        live &&
         !event.altKey &&
         !event.shiftKey &&
         event.key.toLowerCase() === "v" &&
@@ -289,7 +302,7 @@ export function TeachCaptureOverlay({
         });
         return;
       }
-      if (live && isApple && event.metaKey && !event.ctrlKey && !event.altKey) {
+      if (isApple && event.metaKey && !event.ctrlKey && !event.altKey) {
         const plain = teachCaptureKey(event.key);
         if (plain) {
           const mapped = computerInputForDomKey(plain);
@@ -329,7 +342,7 @@ export function TeachCaptureOverlay({
         }
       }
       let key = teachCaptureKey(event.key, event);
-      if (live && !event.metaKey) {
+      if (!event.metaKey) {
         const plain = teachCaptureKey(event.key);
         if (plain) {
           const mapped = computerInputForDomKey(plain);
@@ -361,7 +374,7 @@ export function TeachCaptureOverlay({
     }
 
     function onPaste(event: ClipboardEvent) {
-      if (!live) return;
+      if (isPageControlTarget(event.target)) return;
       const text = event.clipboardData?.getData("text/plain");
       if (!text) return;
       event.preventDefault();
@@ -371,7 +384,7 @@ export function TeachCaptureOverlay({
     }
 
     function onCompositionEnd(event: CompositionEvent) {
-      if (!live || !event.data) return;
+      if (isPageControlTarget(event.target) || !event.data) return;
       void flushPendingKeys();
       void enqueueInput(() => sendClipboard(event.data));
     }
@@ -389,10 +402,8 @@ export function TeachCaptureOverlay({
     target.addEventListener("contextmenu", onContextMenu);
     const keyboardTarget = live ? target : window;
     keyboardTarget.addEventListener("keydown", onKeyDown as EventListener);
-    if (live) {
-      target.addEventListener("paste", onPaste as EventListener);
-      target.addEventListener("compositionend", onCompositionEnd as EventListener);
-    }
+    target.addEventListener("paste", onPaste as EventListener);
+    target.addEventListener("compositionend", onCompositionEnd as EventListener);
     return () => {
       unregisterFlusher();
       active = false;
@@ -405,14 +416,12 @@ export function TeachCaptureOverlay({
       target.removeEventListener("wheel", onWheel);
       target.removeEventListener("contextmenu", onContextMenu);
       keyboardTarget.removeEventListener("keydown", onKeyDown as EventListener);
-      if (live) {
-        target.removeEventListener("paste", onPaste as EventListener);
-        target.removeEventListener("compositionend", onCompositionEnd as EventListener);
-      }
+      target.removeEventListener("paste", onPaste as EventListener);
+      target.removeEventListener("compositionend", onCompositionEnd as EventListener);
     };
-  }, [botId, enabled, height, skill, width, live, send, streamAllowed, onInputError]);
+  }, [botId, overlayActive, skillId, height, width, live, streamAllowed]);
 
-  if (!enabled || (!live && !skill) || (skill && skill.status !== "recording")) return null;
+  if (!overlayActive) return null;
 
   return live ? (
     <div
@@ -422,14 +431,15 @@ export function TeachCaptureOverlay({
       tabIndex={-1}
       aria-label={t`Computer controls`}
       aria-description={t`Press Shift+Escape to leave computer controls.`}
-      className="absolute inset-0 z-10 cursor-crosshair bg-transparent"
+      className="absolute inset-0 z-10 cursor-crosshair bg-transparent focus:outline-none"
     />
   ) : (
     <div
       ref={rootRef}
       data-testid="teach-capture-overlay"
       role="presentation"
-      className="absolute inset-0 z-10 cursor-crosshair bg-transparent"
+      tabIndex={-1}
+      className="absolute inset-0 z-10 cursor-crosshair bg-transparent focus:outline-none"
     />
   );
 }
