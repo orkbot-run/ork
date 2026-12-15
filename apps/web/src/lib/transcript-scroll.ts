@@ -134,3 +134,68 @@ export function estimateTranscriptRowHeight(
   const total = Math.round(contentHeight + padding + extra);
   return Math.max(44, Math.min(4_500, total));
 }
+
+/**
+ * Identify Linux WebKitGTK (Tauri/Epiphany) so wheel sensitivity compensation
+ * never alters Chromium, Firefox, macOS/iOS WebKit, Windows, Android, or jsdom.
+ */
+export function isLinuxWebKit(
+  userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "",
+): boolean {
+  return (
+    /Linux/i.test(userAgent) &&
+    /AppleWebKit\//i.test(userAgent) &&
+    !/Chrome\/|Chromium\/|Edg\/|OPR\/|Android|jsdom/i.test(userAgent)
+  );
+}
+
+/** Convert DOM wheel deltas (line, page, or pixel mode) into pixel units. */
+export function normalizeWheelDeltaY(
+  deltaY: number,
+  deltaMode: number,
+  pageHeight: number,
+): number {
+  if (deltaMode === 1) return deltaY * 40;
+  if (deltaMode === 2) return deltaY * Math.max(pageHeight, 100);
+  return deltaY;
+}
+
+/**
+ * Boost WebKitGTK's small GTK3 wheel steps (~40-53px/notch) to match desktop Chromium feel,
+ * tapering large single-event ticks and capping step size relative to viewport height.
+ */
+export function scaleLinuxWebKitWheelDelta(
+  deltaY: number,
+  deltaMode: number,
+  pageHeight: number,
+): number {
+  const raw = normalizeWheelDeltaY(deltaY, deltaMode, pageHeight);
+  if (!Number.isFinite(raw) || raw === 0) return 0;
+  const abs = Math.abs(raw);
+  const boosted = abs <= 60 ? abs * 2.5 : 60 * 2.5 + (abs - 60) * 1.5;
+  const maxStep = Math.max(260, Math.max(pageHeight, 100) * 0.75);
+  return Math.sign(raw) * Math.min(boosted, maxStep);
+}
+
+/** Return true when a scrollable descendant inside `scroller` can still consume `deltaY`. */
+export function shouldDelegateWheelToChild(
+  target: EventTarget | null,
+  scroller: HTMLElement,
+  deltaY: number,
+): boolean {
+  let node: Element | null = target instanceof Element ? target : null;
+  while (node && node !== scroller) {
+    if (node instanceof HTMLElement) {
+      const overflowY = getComputedStyle(node).overflowY;
+      if (
+        (overflowY === "auto" || overflowY === "scroll" || overflowY === "overlay") &&
+        node.scrollHeight > node.clientHeight + 1
+      ) {
+        if (deltaY < 0 && node.scrollTop > 0) return true;
+        if (deltaY > 0 && node.scrollTop + node.clientHeight < node.scrollHeight - 1) return true;
+      }
+    }
+    node = node.parentElement;
+  }
+  return false;
+}

@@ -47,7 +47,10 @@ import { CHAT_USER_TEXT_SURFACE, TRANSCRIPT_CONTENT_PADDING } from "../../lib/tr
 import {
   estimateTranscriptRowHeight,
   firstVisibleTranscriptRow,
+  isLinuxWebKit,
   longReplyScrollTop,
+  scaleLinuxWebKitWheelDelta,
+  shouldDelegateWheelToChild,
   transcriptIsNearEnd,
   transcriptMovedDown,
 } from "../../lib/transcript-scroll";
@@ -514,8 +517,18 @@ export const Transcript = memo(function Transcript({
       window.removeEventListener("blur", onWindowBlur);
     };
   }, [evaluateSelection, followIfNearEnd]);
+  const wheelPendingDelta = useRef(0);
+  const wheelRafId = useRef<number | null>(null);
+  const cancelWheelBoost = useCallback(() => {
+    wheelPendingDelta.current = 0;
+    if (wheelRafId.current !== null) {
+      window.cancelAnimationFrame(wheelRafId.current);
+      wheelRafId.current = null;
+    }
+  }, []);
   const scrollToEnd = useCallback(
     (behavior: "auto" | "smooth") => {
+      cancelWheelBoost();
       const element = scrollRef.current;
       if (!element) return;
       following.current = true;
@@ -532,7 +545,7 @@ export const Transcript = memo(function Transcript({
         }, 2_000);
       }
     },
-    [scrollRef],
+    [cancelWheelBoost, scrollRef],
   );
   const snapToEnd = useCallback(() => scrollToEnd("auto"), [scrollToEnd]);
 
@@ -565,6 +578,7 @@ export const Transcript = memo(function Transcript({
     following.current = false;
     autoScrolling.current = false;
     jumpScrolling.current = true;
+    cancelWheelBoost();
     windowScroll.current?.cancel();
     element.addEventListener("scrollend", endJumpScroll, { once: true });
     window.clearTimeout(jumpScrollTimer.current);
@@ -583,7 +597,15 @@ export const Transcript = memo(function Transcript({
       { duration: 1200 },
     );
     onScrollRequestHandled();
-  }, [messages, scrollRequest, scrollRef, endJumpScroll, onScrollRequestHandled, jumpMessageId]);
+  }, [
+    messages,
+    scrollRequest,
+    scrollRef,
+    cancelWheelBoost,
+    endJumpScroll,
+    onScrollRequestHandled,
+    jumpMessageId,
+  ]);
 
   const followedRequest = useRef(followRequest);
   useLayoutEffect(() => {
@@ -669,6 +691,7 @@ export const Transcript = memo(function Transcript({
     following.current = false;
     replyFollow.current = null;
     autoScrolling.current = false;
+    cancelWheelBoost();
     windowScroll.current?.cancel();
     const row = firstVisibleTranscriptRow(scrollRef.current);
     const id = row?.dataset.messageId;
@@ -685,7 +708,75 @@ export const Transcript = memo(function Transcript({
       }
       throw error;
     });
-  }, [olderCursor, onLoadOlder, scrollRef]);
+  }, [cancelWheelBoost, olderCursor, onLoadOlder, scrollRef]);
+
+  useEffect(() => {
+    const element = scrollRef.current;
+    if (!element || !isLinuxWebKit()) return;
+    const step = () => {
+      wheelRafId.current = null;
+      const remaining = wheelPendingDelta.current;
+      if (Math.abs(remaining) < 0.75) {
+        wheelPendingDelta.current = 0;
+        if (remaining !== 0) element.scrollTop += remaining;
+        return;
+      }
+      const minChunk = Math.min(Math.abs(remaining), 14);
+      const chunk = Math.sign(remaining) * Math.max(Math.abs(remaining) * 0.42, minChunk);
+      const before = element.scrollTop;
+      element.scrollTop = before + chunk;
+      if (element.scrollTop === before) {
+        wheelPendingDelta.current = 0;
+        return;
+      }
+      wheelPendingDelta.current = remaining - chunk;
+      wheelRafId.current = window.requestAnimationFrame(step);
+    };
+    const onWheelBoost = (event: WheelEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.deltaY === 0
+      ) {
+        return;
+      }
+      if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+      if (shouldDelegateWheelToChild(event.target, element, event.deltaY)) return;
+      if (event.deltaY < 0 && element.scrollTop <= 0) return;
+      if (
+        event.deltaY > 0 &&
+        element.scrollTop + element.clientHeight >= element.scrollHeight - 1
+      ) {
+        return;
+      }
+      const scaled = scaleLinuxWebKitWheelDelta(
+        event.deltaY,
+        event.deltaMode,
+        element.clientHeight,
+      );
+      if (scaled === 0) return;
+      event.preventDefault();
+      if (
+        wheelPendingDelta.current !== 0 &&
+        Math.sign(scaled) !== Math.sign(wheelPendingDelta.current)
+      ) {
+        wheelPendingDelta.current = 0;
+      }
+      wheelPendingDelta.current += scaled;
+      if (wheelRafId.current === null) {
+        wheelRafId.current = window.requestAnimationFrame(step);
+      }
+    };
+    element.addEventListener("wheel", onWheelBoost, { passive: false });
+    element.addEventListener("keydown", cancelWheelBoost, { passive: true });
+    return () => {
+      element.removeEventListener("wheel", onWheelBoost);
+      element.removeEventListener("keydown", cancelWheelBoost);
+      cancelWheelBoost();
+    };
+  }, [cancelWheelBoost, scrollRef]);
 
   useEffect(
     () => () => {
@@ -714,6 +805,7 @@ export const Transcript = memo(function Transcript({
               ? event.target.closest("[data-message-id]")?.getAttribute("data-message-id")
               : null;
           if (!held || targetMessageId !== held.id) replyFollow.current = null;
+          cancelWheelBoost();
           windowScroll.current?.cancel();
           lastScrollTop.current = event.currentTarget.scrollTop;
           autoScrolling.current = false;
@@ -727,6 +819,7 @@ export const Transcript = memo(function Transcript({
               ? event.target.closest("[data-message-id]")?.getAttribute("data-message-id")
               : null;
           if (!held || targetMessageId !== held.id) replyFollow.current = null;
+          cancelWheelBoost();
           windowScroll.current?.cancel();
           lastScrollTop.current = event.currentTarget.scrollTop;
           autoScrolling.current = false;
