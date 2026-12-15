@@ -10,8 +10,16 @@ import type {
 import http from "node:http";
 import https from "node:https";
 import type { Duplex } from "node:stream";
+import { COMPUTER_STREAM_PATH } from "@orkbot/contracts/computer-frame";
+import { INSTALLATION_TRANSPORT_PATH } from "@orkbot/contracts/installation-transport";
 import { USER_DEVICE_CONNECT_PATH } from "@orkbot/contracts/user-devices";
 import { appendForwardedFor } from "../forwarded-for.js";
+
+const API_UPGRADE_PATHS = new Set<string>([
+  USER_DEVICE_CONNECT_PATH,
+  INSTALLATION_TRANSPORT_PATH,
+  COMPUTER_STREAM_PATH,
+]);
 
 const HEADERS_TIMEOUT_MS = 20_000;
 const HOP_HEADERS = [
@@ -95,15 +103,17 @@ export function rejectUpgrade(socket: Duplex, status = 404) {
     );
 }
 
-/** The API's only WebSocket is matched before decoding or normalizing the request path. */
+/** Allowed API WebSocket paths are matched before decoding or normalizing the request path. */
 export function proxyDeviceUpgrade(
   req: IncomingMessage,
   socket: Duplex,
   head: Buffer,
   target: URL,
 ) {
+  const pathname = req.url?.split("?", 1)[0];
   if (
-    req.url?.split("?", 1)[0] !== USER_DEVICE_CONNECT_PATH ||
+    !pathname ||
+    !API_UPGRADE_PATHS.has(pathname) ||
     req.headers.upgrade?.toLowerCase() !== "websocket"
   ) {
     rejectUpgrade(socket);

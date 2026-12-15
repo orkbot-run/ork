@@ -7,7 +7,11 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { USER_DEVICE_CONNECT_PATH } from "@orkbot/contracts";
+import {
+  COMPUTER_STREAM_PATH,
+  INSTALLATION_TRANSPORT_PATH,
+  USER_DEVICE_CONNECT_PATH,
+} from "@orkbot/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import { hostAllowed } from "./api-proxy.js";
 import { createGateway } from "./gateway/server.js";
@@ -91,21 +95,37 @@ describe("apiProxy", () => {
     const unrelated = await fetch(`http://127.0.0.1:${port}/callback-other`);
     expect(await unrelated.text()).toBe("<!doctype html>");
   });
-  it("forwards the device socket and preserves authentication, origin and address headers", async () => {
+  it("forwards the device, installation transport, and computer stream sockets with headers", async () => {
     const { target, upgrades } = await startApi();
     const port = await startGateway(target);
 
-    await expect(
-      upgrade(port, {
-        path: `${USER_DEVICE_CONNECT_PATH}?v=1`,
-        headers: {
-          Authorization: "Bearer fake-device-token",
-          Origin: "https://app.example.test",
-          "X-Forwarded-For": "203.0.113.9",
-        },
-      }),
-    ).resolves.toBe(101);
+    for (const socketPath of [
+      `${USER_DEVICE_CONNECT_PATH}?v=1`,
+      INSTALLATION_TRANSPORT_PATH,
+      `${COMPUTER_STREAM_PATH}?botId=bot-1`,
+    ]) {
+      await expect(
+        upgrade(port, {
+          path: socketPath,
+          headers: {
+            Authorization: "Bearer fake-device-token",
+            Origin: "https://app.example.test",
+            "X-Forwarded-For": "203.0.113.9",
+          },
+        }),
+      ).resolves.toBe(101);
+    }
     expect(upgrades).toEqual([
+      expect.objectContaining({
+        authorization: "Bearer fake-device-token",
+        origin: "https://app.example.test",
+        "x-forwarded-for": "203.0.113.9, 127.0.0.1",
+      }),
+      expect.objectContaining({
+        authorization: "Bearer fake-device-token",
+        origin: "https://app.example.test",
+        "x-forwarded-for": "203.0.113.9, 127.0.0.1",
+      }),
       expect.objectContaining({
         authorization: "Bearer fake-device-token",
         origin: "https://app.example.test",
@@ -131,6 +151,10 @@ describe("apiProxy", () => {
     `${USER_DEVICE_CONNECT_PATH}%2f..%2fthreads`,
     `${USER_DEVICE_CONNECT_PATH}x`,
     `${USER_DEVICE_CONNECT_PATH}/../../threads`,
+    `${INSTALLATION_TRANSPORT_PATH}x`,
+    `${INSTALLATION_TRANSPORT_PATH}%2f..%2fthreads`,
+    `${COMPUTER_STREAM_PATH}x`,
+    `${COMPUTER_STREAM_PATH}/../../threads`,
   ])("forwards no other upgrade path, such as %s", async (path) => {
     const { target, upgrades } = await startApi();
     const port = await startGateway(target);

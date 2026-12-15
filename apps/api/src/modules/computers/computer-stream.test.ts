@@ -706,4 +706,97 @@ describe("ComputerStreamHub", () => {
     expect(frame?.meta.width).toBe(1);
     expect(frame?.meta.height).toBe(1);
   });
+
+  it("defers starting a new observe frame capture while WebSocket input is in flight and wakes immediately afterward", async () => {
+    const h = createHarness();
+    h.state.bot.computer.controlHolder = "user";
+    h.state.bot.computer.controlBotId = "bot-1";
+    h.state.bot.computer.controlLeaseId = "lease-1";
+    h.state.bot.computer.controlLeaseExpiresAt = new Date(Date.now() + 60_000);
+
+    let releaseObserve1!: () => void;
+    const observe1Gate = new Promise<void>((resolve) => {
+      releaseObserve1 = resolve;
+    });
+    let observe1Entered!: () => void;
+    const onObserve1Entered = new Promise<void>((resolve) => {
+      observe1Entered = resolve;
+    });
+    let releaseInput!: () => void;
+    const inputGate = new Promise<void>((resolve) => {
+      releaseInput = resolve;
+    });
+    let inputEntered!: () => void;
+    const onInputEntered = new Promise<void>((resolve) => {
+      inputEntered = resolve;
+    });
+
+    h.sandbox.observe.mockImplementation(async () => {
+      const count = ++h.state.frameCount;
+      if (count === 1) {
+        observe1Entered();
+        await observe1Gate;
+      }
+      return {
+        frameId: `frame-${count}`,
+        capturedAt: new Date().toISOString(),
+        mimeType: "image/png" as const,
+        image: h.state.currentImage,
+        width: 1,
+        height: 1,
+      };
+    });
+    h.sandbox.sendInput.mockImplementation(async (_ref, input) => {
+      h.sandboxInputs.push(input);
+      inputEntered();
+      await inputGate;
+    });
+
+    const server = createServer();
+    server.on("upgrade", h.hub.handleUpgrade);
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    cleanups.push(async () => {
+      await h.hub.close();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    });
+    const port = (server.address() as { port: number }).port;
+    const ws = new WebSocket(`ws://127.0.0.1:${port}${COMPUTER_STREAM_PATH}?botId=bot-1`, {
+      origin: "orkbot://",
+    });
+    cleanups.push(() => {
+      ws.terminate();
+    });
+    const q = createMessageQueue(ws);
+    await once(ws, "open");
+    await q.nextJson();
+    await onObserve1Entered;
+
+    ws.send(
+      JSON.stringify({
+        type: "input",
+        seq: 1,
+        events: [{ kind: "key", key: "a" }],
+      }),
+    );
+    await onInputEntered;
+
+    // Finish frame 1 while input is still in flight; frame 2 observe must wait for the input.
+    releaseObserve1();
+    const frame1 = decodeComputerStreamFrame(await q.nextBinary());
+    expect(frame1?.meta.id).toBeTruthy();
+    ws.send(JSON.stringify({ type: "ack", id: frame1!.meta.id }));
+
+    await new Promise((resolve) => setTimeout(resolve, 35));
+    expect(h.sandbox.observe).toHaveBeenCalledTimes(1);
+
+    h.state.currentImage = solidPng1x1(40, 50, 60);
+    releaseInput();
+    expect(await q.nextJson()).toEqual({ type: "ack", seq: 1, ok: true });
+    await vi.waitFor(() => {
+      expect(h.sandbox.observe).toHaveBeenCalledTimes(2);
+    });
+    const frame2 = decodeComputerStreamFrame(await q.nextBinary());
+    expect(frame2?.meta.id).not.toBe(frame1?.meta.id);
+  });
 });

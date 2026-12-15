@@ -3,11 +3,19 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { USER_DEVICE_CONNECT_PATH } from "@orkbot/contracts";
+import {
+  COMPUTER_STREAM_PATH,
+  INSTALLATION_TRANSPORT_PATH,
+  USER_DEVICE_CONNECT_PATH,
+} from "@orkbot/contracts";
 import type { ProxyOptions, UserConfig } from "vite";
 import { createServer, loadConfigFromFile } from "vite";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEVICE_SOCKET } from "./api-proxy.js";
+import {
+  COMPUTER_STREAM_SOCKET,
+  DEVICE_SOCKET,
+  INSTALLATION_TRANSPORT_SOCKET,
+} from "./api-proxy.js";
 import { createGateway } from "./gateway/server.js";
 
 const configFile = path.resolve(import.meta.dirname, "../vite.config.ts");
@@ -21,12 +29,12 @@ afterEach(async () => {
   }
 });
 
-function upgrade(port: number, host: string) {
+function upgrade(port: number, host: string, pathname = USER_DEVICE_CONNECT_PATH) {
   return new Promise<number | undefined>((resolve, reject) => {
     const request = http.request({
       host: "127.0.0.1",
       port,
-      path: USER_DEVICE_CONNECT_PATH,
+      path: pathname,
       headers: {
         Host: host,
         Connection: "Upgrade",
@@ -68,14 +76,18 @@ async function useStandInApi() {
 }
 
 describe("vite.config", () => {
-  it("loads and forwards only the device socket's upgrades", async () => {
+  it("loads and forwards only the allowed API WebSocket upgrades", async () => {
     const loaded = await loadConfigFromFile({ command: "serve", mode: "production" }, configFile);
     const config = loaded?.config as UserConfig;
     for (const proxy of [config.server?.proxy]) {
       const upgrades = Object.entries(proxy ?? {})
         .filter(([, options]) => (options as ProxyOptions).ws)
         .map(([context]) => context);
-      expect(upgrades).toEqual([DEVICE_SOCKET]);
+      expect(upgrades).toEqual([
+        DEVICE_SOCKET,
+        INSTALLATION_TRANSPORT_SOCKET,
+        COMPUTER_STREAM_SOCKET,
+      ]);
       expect(proxy).toHaveProperty("/api");
     }
   });
@@ -101,7 +113,7 @@ describe("vite.config", () => {
     await expect(upgrade(port, "evil.example")).resolves.toBe(403);
   });
 
-  it("lets the device socket through for the hosts the dev server serves", async () => {
+  it("lets allowed API sockets through for the hosts the dev server serves", async () => {
     await useStandInApi();
 
     // Hosts given here reach only the dev server's list, not the preview server's.
@@ -118,6 +130,10 @@ describe("vite.config", () => {
 
     await expect(upgrade(port, "app.example.test")).resolves.toBe(101);
     await expect(upgrade(port, "dev.example.test")).resolves.toBe(101);
+    await expect(upgrade(port, "app.example.test", INSTALLATION_TRANSPORT_PATH)).resolves.toBe(101);
+    await expect(
+      upgrade(port, "app.example.test", `${COMPUTER_STREAM_PATH}?botId=bot-1`),
+    ).resolves.toBe(101);
     await expect(upgrade(port, "evil.example")).resolves.toBe(404);
   });
 });

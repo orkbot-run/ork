@@ -15,6 +15,7 @@ import { TeachCaptureOverlay } from "./teach/TeachCaptureOverlay";
 import { registerComputerStreamInput } from "./teach/teach-computer-input-chain";
 
 const WS_RETRY_DELAYS_MS = [500, 1000, 2000] as const;
+const IGNORE_INPUT_ERROR = () => undefined;
 
 /** Render live computer frames over scoped WebSocket (with HTTP polling fallback). */
 export function NativeComputerScreen({
@@ -268,19 +269,19 @@ export function NativeComputerScreen({
   return (
     <div
       data-computer-screen="true"
-      className="relative grid h-full w-full place-items-center overflow-hidden bg-background"
+      className="relative flex h-full w-full items-center justify-center overflow-hidden bg-background"
     >
       {!message && activeMode === "ws" ? (
         <canvas
           ref={canvasRef}
           aria-label={t`Bot screen`}
-          className={canvasVisible ? "h-full w-full object-contain" : "hidden"}
+          className={canvasVisible ? "absolute inset-0 h-full w-full object-contain" : "hidden"}
         />
       ) : null}
       {fallbackSrc ? (
         <img
           alt={t`Bot screen`}
-          className="h-full w-full object-contain"
+          className="absolute inset-0 h-full w-full object-contain"
           draggable={false}
           onError={() => onError(new Error(t`Could not load the desktop.`))}
           src={fallbackSrc}
@@ -301,7 +302,7 @@ export function NativeComputerScreen({
           screenHeight={screenSize.height}
           send={scope.input}
           useStream={activeMode === "ws"}
-          onInputError={() => undefined}
+          onInputError={IGNORE_INPUT_ERROR}
         />
       ) : null}
     </div>

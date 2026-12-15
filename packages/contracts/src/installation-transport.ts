@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ork contributors
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+import { isPrivateNetworkHost } from "@orkbot/contracts/network-host";
 import { z } from "zod";
-import { isPrivateNetworkHost } from "./network-host.js";
 
 export const INSTALLATION_TRANSPORT_PATH = "/api/installation-transport/v1";
 export const INSTALLATION_TRANSPORT_LEASE_PURPOSE = "ork-installation-transport-lease-v1";

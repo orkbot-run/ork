@@ -54,6 +54,7 @@ const TEACH_BATCH_MAX_BUFFERED = 25;
 const MAX_BUFFERED_AMOUNT_BYTES = 512 * 1024;
 const MAX_SLOW_CONSUMER_BYTES = 2 * 1024 * 1024;
 const MAX_IN_FLIGHT_FRAMES = 2;
+const INPUT_PRIORITY_WAIT_MS = 400;
 
 export interface ComputerStreamSession {
   actor: Actor;
@@ -354,9 +355,11 @@ export class ComputerStreamHub {
     let teachFlushPromise: Promise<void> = Promise.resolve();
     let inputChain: Promise<void> = Promise.resolve();
     let scopeRefreshPromise: Promise<boolean> | null = null;
+    let pendingInputs = 0;
 
     let capacityWake: (() => void) | null = null;
     let framePoke: (() => void) | null = null;
+    let inputIdleWake: (() => void) | null = null;
     const stopController = new AbortController();
 
     const sendJson = (message: ComputerStreamServerMessage) => {
@@ -374,6 +377,12 @@ export class ComputerStreamHub {
     const pokeFrameLoop = () => {
       const resolve = framePoke;
       framePoke = null;
+      resolve?.();
+    };
+
+    const wakeInputIdle = () => {
+      const resolve = inputIdleWake;
+      inputIdleWake = null;
       resolve?.();
     };
 
@@ -442,6 +451,7 @@ export class ComputerStreamHub {
         stopController.abort();
         wakeCapacity();
         pokeFrameLoop();
+        wakeInputIdle();
       }
       disposePermission();
       await inputChain.catch(() => undefined);
@@ -560,6 +570,24 @@ export class ComputerStreamHub {
         framePoke = onPoke;
       });
 
+    const waitForPendingInputs = () =>
+      new Promise<void>((resolve) => {
+        if (stopped || pendingInputs === 0) {
+          resolve();
+          return;
+        }
+        const timer = setTimeout(() => {
+          if (inputIdleWake === onDone) inputIdleWake = null;
+          resolve();
+        }, INPUT_PRIORITY_WAIT_MS);
+        timer.unref?.();
+        const onDone = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+        inputIdleWake = onDone;
+      });
+
     const handleClientMessage = (msg: ComputerStreamClientMessage) => {
       if (stopped) return;
       if (msg.type === "ack") {
@@ -579,6 +607,7 @@ export class ComputerStreamHub {
       }
 
       const mappedEvents = msg.events.map(toTeachInput);
+      pendingInputs += 1;
       inputChain = inputChain.then(async () => {
         try {
           if (stopped || permission?.signal.aborted) {
@@ -706,7 +735,6 @@ export class ComputerStreamHub {
               () => undefined,
             );
           }
-          pokeFrameLoop();
           sendJson({ type: "ack", seq: msg.seq, ok: true, ...(stale ? { stale: true } : {}) });
         } catch (error) {
           sendJson({
@@ -715,6 +743,12 @@ export class ComputerStreamHub {
             ok: false,
             error: error instanceof Error ? error.message.slice(0, 200) : "Computer input failed.",
           });
+        } finally {
+          pendingInputs = Math.max(0, pendingInputs - 1);
+          if (pendingInputs === 0) {
+            wakeInputIdle();
+            pokeFrameLoop();
+          }
         }
       });
     };
@@ -724,6 +758,10 @@ export class ComputerStreamHub {
       while (!stopped && ws.readyState === WebSocket.OPEN) {
         if (!(await waitCapacity())) break;
         if (!(await verifyScope(false)) || !latestComputer) break;
+        if (pendingInputs > 0) {
+          await waitForPendingInputs();
+          if (stopped || ws.readyState !== WebSocket.OPEN) break;
+        }
         const currentComputer = latestComputer;
         try {
           const adapter = await runAsTenant(actor, () =>
@@ -840,6 +878,7 @@ export class ComputerStreamHub {
       stopController.abort();
       wakeCapacity();
       pokeFrameLoop();
+      wakeInputIdle();
       disposePermission();
       void inputChain
         .catch(() => undefined)

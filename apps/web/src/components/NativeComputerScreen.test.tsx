@@ -136,7 +136,10 @@ describe("NativeComputerScreen", () => {
       ]);
     });
 
-    expect(container.querySelector("[data-computer-screen='true']")).not.toBeNull();
+    const screenContainer = container.querySelector<HTMLElement>("[data-computer-screen='true']");
+    expect(screenContainer).not.toBeNull();
+    expect(screenContainer?.className).toContain("flex");
+    expect(screenContainer?.className).not.toContain("grid");
     const registeredInput = getComputerStreamInput("bot-ws");
     expect(registeredInput).toBeDefined();
 
@@ -175,6 +178,7 @@ describe("NativeComputerScreen", () => {
 
     const canvas = container.querySelector("canvas");
     expect(canvas).not.toBeNull();
+    expect(canvas?.className).toContain("absolute inset-0 h-full w-full object-contain");
     expect(canvas?.className).not.toContain("hidden");
 
     // Interactive input routes through WS stream input sender.
@@ -220,6 +224,7 @@ describe("NativeComputerScreen", () => {
       expect(frameRpc).toHaveBeenCalled();
       const img = container.querySelector("img");
       expect(img?.getAttribute("src")).toContain("data:image/png;base64,");
+      expect(img?.className).toContain("absolute inset-0 h-full w-full object-contain");
     });
     expect(getComputerStreamInput("bot-fallback")).toBeUndefined();
 
