@@ -244,6 +244,7 @@ export function ComputerOverlay({
                   enabled={Boolean(recordingSkill)}
                   screenWidth={computer?.screenWidth}
                   screenHeight={computer?.screenHeight}
+                  useStream={embeddedScreenUrl === COMPUTER_FRAME_SOURCE}
                 />
               ) : null}
             </>

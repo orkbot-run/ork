@@ -10,8 +10,19 @@ import { afterEach, expect, it, vi } from "vitest";
 import { TeachCaptureOverlay } from "./TeachCaptureOverlay";
 import { flushTeachComputerInput, registerComputerStreamInput } from "./teach-computer-input-chain";
 
-const computerInput = vi.hoisted(() => vi.fn(async () => ({ ok: true })));
-vi.mock("../../lib/rpc", () => ({ rpc: { computer: { input: computerInput } } }));
+const computerInput = vi.hoisted(() => vi.fn(async (_input?: unknown) => ({ ok: true })));
+vi.mock("../../lib/rpc", () => ({
+  rpc: {
+    computer: new Proxy(
+      {},
+      {
+        // Match @orpc/client: each property lookup yields a distinct function identity.
+        get: (_target, prop) =>
+          prop === "input" ? (input: unknown) => computerInput(input) : undefined,
+      },
+    ),
+  },
+}));
 
 const skill = {
   id: "skill-1",
@@ -370,6 +381,218 @@ it("batches teaching keys through registered WS stream and drains on flushTeachC
       ],
     ]);
     expect(sender.flush).toHaveBeenCalledTimes(1);
+    expect(computerInput).not.toHaveBeenCalled();
+  } finally {
+    unregister();
+    act(() => root.unmount());
+    container.remove();
+  }
+});
+
+it("keeps WS teaching input alive across parent re-renders with cloned skill and reclaimable focus", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  document.body.append(container);
+  const button = document.createElement("button");
+  button.type = "button";
+  const protectedInput = document.createElement("input");
+  const overlayHost = document.createElement("div");
+  container.append(button, protectedInput, overlayHost);
+  const root = createRoot(overlayHost);
+
+  let releaseFirst!: () => void;
+  const firstGate = new Promise<void>((resolve) => {
+    releaseFirst = resolve;
+  });
+  const batches: Array<unknown> = [];
+  let sendCount = 0;
+  const sender = {
+    sendInputs: vi.fn(async (events: readonly unknown[]) => {
+      sendCount += 1;
+      batches.push(events);
+      if (sendCount === 1) await firstGate;
+    }),
+    flush: vi.fn(async () => undefined),
+  };
+  const unregister = registerComputerStreamInput("bot-1", sender);
+
+  try {
+    await act(async () => {
+      root.render(
+        <TeachCaptureOverlay
+          botId="bot-1"
+          skill={{ ...skill }}
+          enabled
+          screenWidth={1280}
+          screenHeight={800}
+        />,
+      );
+    });
+    const overlay = overlayHost.firstElementChild as HTMLElement;
+    overlay.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 640, height: 400, right: 640, bottom: 400 }) as DOMRect;
+
+    // While user intentionally types in Protected input, keys do not leak to the remote screen.
+    protectedInput.focus();
+    expect(document.activeElement).toBe(protectedInput);
+    await act(async () => {
+      protectedInput.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "p", bubbles: true, cancelable: true }),
+      );
+    });
+    expect(sender.sendInputs).not.toHaveBeenCalled();
+
+    // Clicking the overlay moves focus off the button/input back onto the remote screen.
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    const PointerOrMouse = window.PointerEvent ?? MouseEvent;
+    await act(async () => {
+      overlay.dispatchEvent(
+        new PointerOrMouse("pointerdown", {
+          clientX: 100,
+          clientY: 100,
+          button: 0,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      overlay.dispatchEvent(
+        new PointerOrMouse("pointerup", {
+          clientX: 100,
+          clientY: 100,
+          button: 0,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    expect(document.activeElement).toBe(overlay);
+
+    // Queue printable keys while first key is in flight, then re-render with a cloned skill
+    // object (simulating polling/timer re-renders); queued keys must not be discarded!
+    await act(async () => {
+      overlay.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "x", bubbles: true, cancelable: true }),
+      );
+      overlay.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "y", bubbles: true, cancelable: true }),
+      );
+    });
+    await act(async () => {
+      root.render(
+        <TeachCaptureOverlay
+          botId="bot-1"
+          skill={{ ...skill }}
+          enabled
+          screenWidth={1280}
+          screenHeight={800}
+        />,
+      );
+    });
+    await act(async () => {
+      overlay.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "z", bubbles: true, cancelable: true }),
+      );
+    });
+
+    await act(async () => {
+      releaseFirst();
+      await flushTeachComputerInput("bot-1");
+    });
+
+    expect(batches).toEqual([
+      [{ kind: "pointer", x: 200, y: 200, button: "left", type: "down" }],
+      [{ kind: "pointer", x: 200, y: 200, button: "left", type: "up" }],
+      [{ kind: "key", key: "x" }],
+      [
+        { kind: "key", key: "y" },
+        { kind: "key", key: "z" },
+      ],
+    ]);
+    expect(computerInput).not.toHaveBeenCalled();
+  } finally {
+    unregister();
+    act(() => root.unmount());
+    container.remove();
+  }
+});
+
+it("forwards AltGr diacritics, Ctrl shortcuts, and paste in Teach mode while keeping Protected input safe", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  document.body.append(container);
+  const protectedInput = document.createElement("input");
+  const overlayHost = document.createElement("div");
+  container.append(protectedInput, overlayHost);
+  const root = createRoot(overlayHost);
+
+  const batches: Array<unknown> = [];
+  const sender = {
+    sendInputs: vi.fn(async (events: readonly unknown[]) => {
+      batches.push(events);
+    }),
+    flush: vi.fn(async () => undefined),
+  };
+  const unregister = registerComputerStreamInput("bot-1", sender);
+
+  try {
+    await act(async () => {
+      root.render(
+        <TeachCaptureOverlay
+          botId="bot-1"
+          skill={skill}
+          enabled
+          screenWidth={1280}
+          screenHeight={800}
+        />,
+      );
+    });
+    const overlay = overlayHost.firstElementChild as HTMLElement;
+    expect(document.activeElement).toBe(overlay);
+
+    await act(async () => {
+      overlay.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ą",
+          altKey: true,
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      overlay.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "a",
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      const pasteEvent = new Event("paste", { bubbles: true, cancelable: true }) as ClipboardEvent;
+      Object.defineProperty(pasteEvent, "clipboardData", {
+        value: { getData: (type: string) => (type === "text/plain" ? "zażółć" : "") },
+      });
+      overlay.dispatchEvent(pasteEvent);
+    });
+
+    // Paste targeted at Protected input must not be intercepted by the overlay.
+    const protectedPaste = new Event("paste", {
+      bubbles: true,
+      cancelable: true,
+    }) as ClipboardEvent;
+    Object.defineProperty(protectedPaste, "clipboardData", {
+      value: { getData: () => "secret" },
+    });
+    protectedInput.focus();
+    protectedInput.dispatchEvent(protectedPaste);
+    expect(protectedPaste.defaultPrevented).toBe(false);
+
+    await flushTeachComputerInput("bot-1");
+    expect(batches).toEqual([
+      [{ kind: "clipboard", text: "ą" }],
+      [{ kind: "key", key: "ctrl+a" }],
+      [{ kind: "clipboard", text: "zażółć" }],
+    ]);
     expect(computerInput).not.toHaveBeenCalled();
   } finally {
     unregister();
