@@ -330,6 +330,69 @@ describe("createRepos.listBots", () => {
     expect(messageFindMany).not.toHaveBeenCalled();
   });
 
+  it("shows the newest peer work preview instead of 'Created by' when a spawned bot has no user chat yet", async () => {
+    const messageFindMany = vi.fn(async () => []);
+    const prisma = {
+      bot: {
+        findMany: vi.fn(async () => [
+          {
+            ...baseBot,
+            parentBotId: "chief",
+            thread: { ...baseBot.thread, messages: [] },
+          },
+        ]),
+      },
+      run: {
+        findMany: vi.fn(async () => [{ id: "run-peer", trigger: "bot_message" }]),
+      },
+      $queryRaw: vi.fn(async () => [
+        {
+          id: "peer-sent",
+          threadId: "thread-1",
+          seq: 3,
+          role: "bot",
+          runId: "run-peer",
+          blocks: [
+            {
+              kind: "bot_message_sent",
+              toBotId: "chief",
+              toBotName: "Chief",
+              text: "Raport pogody wysłany do Chiefa.",
+            },
+          ],
+        },
+        {
+          id: "peer-recv",
+          threadId: "thread-1",
+          seq: 1,
+          role: "user",
+          runId: "run-peer",
+          blocks: [
+            {
+              kind: "bot_message_received",
+              fromBotId: "chief",
+              fromBotName: "Chief",
+              text: "Sprawdź pogodę.",
+            },
+          ],
+        },
+        {
+          id: "created-meta",
+          threadId: "thread-1",
+          seq: 0,
+          role: "system",
+          runId: null,
+          blocks: [{ kind: "meta", text: "Created by Chief" }],
+        },
+      ]),
+      message: { findMany: messageFindMany },
+    };
+
+    await expect(createRepos(prisma as unknown as PrismaClient).listBots(actor)).resolves.toEqual([
+      expect.objectContaining({ preview: "Raport pogody wysłany do Chiefa." }),
+    ]);
+  });
+
   it("scans older messages when the newest window is only peer output", async () => {
     const messageFindMany = vi.fn(async () => [
       { seq: 1, runId: "run-user", blocks: [{ kind: "text", text: "Older visible answer" }] },

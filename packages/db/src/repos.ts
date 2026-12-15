@@ -85,6 +85,28 @@ function rosterRunErrorId(
   return latestRun.id;
 }
 
+function isSystemCreationMetaOnly(blocks: readonly MessageBlock[], role?: string): boolean {
+  return role === "system" && blocks.length > 0 && blocks.every((block) => block?.kind === "meta");
+}
+
+/** Fallback preview for spawned bots that only have system creation meta plus delegated work. */
+function newestPeerPreviewCandidate(
+  messages: readonly { role?: string; runId: string | null; blocks: unknown }[],
+  backgroundRunIds: ReadonlySet<string>,
+): string {
+  for (const rolePreference of ["bot", "any"] as const) {
+    for (const message of messages) {
+      if (message.runId && backgroundRunIds.has(message.runId)) continue;
+      const blocks = message.blocks as MessageBlock[];
+      if (isSystemCreationMetaOnly(blocks, message.role)) continue;
+      if (rolePreference === "bot" && message.role !== "bot") continue;
+      const candidate = previewFromBlocks(blocks);
+      if (candidate) return candidate;
+    }
+  }
+  return "";
+}
+
 // Roster rows show when the chat last moved. Bot.updatedAt also moves on settings, pin,
 // section and reorder writes, so the newest message's time wins when the chat has one.
 function rosterUpdatedAt(newestMessage: { createdAt: Date } | undefined, botUpdatedAt: Date) {
@@ -501,12 +523,17 @@ export function createRepos(
           let messages = bot.thread?.messages ?? [];
           const updatedAt = rosterUpdatedAt(messages[0], bot.updatedAt);
           let preview = "";
+          let metaFallbackPreview = "";
+          let peerFallbackPreview = "";
           for (let attempt = 0; attempt < 5; attempt++) {
             const windowRunIds = [
               ...new Set(messages.flatMap((message) => (message.runId ? [message.runId] : []))),
             ].filter((runId) => !checkedRunIds.has(runId));
             if (windowRunIds.length > 0) {
               await classifyRunIds(windowRunIds);
+            }
+            if (attempt === 0) {
+              peerFallbackPreview = newestPeerPreviewCandidate(messages, backgroundRunIds);
             }
             const visible = userVisibleMessages(
               messages.map((message) => ({
@@ -521,8 +548,14 @@ export function createRepos(
               },
             );
             for (const message of visible) {
-              preview = previewFromBlocks(message.blocks);
-              if (preview) break;
+              const candidate = previewFromBlocks(message.blocks);
+              if (!candidate) continue;
+              if (isSystemCreationMetaOnly(message.blocks, message.role)) {
+                if (!metaFallbackPreview) metaFallbackPreview = candidate;
+                continue;
+              }
+              preview = candidate;
+              break;
             }
             if (preview || messages.length === 0 || !bot.thread || attempt === 4) break;
             const oldest = messages[messages.length - 1];
@@ -534,6 +567,7 @@ export function createRepos(
             });
             if (messages.length === 0) break;
           }
+          if (!preview) preview = peerFallbackPreview || metaFallbackPreview;
           const activeRun = primaryActiveRun(bot.runs);
           const mapped = mapBot(
             bot,

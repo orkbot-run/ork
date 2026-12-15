@@ -24,10 +24,22 @@ describe("thread message pages", () => {
     expect(findUnique).toHaveBeenCalledTimes(1);
   });
 
-  it("forwards peer waiting, ask, and text events on an open thread", () => {
-    expect(shouldForwardPeerThreadEvent({ type: "run.waiting_input", payload: {} })).toBe(true);
-    expect(shouldForwardPeerThreadEvent({ type: "computer.takeover.requested", payload: {} })).toBe(
-      true,
+  it("forwards peer live work, waiting, ask, computer, and text events on an open thread while keeping background progress hidden", () => {
+    for (const type of [
+      "run.started",
+      "run.waiting_input",
+      "computer.takeover.requested",
+      "computer.takeover.ended",
+      "computer.status",
+      "thread.progress",
+      "thread.subagent",
+      "agent.tool.called",
+      "agent.tool.completed",
+    ]) {
+      expect(shouldForwardPeerThreadEvent({ type, payload: {} })).toBe(true);
+    }
+    expect(shouldForwardBackgroundThreadEvent({ type: "thread.progress", payload: {} })).toBe(
+      false,
     );
     expect(
       shouldForwardPeerThreadEvent({
@@ -43,7 +55,7 @@ describe("thread message pages", () => {
     ).toBe(true);
     expect(
       shouldForwardPeerThreadEvent({
-        type: "thread.progress",
+        type: "thread.meta",
         payload: {},
       }),
     ).toBe(false);
@@ -64,9 +76,6 @@ describe("thread message pages", () => {
           type,
           payload: { blocks: [{ kind: "steps", steps: [{ label: "Tool", count: 1 }] }] },
         }),
-      ).toBe(false);
-      expect(
-        shouldForwardPeerThreadEvent({ type: "thread.progress", payload: { blocks: [chart] } }),
       ).toBe(false);
     },
   );

@@ -1409,12 +1409,13 @@ export const builtinAgentTools: ConnectorTool[] = [
   {
     name: "schedule_create",
     description:
-      'Create a reminder, recurring job or event-triggered routine for this bot. Use on.webhook, on.github or on.chat without timing for events only; event triggers may accompany repeating timing. Use for "remind me in 10 minutes" or "every morning send a joke". Repeats: cron or every/unit (min 1 minute), optionally from startAt. One-shot: runAt, delayMinutes, or delaySeconds. A repeating job carries out the user\'s lasting request each time, not a copy of what was decided today.',
+      'Create a reminder, recurring job or event-triggered routine for this bot. Use on.webhook, on.github or on.chat without timing for events only; event triggers may accompany repeating timing. Use for "remind me in 10 minutes" or "every morning send a joke". Repeats: cron or every/unit (min 1 minute), optionally from startAt. One-shot: runAt, delayMinutes, or delaySeconds. A repeating job carries out the user\'s lasting request each time, not a copy of what was decided today. Schedules this bot only; to schedule another bot in this space, use create_child_routine.',
     inputSchema: scheduleCreateInputSchema,
   },
   {
     name: "schedule_list",
-    description: "List all bot schedules; inThisChat marks this chat.",
+    description:
+      "List this bot's own schedules (use list_fleet for other bots' routines); inThisChat marks this chat.",
     inputSchema: { type: "object", properties: {} },
   },
   {
@@ -1716,7 +1717,7 @@ export const builtinAgentTools: ConnectorTool[] = [
   {
     name: "list_fleet",
     description:
-      "List the bots and groups in this space with their ids, sections and pinned state. You can manage every bot listed; createdByMe only says which ones you created. Pass bot_id of a bot in this space to read only its full instructions and instructionsVersion, which set_child_instructions needs as expected_version. Call this before changing the bots you manage.",
+      "List the bots and groups in this space with their ids, sections and pinned state. You can manage every bot listed; createdByMe only says which ones you created. Pass bot_id of a bot in this space to read only its full instructions and instructionsVersion, which set_child_instructions needs as expected_version. Call this before changing the bots you manage. Includes each bot's routines when present.",
     inputSchema: {
       type: "object",
       properties: {

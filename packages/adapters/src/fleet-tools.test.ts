@@ -159,7 +159,18 @@ function fakeFleet(input: {
     externalEffect: { findMany: vi.fn(async () => input.effects ?? []) },
     routine: {
       findFirst: vi.fn(async () => input.routines?.[0] ?? null),
-      findMany: vi.fn(async () => []),
+      findMany: vi.fn(async (args?: { where?: Record<string, unknown> }) => {
+        const where = args?.where ?? {};
+        return (input.routines ?? []).filter((routine) => {
+          const record: Record<string, unknown> = {
+            spaceId: "space-1",
+            userId: "user-1",
+            completedOneShotAt: null,
+            ...routine,
+          };
+          return Object.entries(where).every(([key, condition]) => matches(record[key], condition));
+        });
+      }),
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({
         id: "routine-new",
         ...data,
@@ -1513,6 +1524,60 @@ describe("listFleet", () => {
       bot: { id: "bot-peer", instructions: "Secret plan.", instructionsVersion: "initial" },
     });
     expect(JSON.stringify(await listFleet(deps, run, {}))).not.toContain("Secret plan.");
+  });
+
+  it("includes active routines on roster bots without prompts and with prompts on bot detail", async () => {
+    const nextRunAt = new Date("2026-12-16T10:00:00.000Z");
+    const lastRunAt = new Date("2026-12-15T10:00:00.000Z");
+    const { deps } = fakeFleet({
+      bots: [
+        { id: "bot-self", name: "Chief" },
+        { id: "bot-translator", name: "Translator" },
+      ],
+      routines: [
+        {
+          id: "routine-tr",
+          botId: "bot-translator",
+          name: "Daily\ntranslation",
+          prompt: "Translate pending drafts.",
+          active: true,
+          crons: ["0 10 * * *"],
+          nextRunAt,
+          lastRunAt,
+        },
+      ],
+    });
+    const roster = await listFleet(deps, run, {});
+    expect("bots" in roster && roster.bots).toEqual([
+      expect.objectContaining({ id: "bot-self" }),
+      expect.objectContaining({
+        id: "bot-translator",
+        routines: [
+          {
+            id: "routine-tr",
+            name: "Daily translation",
+            active: true,
+            crons: ["0 10 * * *"],
+            nextRunAt: "2026-12-16T10:00:00.000Z",
+            lastRunAt: "2026-12-15T10:00:00.000Z",
+          },
+        ],
+      }),
+    ]);
+    expect("bots" in roster && roster.bots[0]?.routines).toBeUndefined();
+
+    const detail = await listFleet(deps, run, { bot_id: "bot-translator" });
+    expect("bot" in detail && detail.bot?.routines).toEqual([
+      {
+        id: "routine-tr",
+        name: "Daily translation",
+        prompt: "Translate pending drafts.",
+        active: true,
+        crons: ["0 10 * * *"],
+        nextRunAt: "2026-12-16T10:00:00.000Z",
+        lastRunAt: "2026-12-15T10:00:00.000Z",
+      },
+    ]);
   });
 
   it("bounds oversized roster output without cutting JSON entries", async () => {

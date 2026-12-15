@@ -121,7 +121,7 @@ describe.skipIf(!enabled)("working bot visibility (PostgreSQL)", () => {
         expect(snapshot.activeRuns).toEqual(
           expect.arrayContaining([expect.objectContaining({ id: running.id })]),
         );
-        expect(snapshot.messages.flatMap((message) => message.blocks)).not.toContainEqual(
+        expect(snapshot.messages.flatMap((message) => message.blocks)).toContainEqual(
           expect.objectContaining({ kind: "progress", text: "Inspecting sample files" }),
         );
         // Peer work and failures remain silent in groups.

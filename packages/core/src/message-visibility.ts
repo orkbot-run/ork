@@ -50,9 +50,16 @@ export function isBackgroundInputBlock(block: unknown): boolean {
   );
 }
 
-/** Cards a peer run stays inline for: the user has to act on them. */
-function isPeerInputBlock(block: MessageBlock): boolean {
-  return isBackgroundInputBlock(block) || block.kind === "choice";
+/** Cards and live progress bubbles a peer run stays inline for in its own thread. */
+function isPeerInlineLiveOrInputBlock(block: MessageBlock): boolean {
+  return isBackgroundInputBlock(block) || block.kind === "choice" || block.kind === "progress";
+}
+
+function isPeerLiveProgressRow(message: PresentableMessage): boolean {
+  return (
+    message.id.startsWith("progress:") &&
+    message.blocks.some((block) => block.kind === "progress" || block.kind === "steps")
+  );
 }
 
 function isAskBlock(block: MessageBlock): boolean {
@@ -157,8 +164,13 @@ export function foldPeerReplies<T extends PresentableMessage>(
     )
       return fold(parentMarkerId, message);
     if (!message.runId || !peerRunIds.has(message.runId)) return true;
-    // User-input cards stay inline; previews without receipts keep only asks.
-    if (message.blocks.some(includePeerReceipts ? isPeerInputBlock : isAskBlock)) return true;
+    // User-input cards and live progress stay inline; previews without receipts keep only asks.
+    if (
+      includePeerReceipts
+        ? message.blocks.some(isPeerInlineLiveOrInputBlock) || isPeerLiveProgressRow(message)
+        : message.blocks.some(isAskBlock)
+    )
+      return true;
     // A relay is the bot's own reply to the user, so previews show it too.
     if (
       (!includeText && !relayRunIds.has(message.runId)) ||

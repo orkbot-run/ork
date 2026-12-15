@@ -479,4 +479,26 @@ describe("user-visible messages", () => {
       userVisibleMessages(background, { backgroundRunIds: ["run-ticket"] }).map((m) => m.id),
     ).toEqual(["ask", "computer", "approval", "connect", "user"]);
   });
+
+  it("keeps live progress rows inline on an active peer run while folding finished peer replies", () => {
+    const liveProgress = message("progress:run-peer", "run-peer", [
+      { kind: "progress", text: "Running tool...", activity: true },
+      { kind: "steps", steps: [{ label: "Web fetch", count: 1 }] },
+    ]);
+    const liveToolOnly = message("progress:run-peer-2", "run-peer", [
+      { kind: "steps", steps: [{ label: "Web fetch", count: 1 }] },
+    ]);
+    const transcript = foldPeerReplies([...peerExchange, liveProgress, liveToolOnly], {
+      includePeerReceipts: true,
+    });
+    expect(transcript.messages.map((item) => item.id)).toEqual([
+      "user",
+      "sent",
+      "received",
+      "answer",
+      "progress:run-peer",
+      "progress:run-peer-2",
+    ]);
+    expect(transcript.folded.get("received")?.map((item) => item.id)).toEqual(["reply"]);
+  });
 });

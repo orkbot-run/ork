@@ -52,7 +52,10 @@ function syncInput({
     rpc: { threads: { get } },
     queries: {
       usage: { breakdown: { key: () => ["usage-breakdown"] } },
-      threads: { get: { queryKey: vi.fn(() => ["thread"]) } },
+      threads: {
+        get: { queryKey: vi.fn(() => ["thread"]) },
+        messages: { key: vi.fn(() => ["thread-messages"]) },
+      },
       routines: { list: { queryOptions: vi.fn() }, history: { key: vi.fn(() => ["history"]) } },
       skills: { list: { queryOptions: vi.fn() } },
     },
@@ -439,4 +442,59 @@ it("recovers a thread subscription halted by a transient 401 once an RPC respons
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("refreshes the sidebar and active peer messages when a peer message arrives", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  let onEventHandler:
+    | ((event: ProductEvent, initial: { threadId: string; cursor: number }) => void)
+    | undefined;
+  vi.mocked(runThreadSubscription).mockImplementation(async (options) => {
+    onEventHandler = options.onEvent;
+  });
+  const get = vi.fn(
+    async () =>
+      ({
+        threadId: "thread-1",
+        botId: "bot-1",
+        cursor: 1,
+        messages: [],
+        run: null,
+      }) as unknown as ThreadSnapshot,
+  );
+  const refreshBots = vi.fn(async () => {});
+  const input = syncInput({ inGroup: false, get, refreshBots, commitSnapshot: vi.fn() });
+  const root = createRoot(document.createElement("div"));
+  await act(async () =>
+    root.render(
+      createElement(() => {
+        useThreadSync(input);
+        return null;
+      }),
+    ),
+  );
+
+  onEventHandler?.(
+    {
+      id: "evt-peer",
+      seq: 2,
+      type: "thread.message.created",
+      botId: "bot-1",
+      spaceId: "space-1",
+      threadId: "thread-1",
+      createdAt: new Date().toISOString(),
+      payload: {
+        role: "bot",
+        blocks: [{ kind: "bot_message_sent", toBotId: "bot-2", toBotName: "Peer", text: "Hi" }],
+      },
+    } as unknown as ProductEvent,
+    { threadId: "thread-1", cursor: 1 },
+  );
+  await flush();
+  expect(refreshBots).toHaveBeenCalledTimes(1);
+  expect(queryClient.invalidateQueries).toHaveBeenCalledWith({
+    queryKey: ["thread-messages"],
+    refetchType: "active",
+  });
+  act(() => root.unmount());
 });

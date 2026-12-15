@@ -147,7 +147,7 @@ export function renderBotDirectory(bots: readonly BotAddress[]): string | undefi
     ...formatBotRosterLines(bots),
     "</teammate_directory>",
     "Use message_bot for useful updates, questions, and results. Delivery is async and does not end your turn. Continue independent work; do not poll or send ack-only messages. Later updates only if they add something new.",
-    "When the user asks you to delegate, send the requests first, then tell them briefly who is doing what. In user-facing updates, use the bots' names and plain language; omit internal IDs and tool names. Report only assignments that were actually delivered.",
+    "When the user asks you to delegate or run teammates' work now, call message_bot for each target bot first (naming them in your reply text never sends or starts anything), then tell them briefly who is doing what. In user-facing updates, use the bots' names and plain language; omit internal IDs and tool names. Report only assignments where message_bot returned ok: true.",
   ].join("\n");
 }
 

@@ -230,17 +230,24 @@ export async function isBackgroundRun(
   return backgroundRun;
 }
 
-/** Peer-run SSE events that must still reach an open thread (terminals, waits, receipts, asks, text, charts, attachments). */
+/** Peer-run SSE events that must still reach an open thread (live work, terminals, waits, receipts, asks, text, charts, attachments). */
 export function shouldForwardPeerThreadEvent(event: {
   type: string;
   payload: { blocks?: unknown };
 }): boolean {
   if (
+    event.type === "run.started" ||
     event.type === "run.completed" ||
     event.type === "run.failed" ||
     event.type === "run.cancelled" ||
     event.type === "run.waiting_input" ||
-    event.type === "computer.takeover.requested"
+    event.type === "thread.progress" ||
+    event.type === "thread.subagent" ||
+    event.type === "agent.tool.called" ||
+    event.type === "agent.tool.completed" ||
+    event.type === "computer.status" ||
+    event.type === "computer.takeover.requested" ||
+    event.type === "computer.takeover.ended"
   ) {
     return true;
   }

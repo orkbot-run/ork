@@ -2539,7 +2539,8 @@ export async function appendEventInTransaction(
   });
   if (input.type === "thread.progress" && input.invalidateRoster) {
     await tx.$executeRaw`
-      SELECT public.orkbot_roster_signal('roster:user:' || "userId", 'roster')
+      SELECT public.orkbot_roster_signal('roster:user:' || "userId", 'roster'),
+             public.orkbot_roster_signal('roster:space:' || "spaceId", 'roster')
       FROM threads
       WHERE id = ${input.threadId} AND "botId" = ${input.botId} AND "parentThreadId" IS NULL
     `;

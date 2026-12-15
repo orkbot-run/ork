@@ -505,6 +505,16 @@ const FLEET_ROSTER_MAX_BYTES = 60_000;
 const GROUP_PAGE_SIZE = 200;
 const NOT_FOUND = "That bot or group is no longer available. Call list_fleet and try again.";
 
+type FleetRoutineSummary = {
+  id: string;
+  name: string;
+  active: boolean;
+  crons: string[];
+  nextRunAt: string | null;
+  lastRunAt: string | null;
+  prompt?: string;
+};
+
 type FleetBot = {
   id: string;
   name: string;
@@ -513,6 +523,7 @@ type FleetBot = {
   pinned: boolean;
   createdByMe: boolean;
   model: FleetModel;
+  routines?: FleetRoutineSummary[];
 };
 type FleetModel = {
   provider: string | null;
@@ -539,8 +550,32 @@ export type FleetListing = {
     instructions: string;
     instructionsVersion: string;
     model: FleetModel;
+    routines?: FleetRoutineSummary[];
   };
 };
+
+function mapFleetRoutines(
+  rows: readonly {
+    id: string;
+    name: string;
+    active: boolean;
+    crons: string[];
+    nextRunAt: Date | null;
+    lastRunAt: Date | null;
+    prompt?: string;
+  }[],
+  includePrompt: boolean,
+): FleetRoutineSummary[] {
+  return rows.map((row) => ({
+    id: row.id,
+    name: singleLine(row.name),
+    active: row.active,
+    crons: [...row.crons],
+    nextRunAt: row.nextRunAt?.toISOString() ?? null,
+    lastRunAt: row.lastRunAt?.toISOString() ?? null,
+    ...(includePrompt && row.prompt !== undefined ? { prompt: row.prompt } : {}),
+  }));
+}
 
 /** The version an instruction edit must echo back: the newest history entry, or "initial". */
 export function instructionsVersionOf(bot: { instructionHistory: unknown }): string {
@@ -556,26 +591,48 @@ export async function listFleet(
 ): Promise<FleetListing | { error: string }> {
   const { prisma } = deps;
   let detail: FleetListing["bot"];
+  const routineScopeWhere = {
+    spaceId: run.spaceId,
+    ...(run.sharedWorkspace ? {} : { userId: run.userId }),
+    completedOneShotAt: null,
+  };
   if (text(args.bot_id)) {
     const child = await resolveBot(prisma, run, { bot_id: args.bot_id });
     if ("error" in child) return { error: child.error };
-    const row = await prisma.bot.findUniqueOrThrow({
-      where: { id: child.id },
-      select: {
-        instructions: true,
-        instructionHistory: true,
-        modelProvider: true,
-        modelId: true,
-        thinkingLevel: true,
-      },
-    });
+    const [row, routineRows] = await Promise.all([
+      prisma.bot.findUniqueOrThrow({
+        where: { id: child.id },
+        select: {
+          instructions: true,
+          instructionHistory: true,
+          modelProvider: true,
+          modelId: true,
+          thinkingLevel: true,
+        },
+      }),
+      prisma.routine.findMany({
+        where: { ...routineScopeWhere, botId: child.id },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        select: {
+          id: true,
+          name: true,
+          prompt: true,
+          active: true,
+          crons: true,
+          nextRunAt: true,
+          lastRunAt: true,
+        },
+      }),
+    ]);
     const modelFor = await fleetModelSelection(deps, run);
+    const routines = mapFleetRoutines(routineRows, true);
     detail = {
       id: child.id,
       name: singleLine(child.name),
       instructionsVersion: instructionsVersionOf(row),
       instructions: row.instructions,
       model: await modelFor(row),
+      ...(routines.length ? { routines } : {}),
     };
   }
   if (detail) return { bot: detail, bots: [], groups: [], sections: [], truncated: false };
@@ -604,33 +661,61 @@ export async function listFleet(
     }),
   ]);
   const listedBots = bots.slice(0, FLEET_BOT_LIMIT);
-  const modelFor = listedBots.length ? await fleetModelSelection(deps, run) : undefined;
-  // Only the listed bots need the creator flag, so this read is bounded by the bot cap.
-  const children = await prisma.bot.findMany({
-    where: {
-      ...createdByWhere({
-        botId: run.botId,
-        userId: run.userId,
-        spaceId: run.spaceId,
-        sharedWorkspace: run.sharedWorkspace,
-      }),
-      archivedAt: null,
-      id: { in: listedBots.map((bot) => bot.id) },
-    },
-    select: { id: true },
-  });
+  const [modelFor, children, routineRows] = await Promise.all([
+    listedBots.length ? fleetModelSelection(deps, run) : undefined,
+    // Only the listed bots need the creator flag, so this read is bounded by the bot cap.
+    prisma.bot.findMany({
+      where: {
+        ...createdByWhere({
+          botId: run.botId,
+          userId: run.userId,
+          spaceId: run.spaceId,
+          sharedWorkspace: run.sharedWorkspace,
+        }),
+        archivedAt: null,
+        id: { in: listedBots.map((bot) => bot.id) },
+      },
+      select: { id: true },
+    }),
+    listedBots.length
+      ? prisma.routine.findMany({
+          where: { ...routineScopeWhere, botId: { in: listedBots.map((bot) => bot.id) } },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          select: {
+            id: true,
+            botId: true,
+            name: true,
+            active: true,
+            crons: true,
+            nextRunAt: true,
+            lastRunAt: true,
+          },
+        })
+      : [],
+  ]);
   const childIds = new Set(children.map((child) => child.id));
+  const routinesByBot = new Map<string, FleetRoutineSummary[]>();
+  for (const row of routineRows) {
+    const mapped = mapFleetRoutines([row], false)[0]!;
+    const list = routinesByBot.get(row.botId);
+    if (list) list.push(mapped);
+    else routinesByBot.set(row.botId, [mapped]);
+  }
   const listing: FleetListing = {
     bots: await Promise.all(
-      listedBots.map(async (bot) => ({
-        id: bot.id,
-        name: singleLine(bot.name),
-        description: bot.description,
-        section: bot.section ? singleLine(bot.section.name) : null,
-        pinned: bot.pinned,
-        createdByMe: childIds.has(bot.id),
-        model: await modelFor!(bot),
-      })),
+      listedBots.map(async (bot) => {
+        const routines = routinesByBot.get(bot.id);
+        return {
+          id: bot.id,
+          name: singleLine(bot.name),
+          description: bot.description,
+          section: bot.section ? singleLine(bot.section.name) : null,
+          pinned: bot.pinned,
+          createdByMe: childIds.has(bot.id),
+          model: await modelFor!(bot),
+          ...(routines?.length ? { routines } : {}),
+        };
+      }),
     ),
     groups: groups.slice(0, FLEET_GROUP_LIMIT),
     sections: sections.slice(0, FLEET_SECTION_LIMIT).map((section) => singleLine(section.name)),

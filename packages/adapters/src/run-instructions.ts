@@ -287,6 +287,9 @@ function fleetClause(offered: readonly string[] | undefined): string | undefined
       ? `${listWords(approval)} ${approval.length > 1 ? "need" : "needs"} the owner's approval; the card shows what will run.`
       : undefined,
     "You can edit, re-model or schedule any bot in your current space.",
+    names.has("create_child_routine")
+      ? "To schedule a routine on another bot so it wakes in its own chat, use create_child_routine with its bot_id or bot_name — never schedule_create (which schedules only you)."
+      : undefined,
     names.has("set_child_instructions")
       ? "Instruction edits use set_child_instructions with expected_version from list_fleet; the owner sees the whole new text on the card, and you get one instruction edit per bot per run."
       : undefined,

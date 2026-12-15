@@ -541,7 +541,7 @@ export async function threadSnapshot(
                 })
               : null;
           const currentRun = run?.status === "failed" && newestTerminal?.id !== run.id ? null : run;
-          const liveRuns = activeRuns.filter((run) => run.trigger !== "bot_message");
+          const liveRuns = activeRuns;
           const liveEvents =
             liveRuns.length > 0
               ? await tx.event.findMany({

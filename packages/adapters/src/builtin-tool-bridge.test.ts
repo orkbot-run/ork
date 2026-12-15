@@ -38,9 +38,12 @@ describe("built-in tool bridge", () => {
       "ask_user",
       "attach_file",
       "connect_app",
+      "create_child_routine",
       "find_tool",
       "list_files",
+      "list_fleet",
       "list_secrets",
+      "message_bot",
       "message_user",
       "read_file",
       "read_history",
@@ -65,14 +68,18 @@ describe("built-in tool bridge", () => {
     // request_secret carries the card and contact kinds; update_bot carries instructions paging;
     // the history tools point at files from earlier messages; a watch says it takes no other timing;
     // read_file takes a line range; ask_user carries bounded proposal detail; history can find tool work;
-    // list_secrets and secret_request stay core so saved API credentials can be used without find_tool.
-    // schedule_create repeats event trigger fields across its seven exclusive timing branches.
-    expect(definitionBytes(listed)).toBeLessThanOrEqual(41_500);
+    // list_secrets, secret_request, message_bot, list_fleet, and create_child_routine stay core so
+    // credentials and teammate delegation/scheduling work directly without find_tool.
+    // schedule_create and create_child_routine repeat event trigger fields across timing branches.
+    expect(definitionBytes(listed)).toBeLessThanOrEqual(60_000);
     expect(deferred.map((tool) => tool.name)).toEqual(
       expect.arrayContaining(["render_plot", "create_space", "generate_secret", "scratchpad_add"]),
     );
     expect(deferred.map((tool) => tool.name)).not.toContain("list_secrets");
     expect(deferred.map((tool) => tool.name)).not.toContain("secret_request");
+    expect(deferred.map((tool) => tool.name)).not.toContain("message_bot");
+    expect(deferred.map((tool) => tool.name)).not.toContain("list_fleet");
+    expect(deferred.map((tool) => tool.name)).not.toContain("create_child_routine");
   });
 
   it("names only real built-ins as core", () => {

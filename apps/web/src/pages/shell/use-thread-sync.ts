@@ -477,8 +477,17 @@ export function useThreadSync({
         if (event.type === "thread.message.created") {
           const blocks = (event.payload.blocks as Array<{ kind?: string }>) ?? [];
           relistPagesForBlocks(queries, queryClient, blocks);
-          if (blocks.some((block) => block.kind === "child_bot")) {
+          const hasPeerBlock = blocks.some(
+            (block) => block.kind === "bot_message_sent" || block.kind === "bot_message_received",
+          );
+          if (hasPeerBlock || blocks.some((block) => block.kind === "child_bot")) {
             void sidebarRefresh.invalidate().catch(() => undefined);
+          }
+          if (hasPeerBlock && queries.threads.messages?.key) {
+            void queryClient.invalidateQueries({
+              queryKey: queries.threads.messages.key(),
+              refetchType: "active",
+            });
           }
           if (
             event.payload.role === "bot" ||
@@ -507,6 +516,12 @@ export function useThreadSync({
             queryKey: queries.usage.breakdown.key(),
             refetchType: "active",
           });
+          if (queries.threads.messages?.key) {
+            void queryClient.invalidateQueries({
+              queryKey: queries.threads.messages.key(),
+              refetchType: "active",
+            });
+          }
         }
       },
     }));
