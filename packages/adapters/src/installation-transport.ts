@@ -59,6 +59,7 @@ export class InstallationTransport {
   private readonly relaySockets = new Set<WebSocket>();
   private closed = false;
   private readonly handshakes = new WeakMap<TLSSocket, ReturnType<typeof setTimeout>>();
+  private readonly socketIdentity = new WeakMap<TLSSocket, InstallationTlsIdentity>();
   private readonly reusable = new WeakMap<
     TLSSocket,
     {
@@ -70,11 +71,39 @@ export class InstallationTransport {
   private readonly http;
   private readonly authority: string;
 
+  private validateInnerRequest(request: IncomingMessage): TLSSocket | null {
+    const socket = request.socket;
+    if (
+      !(socket instanceof TLSSocket) ||
+      socket.getProtocol() !== "TLSv1.3" ||
+      socket.alpnProtocol !== "http/1.1" ||
+      request.headers.host !== this.authority ||
+      !request.url?.startsWith("/") ||
+      request.url.startsWith("//")
+    ) {
+      return null;
+    }
+    // A validated HTTP request proves the TLS handshake succeeded. Node's native
+    // HTTP parser may consume decrypted bytes without emitting a JS data event.
+    clearTimeout(this.handshakes.get(socket));
+    this.handshakes.delete(socket);
+    // The outer proxy and relay cannot supply an authenticated client IP or host.
+    const untrusted = (name: string) =>
+      name === "forwarded" || name.startsWith("x-forwarded-") || name === "x-real-ip";
+    for (const name of Object.keys(request.headers))
+      if (untrusted(name)) delete request.headers[name];
+    request.rawHeaders = request.rawHeaders.flatMap((value, index, values) =>
+      index % 2 === 0 && !untrusted(value.toLowerCase()) ? [value, values[index + 1]!] : [],
+    );
+    return socket;
+  }
+
   constructor(
     private readonly options: {
       origin: string;
       identity: () => Promise<InstallationTlsIdentity>;
       listener: RequestListener;
+      upgrade?: (request: IncomingMessage, socket: Duplex, head: Buffer) => void;
     },
   ) {
     const url = new URL(options.origin);
@@ -92,30 +121,11 @@ export class InstallationTransport {
     this.http = createServer(
       { maxHeaderSize: 32 * 1024, headersTimeout: 10_000, requestTimeout: 0 },
       (request, response) => {
-        const socket = request.socket;
-        if (
-          !(socket instanceof TLSSocket) ||
-          socket.getProtocol() !== "TLSv1.3" ||
-          socket.alpnProtocol !== "http/1.1" ||
-          request.headers.host !== this.authority ||
-          !request.url?.startsWith("/") ||
-          request.url.startsWith("//")
-        ) {
+        const socket = this.validateInnerRequest(request);
+        if (!socket) {
           response.writeHead(421).end();
           return;
         }
-        // A validated HTTP request proves the TLS handshake succeeded. Node's native
-        // HTTP parser may consume decrypted bytes without emitting a JS data event.
-        clearTimeout(this.handshakes.get(socket));
-        this.handshakes.delete(socket);
-        // The outer proxy and relay cannot supply an authenticated client IP or host.
-        const untrusted = (name: string) =>
-          name === "forwarded" || name.startsWith("x-forwarded-") || name === "x-real-ip";
-        for (const name of Object.keys(request.headers))
-          if (untrusted(name)) delete request.headers[name];
-        request.rawHeaders = request.rawHeaders.flatMap((value, index, values) =>
-          index % 2 === 0 && !untrusted(value.toLowerCase()) ? [value, values[index + 1]!] : [],
-        );
         const session = this.reusable.get(socket);
         if (!session) {
           response.shouldKeepAlive = false;
@@ -155,7 +165,45 @@ export class InstallationTransport {
     this.http.keepAliveTimeout = 10_000;
     this.http.maxRequestsPerSocket = 16;
     this.http.on("clientError", (_error, socket) => socket.destroy());
-    this.http.on("upgrade", (_request, socket) => socket.destroy());
+    this.http.on("upgrade", (request, socket, head) => {
+      if (!options.upgrade || this.closed) {
+        socket.destroy();
+        return;
+      }
+      const tls = this.validateInnerRequest(request);
+      if (!tls || this.reusable.has(tls)) {
+        if (!socket.destroyed) {
+          socket.end(
+            "HTTP/1.1 421 Misdirected Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n",
+          );
+          const destroyTimer = setTimeout(() => socket.destroy(), 50);
+          destroyTimer.unref();
+          socket.once("close", () => clearTimeout(destroyTimer));
+        }
+        return;
+      }
+      const prior = this.socketIdentity.get(tls);
+      if (!prior) {
+        socket.destroy();
+        return;
+      }
+      void options
+        .identity()
+        .then((current) => {
+          if (
+            this.closed ||
+            socket.destroyed ||
+            current.serverId !== prior.serverId ||
+            current.bindingVersion !== prior.bindingVersion ||
+            current.keyFingerprint !== prior.keyFingerprint
+          ) {
+            socket.destroy();
+            return;
+          }
+          options.upgrade?.(request, socket, head);
+        })
+        .catch(() => socket.destroy());
+    });
     this.http.on("connect", (_request, socket) => socket.destroy());
   }
 
@@ -247,6 +295,7 @@ export class InstallationTransport {
       requestCert: false,
     });
     this.sockets.add(tls);
+    this.socketIdentity.set(tls, identity);
     if (reuse) this.reusable.set(tls, { identity, requests: 0, busy: false });
     // Bound unused and long-lived pooled channels; dedicated streams remain unaffected.
     const lifetime = reuse ? setTimeout(() => tls.destroy(), 60_000) : undefined;

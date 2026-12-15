@@ -37,6 +37,13 @@ pub struct WorkspaceMemberGrant {
     pub role: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TransportHeader {
+    pub name: String,
+    pub value: String,
+}
+
 #[derive(serde::Deserialize)]
 #[serde(tag = "type", deny_unknown_fields)]
 pub enum Command {
@@ -58,6 +65,25 @@ pub enum Command {
     TransportRead { id: String },
     #[serde(rename = "transport.cancel")]
     TransportCancel { id: String },
+    #[serde(rename = "transport.wsOpen")]
+    TransportWsOpen {
+        id: String,
+        path: String,
+        #[serde(default)]
+        headers: Vec<TransportHeader>,
+    },
+    #[serde(rename = "transport.wsSend")]
+    TransportWsSend {
+        id: String,
+        kind: String,
+        data: String,
+    },
+    #[serde(rename = "transport.wsRecv")]
+    TransportWsRecv { id: String },
+    #[serde(rename = "transport.wsClose")]
+    TransportWsClose { id: String },
+    #[serde(rename = "clipboard.readImage")]
+    ClipboardReadImage,
     #[serde(rename = "accounts.session")]
     AccountsSession,
     #[serde(rename = "accounts.workspaceTarget")]

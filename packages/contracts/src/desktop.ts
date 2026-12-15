@@ -52,6 +52,23 @@ export interface OrkDesktopOAuthCallback {
   iss?: string;
 }
 
+export interface OrkDesktopClipboardImage {
+  name: string;
+  mimeType: string;
+  dataBase64: string;
+}
+
+export type OrkDesktopWebSocketMessage =
+  | { kind: "text"; data: string }
+  | { kind: "binary"; data: Uint8Array };
+
+export interface OrkDesktopWebSocket {
+  sendText: (data: string) => Promise<void>;
+  sendBinary: (data: Uint8Array) => Promise<void>;
+  recv: () => Promise<OrkDesktopWebSocketMessage | null>;
+  close: () => Promise<void>;
+}
+
 /** Public identity metadata. Native credentials never cross the bridge. */
 export interface OrkDesktopAccount {
   issuer: string;
@@ -339,6 +356,15 @@ export interface OrkDesktop {
      * Returns an unsubscribe function.
      */
     onCallback: (listener: (callback: OrkDesktopOAuthCallback) => void) => () => void;
+  };
+  clipboard?: {
+    readImage: () => Promise<OrkDesktopClipboardImage | null>;
+  };
+  transport?: {
+    openWebSocket: (
+      path: string,
+      headers?: ReadonlyArray<readonly [string, string]>,
+    ) => Promise<OrkDesktopWebSocket>;
   };
 }
 

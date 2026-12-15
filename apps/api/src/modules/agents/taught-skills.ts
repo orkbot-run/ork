@@ -60,6 +60,7 @@ export interface TaughtSkillsDeps {
   sandbox: SandboxProvider;
   home: AgentHomeStore;
   dataDir: string;
+  flushTeachingStream?: (skillId: string) => Promise<void>;
 }
 
 function ownedSkillWhere(actor: Actor, skillId: string) {
@@ -271,6 +272,7 @@ async function updateSkillDraftMessage(
 }
 
 export async function expireTeachingSessionIfNeeded(deps: TaughtSkillsDeps, skillId: string) {
+  await deps.flushTeachingStream?.(skillId);
   return expireTaughtSkillTeaching(deps, skillId);
 }
 

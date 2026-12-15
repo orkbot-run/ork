@@ -549,3 +549,196 @@ fn direct_local_http_routes_still_require_the_pinned_inner_channel() {
         );
     }
 }
+
+#[tokio::test]
+async fn inner_websocket_rejects_forbidden_headers_and_paths_before_network() {
+    let connection = InstallationConnection::new(
+        "https://unreachable.invalid".into(),
+        SERVER.into(),
+        1,
+        "a".repeat(64),
+    )
+    .unwrap();
+    for bad_path in ["//evil.example/stream", "relative/path", "/bad path"] {
+        let result = connection.open_websocket(bad_path.into(), vec![]).await;
+        assert!(
+            matches!(result, Err(TransportError::InvalidRequest)),
+            "path={bad_path}"
+        );
+    }
+    for bad_header in [
+        "host",
+        "origin",
+        "sec-websocket-key",
+        "x-forwarded-for",
+        "connection",
+        "upgrade",
+    ] {
+        let result = connection
+            .open_websocket(
+                "/api/computer/stream".into(),
+                vec![HttpHeader {
+                    name: bad_header.into(),
+                    value: "value".into(),
+                }],
+            )
+            .await;
+        assert!(
+            matches!(result, Err(TransportError::InvalidRequest)),
+            "header={bad_header}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn inner_websocket_tunnels_text_and_large_binary_frames_over_pinned_tls() {
+    let (cert, key, fingerprint) = crate::tests::identity(false);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let mut client =
+        InstallationConnection::new(origin, SERVER.into(), 1, fingerprint.clone()).unwrap();
+    Arc::get_mut(&mut client)
+        .unwrap()
+        .address
+        .set_scheme("ws")
+        .unwrap();
+    let server = tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let mut outer = tokio_tungstenite::accept_async(stream).await.unwrap();
+        outer
+            .send(Message::Text(
+                json!({
+                    "protocol": "ork-installation-tls-v1",
+                    "serverId": SERVER,
+                    "bindingVersion": 1,
+                    "keyFingerprint": fingerprint,
+                    "certificate": STANDARD.encode(&cert),
+                    "origin": "http://127.0.0.1:5173"
+                })
+                .to_string()
+                .into(),
+            ))
+            .await
+            .unwrap();
+        let (mut outer_writer, mut outer_reader) = outer.split();
+        let (pump, inside) = tokio::io::duplex(BUFFER_LIMIT);
+        let (mut incoming, mut outgoing) = tokio::io::split(pump);
+        let input = tokio::spawn(async move {
+            while let Some(Ok(Message::Binary(bytes))) = outer_reader.next().await {
+                if outgoing.write_all(&bytes).await.is_err() {
+                    break;
+                }
+            }
+            let _ = outgoing.shutdown().await;
+        });
+        let output = tokio::spawn(async move {
+            let mut bytes = [0; 8192];
+            while let Ok(length) = incoming.read(&mut bytes).await {
+                if length == 0
+                    || outer_writer
+                        .send(Message::Binary(bytes[..length].to_vec().into()))
+                        .await
+                        .is_err()
+                {
+                    break;
+                }
+            }
+        });
+        let tls_stream = tokio_rustls::TlsAcceptor::from(crate::tests::server_config(cert, key))
+            .accept(inside)
+            .await
+            .unwrap();
+        let mut inner_ws = tokio_tungstenite::accept_hdr_async(
+            tls_stream,
+            #[allow(clippy::result_large_err)]
+            |req: &tokio_tungstenite::tungstenite::handshake::server::Request,
+             resp: tokio_tungstenite::tungstenite::handshake::server::Response| {
+                assert_eq!(req.headers()["host"], "127.0.0.1:5173");
+                assert_eq!(req.headers()["origin"], "orkbot://");
+                assert_eq!(req.headers()["authorization"], "Bearer inner-token");
+                assert_eq!(
+                    req.uri().path_and_query().map(|p| p.as_str()),
+                    Some("/api/computer/stream?botId=bot-1")
+                );
+                Ok(resp)
+            },
+        )
+        .await
+        .unwrap();
+        while let Some(Ok(msg)) = inner_ws.next().await {
+            match msg {
+                Message::Text(text) => {
+                    let _ = inner_ws.send(Message::Text(text)).await;
+                }
+                Message::Binary(bytes) => {
+                    let _ = inner_ws.send(Message::Binary(bytes)).await;
+                }
+                Message::Close(_) => break,
+                _ => {}
+            }
+        }
+        input.abort();
+        output.abort();
+    });
+
+    let ws = client
+        .open_websocket(
+            "/api/computer/stream?botId=bot-1".into(),
+            vec![HttpHeader {
+                name: "authorization".into(),
+                value: "Bearer inner-token".into(),
+            }],
+        )
+        .await
+        .unwrap();
+    // Dropping the outer caller handle must keep the active WebSocket alive until `ws` closes.
+    drop(client);
+
+    ws.send_text("hello-inner".into()).await.unwrap();
+    assert_eq!(
+        ws.recv().await.unwrap(),
+        Some(crate::WsMessage::Text("hello-inner".into()))
+    );
+
+    let big = vec![0x5a_u8; 160 * 1024];
+    ws.send_binary(big.clone()).await.unwrap();
+    assert_eq!(
+        ws.recv().await.unwrap(),
+        Some(crate::WsMessage::Binary(big))
+    );
+
+    ws.close();
+    assert!(matches!(ws.recv().await, Err(TransportError::Canceled)));
+    tokio::time::timeout(Duration::from_secs(2), server)
+        .await
+        .unwrap()
+        .unwrap();
+}
+
+#[tokio::test]
+async fn inner_websocket_rejects_mismatched_identity_fingerprint() {
+    let (cert, _, _) = crate::tests::identity(false);
+    let (_, _, other_fingerprint) = crate::tests::identity(false);
+    let (client, server) = peer(
+        Message::Text(
+            json!({
+                "protocol": "ork-installation-tls-v1",
+                "serverId": SERVER,
+                "bindingVersion": 1,
+                "keyFingerprint": other_fingerprint,
+                "certificate": STANDARD.encode(cert),
+            })
+            .to_string()
+            .into(),
+        ),
+        other_fingerprint,
+    )
+    .await;
+    assert!(matches!(
+        client
+            .open_websocket("/api/computer/stream".into(), vec![])
+            .await,
+        Err(TransportError::InvalidIdentity)
+    ));
+    server.await.unwrap();
+}

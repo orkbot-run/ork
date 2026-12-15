@@ -1697,3 +1697,138 @@ it("lists multiple routine names and keeps Stop global for mixed active work", a
   rerenderComposer({ running: false });
   expect(container?.querySelector('[data-testid="active-routine-context"]')).toBeNull();
 });
+
+it("attaches screenshots pasted via clipboardData.items and drops from dataTransfer.items", () => {
+  const onAttachmentPick = vi.fn(() => true);
+  const textarea = renderComposer(async () => true, { onAttachmentPick });
+
+  const screenshot = new File([new Uint8Array([137, 80, 78, 71])], "", { type: "image/png" });
+  const pasteEvent = new Event("paste", { bubbles: true, cancelable: true });
+  Object.defineProperty(pasteEvent, "clipboardData", {
+    value: {
+      files: [] as unknown as FileList,
+      items: [{ kind: "file", getAsFile: () => screenshot }],
+      getData: () => "",
+    },
+  });
+  act(() => {
+    textarea.dispatchEvent(pasteEvent);
+  });
+  expect(pasteEvent.defaultPrevented).toBe(true);
+  expect(onAttachmentPick).toHaveBeenCalledTimes(1);
+  const [pastedFiles] = onAttachmentPick.mock.calls[0]! as unknown as [File[]];
+  expect(pastedFiles).toHaveLength(1);
+  expect(pastedFiles[0]!.name).toBe("pasted-image.png");
+  expect(pastedFiles[0]!.type).toBe("image/png");
+
+  onAttachmentPick.mockClear();
+  const dropped = new File(["doc"], "notes.md", { type: "text/markdown" });
+  const fieldset = container!.querySelector("fieldset")!;
+  const dropEvent = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(dropEvent, "dataTransfer", {
+    value: {
+      types: ["Files"],
+      files: [] as unknown as FileList,
+      items: [{ kind: "file", getAsFile: () => dropped }],
+    },
+  });
+  act(() => {
+    fieldset.dispatchEvent(dropEvent);
+  });
+  expect(dropEvent.defaultPrevented).toBe(true);
+  expect(onAttachmentPick).toHaveBeenCalledWith([dropped]);
+});
+
+it("uses native desktop clipboard fallback on empty paste or Ctrl+V without DOM paste, and handles guarded window pastes", async () => {
+  const onAttachmentPick = vi.fn(() => true);
+  const readImage = vi.fn(async () => ({
+    name: "pasted-image.png",
+    mimeType: "image/png",
+    dataBase64: btoa("PNG"),
+  }));
+  (window as { orkbotDesktop?: unknown }).orkbotDesktop = {
+    clipboard: { readImage },
+  };
+  try {
+    const textarea = renderComposer(async () => true, { onAttachmentPick });
+
+    // 1. Empty DOM paste triggers native GTK/desktop fallback.
+    const emptyPaste = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(emptyPaste, "clipboardData", {
+      value: { files: [], items: [], getData: () => "" },
+    });
+    await act(async () => {
+      textarea.dispatchEvent(emptyPaste);
+      await Promise.resolve();
+    });
+    expect(readImage).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(onAttachmentPick).toHaveBeenCalledTimes(1));
+
+    // 2. Ctrl+V without any DOM paste event triggers delayed desktop fallback.
+    onAttachmentPick.mockClear();
+    vi.useFakeTimers();
+    try {
+      act(() => {
+        textarea.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "v", ctrlKey: true, bubbles: true }),
+        );
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(50);
+      });
+      expect(readImage).toHaveBeenCalledTimes(2);
+      expect(onAttachmentPick).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    // 3. Window-level paste outside inputs attaches, while input/dialog/computer screen ignores.
+    onAttachmentPick.mockClear();
+    const transcriptTarget = document.createElement("div");
+    const otherInput = document.createElement("input");
+    const screen = document.createElement("div");
+    screen.setAttribute("data-computer-screen", "true");
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    const dialogBody = document.createElement("div");
+    dialog.append(dialogBody);
+    document.body.append(transcriptTarget, otherInput, screen, dialog);
+
+    try {
+      const makeWindowPaste = () => {
+        const event = new Event("paste", { bubbles: true, cancelable: true });
+        Object.defineProperty(event, "clipboardData", {
+          value: {
+            files: [new File(["img"], "shot.png", { type: "image/png" })],
+            items: [],
+            getData: () => "",
+          },
+        });
+        return event;
+      };
+
+      const ignoredInputEvent = makeWindowPaste();
+      act(() => {
+        otherInput.dispatchEvent(ignoredInputEvent);
+        screen.dispatchEvent(makeWindowPaste());
+        dialogBody.dispatchEvent(makeWindowPaste());
+      });
+      expect(onAttachmentPick).not.toHaveBeenCalled();
+
+      dialog.remove();
+      const acceptedEvent = makeWindowPaste();
+      act(() => {
+        transcriptTarget.dispatchEvent(acceptedEvent);
+      });
+      expect(acceptedEvent.defaultPrevented).toBe(true);
+      expect(onAttachmentPick).toHaveBeenCalledTimes(1);
+    } finally {
+      transcriptTarget.remove();
+      otherInput.remove();
+      screen.remove();
+      dialog.remove();
+    }
+  } finally {
+    delete (window as { orkbotDesktop?: unknown }).orkbotDesktop;
+  }
+});

@@ -557,22 +557,36 @@ function protectedInputMissesRecording(
   return mapped.sensitive === true && Boolean(mapped.skillId) && activeSkillId !== mapped.skillId;
 }
 
-export async function recordTeachingInputEvent(
-  deps: TeachingSessionDeps,
-  actor: Actor,
-  botId: string,
-  mapped: TeachComputerInput,
-): Promise<"recorded" | "idle" | "stale"> {
-  const skill = await getActiveTeachingSession(deps.prisma, actor.spaceId, botId, actor.userId);
-  // Protected input names the recording it was queued for, so a later one cannot receive it.
-  if (protectedInputMissesRecording(mapped, skill?.id)) return "stale";
-  if (!skill) return "idle";
-  if (skill.expiresAt && skill.expiresAt.getTime() <= Date.now()) {
-    await expireTaughtSkillTeaching(deps, skill.id);
-    return "stale";
+export function collapsePrintableDesktopInputs(
+  inputs: readonly TeachComputerInput[],
+): TeachComputerInput[] {
+  const result: TeachComputerInput[] = [];
+  let pendingText = "";
+
+  const flushText = () => {
+    if (!pendingText) return;
+    result.push({ kind: "clipboard", text: pendingText });
+    pendingText = "";
+  };
+
+  for (const input of inputs) {
+    if (input.kind === "key" && !input.sensitive && Array.from(input.key).length === 1) {
+      pendingText += input.key;
+      continue;
+    }
+    flushText();
+    result.push(input);
   }
-  const event = sanitizeTeachRecordingEvent({
-    at: new Date().toISOString(),
+  flushText();
+  return result;
+}
+
+export function toTeachRecordingEvent(
+  mapped: TeachComputerInput,
+  at = new Date().toISOString(),
+): TeachRecordingEvent {
+  return sanitizeTeachRecordingEvent({
+    at,
     kind: mapped.kind === "scroll" ? "scroll" : mapped.kind,
     ...(mapped.sensitive ? { sensitive: true as const } : {}),
     ...(mapped.kind === "key"
@@ -594,6 +608,53 @@ export async function recordTeachingInputEvent(
               type: mapped.type,
             }),
   });
+}
+
+export async function appendTeachingInputBatch(
+  deps: TeachingSessionDeps,
+  skillId: string,
+  events: readonly TeachRecordingEvent[],
+): Promise<"recorded" | "stale"> {
+  if (!events.length) return "recorded";
+  const result = await deps.prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT id FROM taught_skills WHERE id = ${skillId} FOR UPDATE`;
+    const current = await tx.taughtSkill
+      .findUniqueOrThrow({ where: { id: skillId } })
+      .catch(() => null);
+    if (current?.status !== "recording") return "stale" as const;
+    if (current.expiresAt && current.expiresAt.getTime() <= Date.now()) return "expired" as const;
+    const recording = parseRecording(current.recording);
+    for (const event of events) {
+      recording.events.push(sanitizeTeachRecordingEvent(event));
+    }
+    await tx.taughtSkill.update({
+      where: { id: skillId },
+      data: { recording: recording as never },
+    });
+    return "recorded" as const;
+  });
+  if (result === "expired") {
+    await expireTaughtSkillTeaching(deps, skillId);
+    return "stale";
+  }
+  return result;
+}
+
+export async function recordTeachingInputEvent(
+  deps: TeachingSessionDeps,
+  actor: Actor,
+  botId: string,
+  mapped: TeachComputerInput,
+): Promise<"recorded" | "idle" | "stale"> {
+  const skill = await getActiveTeachingSession(deps.prisma, actor.spaceId, botId, actor.userId);
+  // Protected input names the recording it was queued for, so a later one cannot receive it.
+  if (protectedInputMissesRecording(mapped, skill?.id)) return "stale";
+  if (!skill) return "idle";
+  if (skill.expiresAt && skill.expiresAt.getTime() <= Date.now()) {
+    await expireTaughtSkillTeaching(deps, skill.id);
+    return "stale";
+  }
+  const event = toTeachRecordingEvent(mapped);
   const prepared = await deps.prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT id FROM taught_skills WHERE id = ${skill.id} FOR UPDATE`;
     const current = await tx.taughtSkill.findUniqueOrThrow({ where: { id: skill.id } });

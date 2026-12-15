@@ -1,5 +1,15 @@
-import { describe, expect, it, vi } from "vitest";
-import { isFileDrag, isFilePaste, revokePendingAttachmentPreviews } from "./pending-attachments.js";
+// @vitest-environment jsdom
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  extractClipboardFiles,
+  extractDroppedFiles,
+  isFileDrag,
+  isFilePaste,
+  normalizeAttachmentFile,
+  readDesktopClipboardImage,
+  revokePendingAttachmentPreviews,
+} from "./pending-attachments.js";
 
 function fileList(length: number) {
   return { length } as unknown as FileList;
@@ -58,5 +68,70 @@ describe("revokePendingAttachmentPreviews", () => {
     expect(revoke).toHaveBeenCalledWith("blob:a");
     expect(revoke).toHaveBeenCalledWith("blob:b");
     revoke.mockRestore();
+  });
+});
+
+describe("extractClipboardFiles and extractDroppedFiles", () => {
+  afterEach(() => {
+    delete (window as { orkbotDesktop?: unknown }).orkbotDesktop;
+  });
+
+  it("extracts PNG screenshot files from clipboardData.items when files is empty and names unnamed screenshots", () => {
+    const unnamed = new File([new Uint8Array([1, 2, 3])], "", { type: "image/png" });
+    const clipboardData = {
+      files: [] as unknown as FileList,
+      items: [{ kind: "file", getAsFile: () => unnamed }],
+    } as unknown as DataTransfer;
+
+    expect(isFilePaste(clipboardData)).toBe(true);
+    const extracted = extractClipboardFiles(clipboardData);
+    expect(extracted).toHaveLength(1);
+    expect(extracted[0]!.name).toBe("pasted-image.png");
+    expect(extracted[0]!.type).toBe("image/png");
+  });
+
+  it("preserves existing File instance identity when name is non-empty", () => {
+    const named = new File(["hello"], "notes.txt", { type: "text/plain" });
+    expect(normalizeAttachmentFile(named)).toBe(named);
+  });
+
+  it("extracts dropped files from dataTransfer.items when files is empty", () => {
+    const file = new File(["pdf"], "report.pdf", { type: "application/pdf" });
+    const dataTransfer = {
+      files: [] as unknown as FileList,
+      items: [{ kind: "file", getAsFile: () => file }],
+    } as unknown as DataTransfer;
+
+    expect(extractDroppedFiles(dataTransfer)).toEqual([file]);
+  });
+
+  it("reads native desktop clipboard image when available", async () => {
+    (window as { orkbotDesktop?: unknown }).orkbotDesktop = {
+      clipboard: {
+        readImage: vi.fn(async () => ({
+          name: "pasted-image.png",
+          mimeType: "image/png",
+          dataBase64: btoa("PNGDATA"),
+        })),
+      },
+    };
+
+    const file = await readDesktopClipboardImage();
+    expect(file).not.toBeNull();
+    expect(file!.name).toBe("pasted-image.png");
+    expect(file!.type).toBe("image/png");
+    expect(file!.size).toBe(7);
+  });
+
+  it("returns null safely when desktop clipboard bridge is unavailable or fails", async () => {
+    expect(await readDesktopClipboardImage()).toBeNull();
+    (window as { orkbotDesktop?: unknown }).orkbotDesktop = {
+      clipboard: {
+        readImage: vi.fn(async () => {
+          throw new Error("clipboard busy");
+        }),
+      },
+    };
+    expect(await readDesktopClipboardImage()).toBeNull();
   });
 });

@@ -13,6 +13,8 @@ mod http;
 pub use http::{HttpHeader, HttpRequest, HttpResponseHead, InstallationHttp};
 mod network;
 pub use network::{InstallationConnection, RelayRoute};
+mod ws;
+pub use ws::{InstallationWebSocket, WsMessage};
 #[cfg(target_os = "android")]
 mod android;
 

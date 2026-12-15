@@ -8,6 +8,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { TeachCaptureOverlay } from "./TeachCaptureOverlay";
+import { flushTeachComputerInput, registerComputerStreamInput } from "./teach-computer-input-chain";
 
 const computerInput = vi.hoisted(() => vi.fn(async () => ({ ok: true })));
 vi.mock("../../lib/rpc", () => ({ rpc: { computer: { input: computerInput } } }));
@@ -224,6 +225,155 @@ it("forwards Polish AltGr diacritics, macOS Cmd shortcuts, and paste as usable d
       configurable: true,
     });
     act(() => macRoot.unmount());
+    container.remove();
+  }
+});
+
+it("dispatches first printable key immediately, coalesces in-flight keys, and flushes FIFO before Enter/pointer", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  let releaseFirst!: () => void;
+  const firstGate = new Promise<void>((resolve) => {
+    releaseFirst = resolve;
+  });
+  const sent: Array<unknown> = [];
+  let callIndex = 0;
+  const send = vi.fn(async (input: unknown) => {
+    callIndex += 1;
+    sent.push(input);
+    if (callIndex === 1) await firstGate;
+    return { ok: true as const };
+  });
+
+  await act(async () => {
+    root.render(
+      <TeachCaptureOverlay
+        botId="coalesce-bot"
+        skill={null}
+        enabled
+        live
+        screenWidth={1280}
+        screenHeight={800}
+        send={send}
+      />,
+    );
+  });
+  const overlay = container.firstElementChild as HTMLElement;
+  overlay.getBoundingClientRect = () =>
+    ({ left: 0, top: 0, width: 640, height: 400, right: 640, bottom: 400 }) as DOMRect;
+
+  // First key fires immediately without timer delay.
+  await act(async () => {
+    overlay.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "h", bubbles: true, cancelable: true }),
+    );
+  });
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send).toHaveBeenNthCalledWith(1, {
+    botId: "coalesce-bot",
+    kind: "key",
+    payload: { key: "h" },
+  });
+
+  // Subsequent printable keys buffer while 'h' is in flight, then flush together before Enter.
+  await act(async () => {
+    overlay.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "e", bubbles: true, cancelable: true }),
+    );
+    overlay.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "l", bubbles: true, cancelable: true }),
+    );
+    overlay.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "o", bubbles: true, cancelable: true }),
+    );
+    overlay.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+    );
+  });
+  expect(send).toHaveBeenCalledTimes(1);
+
+  await act(async () => {
+    releaseFirst();
+  });
+  await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(3));
+  expect(sent).toEqual([
+    { botId: "coalesce-bot", kind: "key", payload: { key: "h" } },
+    { botId: "coalesce-bot", kind: "clipboard", payload: { text: "elo" } },
+    { botId: "coalesce-bot", kind: "key", payload: { key: "Enter" } },
+  ]);
+
+  act(() => root.unmount());
+  container.remove();
+});
+
+it("batches teaching keys through registered WS stream and drains on flushTeachComputerInput", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+
+  let releaseFirst!: () => void;
+  const firstGate = new Promise<void>((resolve) => {
+    releaseFirst = resolve;
+  });
+  const batches: Array<unknown> = [];
+  let sendCount = 0;
+  const sender = {
+    sendInputs: vi.fn(async (events: readonly unknown[]) => {
+      sendCount += 1;
+      batches.push(events);
+      if (sendCount === 1) await firstGate;
+    }),
+    flush: vi.fn(async () => undefined),
+  };
+  const unregister = registerComputerStreamInput("bot-1", sender);
+
+  try {
+    await act(async () => {
+      root.render(
+        <TeachCaptureOverlay
+          botId="bot-1"
+          skill={skill}
+          enabled
+          screenWidth={1280}
+          screenHeight={800}
+        />,
+      );
+    });
+
+    await act(async () => {
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "a", bubbles: true, cancelable: true }),
+      );
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "b", bubbles: true, cancelable: true }),
+      );
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "c", bubbles: true, cancelable: true }),
+      );
+    });
+    expect(sender.sendInputs).toHaveBeenCalledTimes(1);
+
+    const flushed = flushTeachComputerInput("bot-1");
+    await act(async () => {
+      releaseFirst();
+      await flushed;
+    });
+
+    expect(batches).toEqual([
+      [{ kind: "key", key: "a" }],
+      [
+        { kind: "key", key: "b" },
+        { kind: "key", key: "c" },
+      ],
+    ]);
+    expect(sender.flush).toHaveBeenCalledTimes(1);
+    expect(computerInput).not.toHaveBeenCalled();
+  } finally {
+    unregister();
+    act(() => root.unmount());
     container.remove();
   }
 });

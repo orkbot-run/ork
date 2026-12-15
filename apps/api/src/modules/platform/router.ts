@@ -139,6 +139,7 @@ export interface RouterDeps {
   email?: TransactionalEmailProvider;
   onEmailError?: (error: unknown) => void;
   speechSummary?: VoiceDeps["speechSummary"];
+  flushTeachingStream?: (skillId: string) => Promise<void>;
   env: {
     ticketBoardEnabled?: boolean;
     navLinks?: NavLink[];

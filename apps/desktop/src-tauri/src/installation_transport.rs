@@ -9,7 +9,9 @@ use std::{
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use futures_util::{stream::FuturesUnordered, StreamExt};
-use ork_installation_transport::{HttpHeader, HttpRequest, InstallationConnection, RelayRoute};
+use ork_installation_transport::{
+    HttpHeader, HttpRequest, InstallationConnection, InstallationWebSocket, RelayRoute, WsMessage,
+};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -17,6 +19,9 @@ use crate::server_directory::WorkspaceTarget;
 
 const ERROR: &str = "Native connection changed";
 const MAX_REQUESTS: usize = 256;
+const MAX_SOCKETS: usize = 4;
+const MAX_WS_PAYLOAD: usize = 256 * 1024;
+const COMPUTER_STREAM_PATH: &str = "/api/computer/stream";
 
 #[cfg(test)]
 #[path = "installation_transport_probe_tests.rs"]
@@ -266,6 +271,7 @@ struct Context {
     blocked: bool,
     authenticating: bool,
     requests: HashMap<String, Request>,
+    sockets: HashMap<String, Arc<InstallationWebSocket>>,
     idle: Vec<(std::time::Instant, Arc<InstallationConnection>)>,
 }
 
@@ -277,7 +283,59 @@ impl Context {
         for (_, request) in self.requests.drain() {
             request.connection.cancel();
         }
+        for (_, socket) in self.sockets.drain() {
+            socket.close();
+        }
     }
+}
+
+pub fn valid_ws_path(path: &str) -> bool {
+    !path.is_empty()
+        && path.len() <= 2048
+        && !path.bytes().any(|b| b <= b' ' || b == 0x7f)
+        && !path.contains('#')
+        && (path == COMPUTER_STREAM_PATH || path.starts_with(&format!("{COMPUTER_STREAM_PATH}?")))
+}
+
+fn filter_request_headers(
+    input: &[(String, String)],
+    token: Option<&String>,
+) -> Result<Vec<HttpHeader>, String> {
+    let mut headers = Vec::new();
+    for (name, value) in input {
+        if name.len() > 256 || value.len() > 16 * 1024 {
+            return Err(ERROR.into());
+        }
+        let lower = name.to_ascii_lowercase();
+        if matches!(
+            lower.as_str(),
+            "authorization"
+                | "cookie"
+                | "host"
+                | "origin"
+                | "referer"
+                | "forwarded"
+                | "proxy-authorization"
+                | "connection"
+                | "upgrade"
+                | "x-real-ip"
+        ) || lower.starts_with("x-forwarded-")
+            || lower.starts_with("sec-websocket-")
+        {
+            continue;
+        }
+        headers.push(HttpHeader {
+            name: name.clone(),
+            value: value.clone(),
+        });
+    }
+    if let Some(token) = token {
+        headers.push(HttpHeader {
+            name: "authorization".into(),
+            value: format!("Bearer {token}"),
+        });
+    }
+    Ok(headers)
 }
 
 impl Drop for Context {
@@ -373,6 +431,7 @@ impl Transport {
                 blocked: false,
                 authenticating: false,
                 requests: HashMap::new(),
+                sockets: HashMap::new(),
                 idle: Vec::new(),
             },
         );
@@ -769,6 +828,125 @@ impl Transport {
         connection.cancel();
         result?
     }
+
+    fn socket(
+        &self,
+        label: &str,
+        document: &str,
+        id: &str,
+    ) -> Result<Arc<InstallationWebSocket>, String> {
+        self.with(label, document, |context| {
+            context.sockets.get(id).cloned().ok_or(ERROR.into())
+        })
+    }
+
+    pub async fn ws_open(
+        &self,
+        label: &str,
+        document: &str,
+        id: &str,
+        path: &str,
+        headers: Vec<(String, String)>,
+        ticket: Option<String>,
+    ) -> Result<(), String> {
+        if !crate::server_directory::uuid(id) || !valid_ws_path(path) || headers.len() > 64 {
+            return Err(ERROR.into());
+        }
+        let (selection, token, filtered_headers) = self.with(label, document, |context| {
+            if context.sockets.len() >= MAX_SOCKETS || context.sockets.contains_key(id) {
+                return Err(ERROR.into());
+            }
+            let filtered = filter_request_headers(&headers, context.token.as_ref())?;
+            Ok((context.selection.clone(), context.token.clone(), filtered))
+        })?;
+        let connection = selection.connection(ticket)?;
+        let opened = tokio::time::timeout(
+            Duration::from_secs(10),
+            connection.open_websocket(path.to_owned(), filtered_headers),
+        )
+        .await
+        .map_err(|_| ERROR.to_owned())?
+        .map_err(|_| ERROR.to_owned())?;
+        let socket = Arc::new(opened);
+        let stored = self.with(label, document, |context| {
+            if context.sockets.len() >= MAX_SOCKETS
+                || context.sockets.contains_key(id)
+                || context.selection != selection
+                || context.token != token
+            {
+                return Err(ERROR.into());
+            }
+            context.sockets.insert(id.into(), socket.clone());
+            Ok(())
+        });
+        if let Err(err) = stored {
+            socket.close();
+            return Err(err);
+        }
+        Ok(())
+    }
+
+    pub async fn ws_send(
+        &self,
+        label: &str,
+        document: &str,
+        id: &str,
+        kind: &str,
+        data: &str,
+    ) -> Result<(), String> {
+        let socket = self.socket(label, document, id)?;
+        match kind {
+            "text" => {
+                if data.len() > MAX_WS_PAYLOAD {
+                    return Err(ERROR.into());
+                }
+                socket
+                    .send_text(data.to_owned())
+                    .await
+                    .map_err(|_| ERROR.into())
+            }
+            "binary" => {
+                if data.len() > (MAX_WS_PAYLOAD / 3 + 1) * 4 {
+                    return Err(ERROR.into());
+                }
+                let bytes = STANDARD.decode(data).map_err(|_| ERROR)?;
+                if bytes.len() > MAX_WS_PAYLOAD {
+                    return Err(ERROR.into());
+                }
+                socket.send_binary(bytes).await.map_err(|_| ERROR.into())
+            }
+            _ => Err(ERROR.into()),
+        }
+    }
+
+    pub async fn ws_recv(
+        &self,
+        label: &str,
+        document: &str,
+        id: &str,
+    ) -> Result<Option<Value>, String> {
+        let socket = self.socket(label, document, id)?;
+        match socket.recv().await {
+            Ok(Some(WsMessage::Text(text))) => Ok(Some(json!({ "kind": "text", "data": text }))),
+            Ok(Some(WsMessage::Binary(bytes))) => Ok(Some(json!({
+                "kind": "binary",
+                "data": STANDARD.encode(bytes),
+            }))),
+            Ok(None) | Err(_) => {
+                self.ws_close(label, document, id);
+                Ok(None)
+            }
+        }
+    }
+
+    pub fn ws_close(&self, label: &str, document: &str, id: &str) {
+        let _ = self.with(label, document, |context| {
+            if let Some(socket) = context.sockets.remove(id) {
+                socket.close();
+            }
+            Ok(())
+        });
+    }
 }
 
 #[cfg(test)]
@@ -989,5 +1167,185 @@ mod tests {
         assert!(transport
             .open("one", "replacement-doc", ID, &input(), None)
             .is_err());
+    }
+
+    #[test]
+    fn valid_ws_path_allows_only_computer_stream() {
+        assert!(valid_ws_path("/api/computer/stream"));
+        assert!(valid_ws_path("/api/computer/stream?botId=bot-1"));
+        for bad in [
+            "",
+            "/rpc/me",
+            "//evil.example/api/computer/stream",
+            "/api/computer/stream/extra",
+            "/api/computer/stream#fragment",
+            "/api/computer/stream?botId=a b",
+        ] {
+            assert!(!valid_ws_path(bad), "accepted {bad}");
+        }
+    }
+
+    #[tokio::test]
+    async fn ws_open_recv_and_cancel_enforces_scope_and_tears_down_sockets() {
+        use futures_util::{SinkExt, StreamExt};
+        use rcgen::{CertificateParams, KeyPair, PublicKeyData};
+        use sha2::{Digest, Sha256};
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+        use tokio_rustls::rustls;
+        use tokio_tungstenite::tungstenite::Message;
+
+        // 1. Reject disallowed paths before touching the network.
+        let transport = Transport::default();
+        transport.select("one", selection()).unwrap();
+        transport.document("one", "doc");
+        assert!(transport
+            .ws_open("one", "doc", ID, "/rpc/me", vec![], None)
+            .await
+            .is_err());
+
+        // 2. End-to-end WS open, bearer injection, header stripping, send, recv, and document switch teardown.
+        let key = KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap();
+        let fp = format!("{:x}", Sha256::digest(key.subject_public_key_info()));
+        let san = format!("{}.{}.installation.ork.invalid", &fp[..32], &fp[32..]);
+        let cert = CertificateParams::new(vec![san])
+            .unwrap()
+            .self_signed(&key)
+            .unwrap();
+        let cert_der = cert.der().to_vec();
+        let key_der = key.serialize_der();
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let direct_origin = format!("http://{addr}");
+        let mut sel = selection();
+        let logical = format!("https://{}.installation.ork.invalid", sel.target.server_id);
+        sel.origin = logical.clone();
+        sel.direct_origin = Some(direct_origin);
+        sel.target.key_fingerprint = fp.clone();
+
+        let transport = Transport::default();
+        transport.select("win", sel).unwrap();
+        transport.document("win", "doc-1");
+        transport
+            .token("win", "doc-1", "native-secret-bearer".into())
+            .unwrap();
+
+        let fp_srv = fp.clone();
+        let server_id = "22222222-2222-4222-8222-222222222222";
+        let server_task = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut outer = tokio_tungstenite::accept_async(stream).await.unwrap();
+            outer
+                .send(Message::Text(
+                    json!({
+                        "protocol": "ork-installation-tls-v1",
+                        "serverId": server_id,
+                        "bindingVersion": 1,
+                        "keyFingerprint": fp_srv,
+                        "certificate": STANDARD.encode(&cert_der),
+                        "origin": logical
+                    })
+                    .to_string()
+                    .into(),
+                ))
+                .await
+                .unwrap();
+            let (mut outer_writer, mut outer_reader) = outer.split();
+            let (pump, inside) = tokio::io::duplex(64 * 1024);
+            let (mut incoming, mut outgoing) = tokio::io::split(pump);
+            let in_t = tokio::spawn(async move {
+                while let Some(Ok(Message::Binary(bytes))) = outer_reader.next().await {
+                    if outgoing.write_all(&bytes).await.is_err() {
+                        break;
+                    }
+                }
+                let _ = outgoing.shutdown().await;
+            });
+            let out_t = tokio::spawn(async move {
+                let mut buf = [0u8; 8192];
+                while let Ok(n) = incoming.read(&mut buf).await {
+                    if n == 0
+                        || outer_writer
+                            .send(Message::Binary(buf[..n].to_vec().into()))
+                            .await
+                            .is_err()
+                    {
+                        break;
+                    }
+                }
+            });
+
+            let tls_cfg = {
+                use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
+                let mut cfg = rustls::ServerConfig::builder_with_provider(Arc::new(
+                    rustls::crypto::ring::default_provider(),
+                ))
+                .with_protocol_versions(&[&rustls::version::TLS13])
+                .unwrap()
+                .with_no_client_auth()
+                .with_single_cert(
+                    vec![CertificateDer::from(cert_der)],
+                    PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key_der)),
+                )
+                .unwrap();
+                cfg.alpn_protocols = vec![b"http/1.1".to_vec()];
+                Arc::new(cfg)
+            };
+            let tls_stream = tokio_rustls::TlsAcceptor::from(tls_cfg)
+                .accept(inside)
+                .await
+                .unwrap();
+            let mut inner_ws = tokio_tungstenite::accept_hdr_async(
+                tls_stream,
+                #[allow(clippy::result_large_err)]
+                |req: &tokio_tungstenite::tungstenite::handshake::server::Request,
+                 resp: tokio_tungstenite::tungstenite::handshake::server::Response| {
+                    assert_eq!(req.headers()["authorization"], "Bearer native-secret-bearer");
+                    assert!(!req.headers().contains_key("x-forwarded-host"));
+                    Ok(resp)
+                },
+            )
+            .await
+            .unwrap();
+            inner_ws.send(Message::Text("ready".into())).await.unwrap();
+            if let Some(Ok(Message::Text(text))) = inner_ws.next().await {
+                assert_eq!(text, "ping-ack");
+            }
+            // Wait until closed by client document change.
+            while matches!(inner_ws.next().await, Some(Ok(_))) {}
+            in_t.abort();
+            out_t.abort();
+        });
+
+        transport
+            .ws_open(
+                "win",
+                "doc-1",
+                ID,
+                "/api/computer/stream?botId=bot-1",
+                vec![
+                    ("authorization".into(), "Bearer spoofed".into()),
+                    ("x-forwarded-host".into(), "evil.example".into()),
+                ],
+                None,
+            )
+            .await
+            .unwrap();
+
+        let msg = transport.ws_recv("win", "doc-1", ID).await.unwrap();
+        assert_eq!(msg, Some(json!({ "kind": "text", "data": "ready" })));
+        transport
+            .ws_send("win", "doc-1", ID, "text", "ping-ack")
+            .await
+            .unwrap();
+
+        // Reloading the document immediately closes open sockets.
+        transport.document("win", "doc-2");
+        assert!(transport.ws_recv("win", "doc-1", ID).await.is_err());
+        tokio::time::timeout(Duration::from_secs(2), server_task)
+            .await
+            .unwrap()
+            .unwrap();
     }
 }

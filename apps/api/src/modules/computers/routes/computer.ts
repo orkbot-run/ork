@@ -1359,8 +1359,8 @@ async function runComputerReplace(
   return computerStatus(deps, context.actor, botId);
 }
 
-async function expireStaleComputerControl(
-  deps: RouterDeps,
+export async function expireStaleComputerControl(
+  deps: Pick<RouterDeps, "prisma" | "sandbox" | "jobs" | "events">,
   computer:
     | (NonNullable<Parameters<typeof hasActiveComputerControl>[0]> & {
         id: string;
@@ -1451,7 +1451,7 @@ async function bindWaitingTakeoverToControl(
   });
 }
 
-async function computerScreenContext(
+export async function computerScreenContext(
   prisma: PrismaClient,
   actor: Actor,
   computerId: string,
@@ -1488,7 +1488,10 @@ async function clearGoneSandbox(
   return null;
 }
 
-async function keepComputerAwake(deps: RouterDeps, computerId: string) {
+export async function keepComputerAwake(
+  deps: Pick<RouterDeps, "prisma" | "jobs">,
+  computerId: string,
+) {
   await deps.prisma.computer.updateMany({
     where: { id: computerId, state: "running" },
     data: { updatedAt: new Date() },
