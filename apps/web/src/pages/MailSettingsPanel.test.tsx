@@ -16,12 +16,23 @@ const mailApi = vi.hoisted(() => ({
     update: vi.fn(),
     remove: vi.fn(),
     test: vi.fn(),
+    agents: vi.fn(),
   },
   mcp: {
     info: vi.fn(),
     createToken: vi.fn(),
     revokeToken: vi.fn(),
   },
+}));
+const botsApi = vi.hoisted(() => ({
+  list: vi.fn(async () => [
+    { id: "bot-1", name: "Alpha", color: "#000000", archivedAt: null },
+    { id: "bot-2", name: "Beta", color: "#111111", archivedAt: null },
+  ]),
+}));
+const spaceRpcMock = vi.hoisted(() => ({
+  mail: mailApi,
+  bots: botsApi,
 }));
 
 vi.mock("@lingui/react/macro", () => ({
@@ -32,14 +43,22 @@ vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => children,
 }));
 
-vi.mock("../lib/space-rpc", () => ({ useBoundSpaceId: () => null, useSpaceRpc: () => mailApi }));
+vi.mock("../lib/space-rpc", () => ({
+  useBoundSpaceId: () => null,
+  useSpaceRpc: () => spaceRpcMock,
+}));
 
 vi.mock("../lib/rpc", () => ({
-  captureRpcContext: () => ({ client: { mail: mailApi }, isCurrent: () => true }),
+  captureRpcContext: () => ({ client: spaceRpcMock, isCurrent: () => true }),
 }));
 
 vi.mock("../lib/query", () => ({
   useSpaceQueries: () => ({
+    bots: {
+      list: {
+        queryOptions: () => ({ queryKey: ["bots", "list"] }),
+      },
+    },
     mail: {
       accounts: {
         list: {
@@ -113,6 +132,35 @@ vi.mock("@orkbot/ui-web", () => {
     ),
     NativeSelectOption: ({ children, ...props }: React.ComponentProps<"option">) => (
       <option {...props}>{children}</option>
+    ),
+    BotAvatar: () => null,
+    DropdownMenu: Container,
+    DropdownMenuContent: Container,
+    DropdownMenuSeparator: () => null,
+    DropdownMenuTrigger: ({
+      children,
+      render,
+    }: {
+      children?: ReactNode;
+      render?: React.ReactElement;
+    }) => (render ? <>{render}</> : <button type="button">{children}</button>),
+    DropdownMenuCheckboxItem: ({
+      children,
+      checked,
+      onCheckedChange,
+    }: {
+      children?: ReactNode;
+      checked?: boolean;
+      onCheckedChange?: (checked: boolean) => void;
+    }) => (
+      <button
+        type="button"
+        role="menuitemcheckbox"
+        aria-checked={checked}
+        onClick={() => onCheckedChange?.(!checked)}
+      >
+        {children}
+      </button>
     ),
     Switch: ({
       checked,
@@ -394,6 +442,67 @@ describe("MailSettingsPanel", () => {
       expect(readOnlyView.container.textContent).toContain("/api/mcp/mail");
     } finally {
       await readOnlyView.cleanup();
+    }
+  });
+
+  it("updates per-account bot access via mail.accounts.agents", async () => {
+    const account = {
+      id: "acc-1",
+      spaceId: "space-1",
+      scope: "personal",
+      label: "Work",
+      email: "work@example.com",
+      displayName: "Work",
+      imapHost: "imap.example.com",
+      imapPort: 993,
+      imapSecure: true,
+      imapUsername: "work@example.com",
+      sendMode: "smtp",
+      smtpHost: "smtp.example.com",
+      smtpPort: 465,
+      smtpSecure: true,
+      smtpUsername: "work@example.com",
+      relayUrl: null,
+      hasImapPassword: true,
+      hasSmtpPassword: true,
+      hasRelayApiKey: false,
+      enabled: true,
+      isDefault: true,
+      allBots: true,
+      botIds: [] as string[],
+      lastCheckedAt: null,
+      lastStatus: "ok",
+      lastError: null,
+      createdAt: "2026-12-04T00:00:00.000Z",
+      updatedAt: "2026-12-04T00:00:00.000Z",
+    };
+    mailApi.accounts.list.mockResolvedValue([account]);
+    mailApi.accounts.agents.mockImplementation(
+      async ({ allBots, botIds }: { allBots: boolean; botIds: string[] }) => {
+        account.allBots = allBots;
+        account.botIds = botIds;
+        return account;
+      },
+    );
+    mailApi.mcp.info.mockResolvedValue({ endpointPath: "/api/mcp/mail", tokens: [] });
+
+    const view = await renderPanel();
+    try {
+      await vi.waitFor(() => expect(view.container.textContent).toContain("work@example.com"));
+      const access = view.container.querySelector('[data-testid="agent-access"]');
+      expect(access).not.toBeNull();
+      const alphaOption = [...(access?.querySelectorAll('[role="menuitemcheckbox"]') ?? [])].find(
+        (el) => el.textContent?.includes("Alpha"),
+      ) as HTMLButtonElement | undefined;
+      expect(alphaOption).toBeDefined();
+      await act(async () => alphaOption!.click());
+      expect(mailApi.accounts.agents).toHaveBeenCalledWith({
+        id: "acc-1",
+        allBots: false,
+        botIds: ["bot-2"],
+      });
+    } finally {
+      await view.cleanup();
     }
   });
 });

@@ -1,4 +1,5 @@
 import type {
+  ConnectorAccountGroup,
   ConnectorCall,
   ConnectorEvent,
   ConnectorRoute,
@@ -62,6 +63,20 @@ export function lazyCatalogTools(
       ? { group, count: 0, unavailable: true as const }
       : { group, count: names.length },
   );
+  const seenAccountGroups = new Set<string>();
+  const accountGroups: ConnectorAccountGroup[] = [];
+  for (const entry of entries) {
+    const candidates = [
+      ...(entry.tool.route?.accountGroup ? [entry.tool.route.accountGroup] : []),
+      ...(entry.tool.route?.accountGroups ?? []),
+    ];
+    for (const group of candidates) {
+      const key = `${group.integrationKey}::${group.sourceId ?? group.accountLabel}`;
+      if (seenAccountGroups.has(key)) continue;
+      seenAccountGroups.add(key);
+      accountGroups.push(group);
+    }
+  }
   const searchDescription =
     grouped.length > 0 && fitsNameIndexBudget(grouped)
       ? `Search connected ${label} tools. Empty query lists names by source. Pass group to expand one source.\n${formatNameIndexText(grouped)}`
@@ -91,6 +106,7 @@ export function lazyCatalogTools(
         connectorId,
         toolName: CATALOG_SEARCH,
         ...(catalogSources.length > 0 ? { catalogSources } : {}),
+        ...(accountGroups.length > 0 ? { accountGroups } : {}),
       },
     },
     {

@@ -77,6 +77,24 @@ export function formatUserLanguageInstruction(locale?: string | null): string | 
   return `User's app language: ${resolved.name} (${resolved.code}). Reply and write questions, option labels, and newly generated bot descriptions or instructions in ${resolved.name} unless the conversation or the user's message uses or requests another language.`;
 }
 
+/**
+ * Tell the model which language to use by default for this chat. An organization default chat
+ * language takes precedence over the user's UI locale, while explicitly honoring any in-chat
+ * request from the user to switch languages for the rest of the conversation.
+ */
+export function formatChatLanguageInstruction(options: {
+  organizationDefaultLanguage?: string | null;
+  userLocale?: string | null;
+}): string | undefined {
+  const orgLang = options.organizationDefaultLanguage
+    ? resolveSupportedLanguage(options.organizationDefaultLanguage)
+    : undefined;
+  if (orgLang) {
+    return `Organization default chat language: ${orgLang.name} (${orgLang.code}). Write replies, questions, option labels, proactive messages, and newly generated bot descriptions or instructions in ${orgLang.name} by default. However, if the user asks you to use another language (in this message or earlier in this chat), accept their request and continue using that requested language consistently for the rest of the messages in this chat.`;
+  }
+  return formatUserLanguageInstruction(options.userLocale);
+}
+
 /** "Saturday, 2026-10-17 22:15 (UTC+13:00)", or undefined for an unusable timezone. */
 export function localDateTime(now: Date, timeZone: string): string | undefined {
   let parts: Intl.DateTimeFormatPart[];

@@ -40,6 +40,7 @@ interface MailAccountRow {
   secretId: string;
   enabled: boolean;
   isDefault: boolean;
+  allBots?: boolean;
   lastCheckedAt: Date | null;
   lastStatus: string;
   lastError: string | null;
@@ -65,6 +66,16 @@ function createFakeState() {
   const encryptedValues = new Map<string, string>();
   const accounts: MailAccountRow[] = [];
   const tokens: MailTokenRow[] = [];
+  const botRows: Array<{ id: string; spaceId: string; userId: string }> = [
+    { id: "bot-1", spaceId: "space-1", userId: "user-1" },
+    { id: "bot-2", spaceId: "space-1", userId: "user-1" },
+  ];
+  const assignments: Array<{
+    spaceId: string;
+    userId: string;
+    botId: string;
+    mailAccountId: string;
+  }> = [];
 
   const matches = <T extends Record<string, unknown>>(
     row: T,
@@ -76,6 +87,14 @@ function createFakeState() {
       }
       if (value && typeof value === "object" && "not" in value) {
         return row[key] !== (value as { not: unknown }).not;
+      }
+      if (
+        value &&
+        typeof value === "object" &&
+        "in" in value &&
+        Array.isArray((value as { in: unknown }).in)
+      ) {
+        return (value as { in: unknown[] }).in.includes(row[key]);
       }
       return row[key] === value;
     });
@@ -127,6 +146,9 @@ function createFakeState() {
         return filtered.map((row) => ({
           ...row,
           ...(include?.secret ? { secret: secrets.get(row.secretId) ?? null } : {}),
+          assignments: assignments
+            .filter((entry) => entry.mailAccountId === row.id)
+            .map((entry) => ({ botId: entry.botId })),
         }));
       },
     ),
@@ -145,6 +167,9 @@ function createFakeState() {
         return {
           ...found,
           ...(include?.secret ? { secret: secrets.get(found.secretId) ?? null } : {}),
+          assignments: assignments
+            .filter((entry) => entry.mailAccountId === found.id)
+            .map((entry) => ({ botId: entry.botId })),
         };
       },
     ),
@@ -276,6 +301,45 @@ function createFakeState() {
     integrationProviderConfig: emptyCountDelegate,
     mailAccount: mailAccountDelegate,
     mailMcpToken: mailMcpTokenDelegate,
+    bot: {
+      findMany: vi.fn(async ({ where }: { where: Record<string, unknown> }) =>
+        botRows.filter((row) => matches(row as unknown as Record<string, unknown>, where)),
+      ),
+    },
+    botMailAccount: {
+      findMany: vi.fn(async ({ where }: { where: Record<string, unknown> }) =>
+        assignments.filter((row) => matches(row as unknown as Record<string, unknown>, where)),
+      ),
+      deleteMany: vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
+        let count = 0;
+        for (let i = assignments.length - 1; i >= 0; i -= 1) {
+          if (matches(assignments[i]! as unknown as Record<string, unknown>, where)) {
+            assignments.splice(i, 1);
+            count += 1;
+          }
+        }
+        return { count };
+      }),
+      createMany: vi.fn(
+        async ({
+          data,
+        }: {
+          data: Array<{ spaceId: string; userId: string; botId: string; mailAccountId: string }>;
+        }) => {
+          for (const row of data) {
+            if (
+              !assignments.some(
+                (existing) =>
+                  existing.botId === row.botId && existing.mailAccountId === row.mailAccountId,
+              )
+            ) {
+              assignments.push({ ...row });
+            }
+          }
+          return { count: data.length };
+        },
+      ),
+    },
     $transaction: async <T>(fn: (tx: unknown) => Promise<T>) => {
       const secretsSnapshot = new Map(secrets);
       const accountsSnapshot = accounts.map((row) => ({ ...row }));
@@ -598,5 +662,69 @@ describe("mail RPC routes", () => {
 
     await admin.accounts.remove({ id: orgAccount.id });
     expect(await admin.accounts.list({ scope: "organization" })).toEqual([]);
+  });
+
+  it("updates per-account bot access via mail.accounts.agents and enforces admin & bot boundaries", async () => {
+    const state = createFakeState();
+    const router = createRouter({
+      prisma: state.prisma,
+      secrets: state.secretStore,
+      env: { webOrigin: "https://ork.example.com", mcpAllowPrivateEndpoint: false },
+    } as unknown as RouterDeps);
+    const makeActorClient = (actor: Actor) =>
+      createRouterClient(router.mail, {
+        context: { actor, signal: new AbortController().signal },
+      });
+    const admin = makeActorClient({
+      userId: "user-1",
+      spaceId: "space-1",
+      email: "user-1@example.com",
+      isDeploymentOwner: false,
+      sharedWorkspace: true,
+      workspaceRole: "admin",
+    });
+    const member = makeActorClient({
+      userId: "user-2",
+      spaceId: "space-1",
+      email: "user-2@example.com",
+      isDeploymentOwner: false,
+      sharedWorkspace: true,
+      workspaceRole: "member",
+    });
+
+    const orgAccount = await admin.accounts.create({
+      scope: "organization",
+      label: "Team",
+      email: "team@example.com",
+      imapHost: "imap.example.com",
+      imapUsername: "team@example.com",
+      imapPassword: "pw",
+      sendMode: "imap_draft",
+    });
+    expect(orgAccount.allBots).toBe(true);
+    expect(orgAccount.botIds).toEqual([]);
+
+    const restricted = await admin.accounts.agents({
+      id: orgAccount.id,
+      allBots: false,
+      botIds: ["bot-1"],
+    });
+    expect(restricted.allBots).toBe(false);
+    expect(restricted.botIds).toEqual(["bot-1"]);
+
+    await expect(
+      member.accounts.agents({ id: orgAccount.id, allBots: true, botIds: [] }),
+    ).rejects.toThrow("Only workspace admins");
+
+    await expect(
+      admin.accounts.agents({ id: orgAccount.id, allBots: false, botIds: ["foreign-bot"] }),
+    ).rejects.toThrow();
+
+    const reopened = await admin.accounts.agents({
+      id: orgAccount.id,
+      allBots: true,
+      botIds: [],
+    });
+    expect(reopened.allBots).toBe(true);
   });
 });

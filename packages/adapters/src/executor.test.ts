@@ -32,6 +32,7 @@ import { modelsForRequest, resolveRuntimeModel } from "./pi-runtime-models.js";
 import {
   connectedIntegrationsLine,
   dockerComputerToolInstruction,
+  multiAccountIntegrationsInstruction,
   persistentComputerInstruction,
   threadContextForRun,
   userTurnInstructions,
@@ -4693,5 +4694,184 @@ describe("connectedIntegrationsLine", () => {
       ],
     });
     expect(directMailLine).toBe("Connected app tools are available in your tool list.");
+  });
+
+  it("emits multi-account disambiguation guidance only when an integration has 2+ accounts", () => {
+    const single = connectedIntegrationsLine({
+      connectedPlugins: [{ displayName: "Gmail #1", connectorId: "composio", provider: "gmail" }],
+      connectorTools: [
+        {
+          name: "mcp__notion__search",
+          description: "Search",
+          inputSchema: { type: "object", properties: {} },
+          route: {
+            connectorId: "mcp",
+            resourceId: "srv-1",
+            toolName: "search",
+            catalogGroup: "notion",
+            accountGroup: {
+              integrationKey: "mcp-endpoint:https://mcp.notion.com/mcp",
+              integrationLabel: "Notion",
+              accountLabel: "Notion",
+              sourceId: "notion",
+            },
+          },
+        },
+      ],
+    });
+    expect(single).not.toContain("Multi-account integrations available to you:");
+
+    expect(
+      multiAccountIntegrationsInstruction({
+        connectedPlugins: [],
+        connectorTools: [],
+      }),
+    ).toBeUndefined();
+
+    // Direct MCP tools sharing the same endpoint
+    const directMcp = connectedIntegrationsLine({
+      connectedPlugins: [],
+      connectorTools: [
+        {
+          name: "mcp__notion-personal__search",
+          description: "[Account: Notion — Personal (notion-personal)] Search",
+          inputSchema: { type: "object", properties: {} },
+          route: {
+            connectorId: "mcp",
+            resourceId: "srv-1",
+            toolName: "search",
+            catalogGroup: "notion-personal",
+            accountGroup: {
+              integrationKey: "mcp-endpoint:https://mcp.notion.com/mcp",
+              integrationLabel: "Notion",
+              accountLabel: "Notion — Personal",
+              sourceId: "notion-personal",
+            },
+          },
+        },
+        {
+          name: "mcp__notion-work__search",
+          description: "[Account: Notion — Work (notion-work)] Search",
+          inputSchema: { type: "object", properties: {} },
+          route: {
+            connectorId: "mcp",
+            resourceId: "srv-2",
+            toolName: "search",
+            catalogGroup: "notion-work",
+            accountGroup: {
+              integrationKey: "mcp-endpoint:https://mcp.notion.com/mcp",
+              integrationLabel: "Notion",
+              accountLabel: "Notion — Work",
+              sourceId: "notion-work",
+            },
+          },
+        },
+      ],
+    });
+    expect(directMcp).toContain("Multi-account integrations available to you:");
+    expect(directMcp).toContain(
+      '- Notion: "Notion — Personal" (notion-personal), "Notion — Work" (notion-work)',
+    );
+    expect(directMcp).toContain("ask the user which account(s) it should apply to");
+
+    // Lazy catalog MCP wrapper preserves accountGroups from > DIRECT_TOOL_LIMIT tools
+    const manyMcpTools: ConnectorTool[] = Array.from({ length: 24 }, (_, idx) => {
+      const work = idx >= 12;
+      return {
+        name: `mcp__${work ? "notion-work" : "notion-personal"}__tool_${idx}`,
+        description: `Tool ${idx}`,
+        inputSchema: { type: "object", properties: {} },
+        route: {
+          connectorId: "mcp",
+          resourceId: work ? "srv-2" : "srv-1",
+          toolName: `tool_${idx}`,
+          catalogGroup: work ? "notion-work" : "notion-personal",
+          accountGroup: {
+            integrationKey: "mcp-endpoint:https://mcp.notion.com/mcp",
+            integrationLabel: "Notion",
+            accountLabel: work ? "Notion — Work" : "Notion — Personal",
+            sourceId: work ? "notion-work" : "notion-personal",
+          },
+        },
+      };
+    });
+    const lazyLine = connectedIntegrationsLine({
+      connectedPlugins: [],
+      connectorTools: lazyCatalogTools("connectors", "mcp", "MCP", catalogEntries(manyMcpTools)),
+    });
+    expect(lazyLine).toContain(
+      '- Notion: "Notion — Personal" (notion-personal), "Notion — Work" (notion-work)',
+    );
+
+    // Mail accountGroups, managed Gmail connections, and connectedPlugins
+    const mixedLine = connectedIntegrationsLine({
+      connectedPlugins: [
+        { displayName: "Slack Personal", connectorId: "composio", provider: "slack" },
+        { displayName: "Slack Work", connectorId: "composio", provider: "slack" },
+      ],
+      connectorTools: [
+        {
+          name: "mail_send_email",
+          description: "Send",
+          inputSchema: { type: "object", properties: {} },
+          route: {
+            connectorId: "mail",
+            resourceId: "mail",
+            toolName: "mail_send_email",
+            accountGroups: [
+              {
+                integrationKey: "mail",
+                integrationLabel: "Email",
+                accountLabel: "Work <work@company.test>",
+                sourceId: "work@company.test",
+              },
+              {
+                integrationKey: "mail",
+                integrationLabel: "Email",
+                accountLabel: "Billing <billing@company.test>",
+                sourceId: "billing@company.test",
+              },
+            ],
+          },
+        },
+        {
+          name: "managed_1",
+          description: "List",
+          inputSchema: { type: "object", properties: {} },
+          route: {
+            connectorId: "managed-integration",
+            resourceId: "c1",
+            toolName: "gmail_list",
+            accountGroup: {
+              integrationKey: "managed:gmail",
+              integrationLabel: "Gmail",
+              accountLabel: "alice@company.test",
+              sourceId: "c1",
+            },
+          },
+        },
+        {
+          name: "managed_2",
+          description: "List",
+          inputSchema: { type: "object", properties: {} },
+          route: {
+            connectorId: "managed-integration",
+            resourceId: "c2",
+            toolName: "gmail_list",
+            accountGroup: {
+              integrationKey: "managed:gmail",
+              integrationLabel: "Gmail",
+              accountLabel: "ops@company.test",
+              sourceId: "c2",
+            },
+          },
+        },
+      ],
+    });
+    expect(mixedLine).toContain(
+      '- Email: "Work <work@company.test>" (work@company.test), "Billing <billing@company.test>" (billing@company.test)',
+    );
+    expect(mixedLine).toContain('- Gmail: "alice@company.test" (c1), "ops@company.test" (c2)');
+    expect(mixedLine).toContain('- slack: "Slack Personal", "Slack Work"');
   });
 });

@@ -257,9 +257,14 @@ function withMailTenant<T>(
 
 async function listMailAccounts(
   prisma: PrismaClient,
-  scope: { spaceId: string; userId: string; mailScope?: "personal" | "organization" },
+  scope: {
+    spaceId: string;
+    userId: string;
+    mailScope?: "personal" | "organization";
+    botId?: string;
+  },
 ): Promise<MailAccountRecord[]> {
-  const where =
+  const scopeWhere =
     scope.mailScope === "organization"
       ? { spaceId: scope.spaceId, scope: "organization", enabled: true }
       : scope.mailScope === "personal"
@@ -269,6 +274,14 @@ async function listMailAccounts(
             enabled: true,
             OR: [{ scope: "personal", userId: scope.userId }, { scope: "organization" }],
           };
+  const where = scope.botId
+    ? {
+        AND: [
+          scopeWhere,
+          { OR: [{ allBots: true }, { assignments: { some: { botId: scope.botId } } }] },
+        ],
+      }
+    : scopeWhere;
   return (await withMailTenant(scope, () =>
     prisma.mailAccount.findMany({
       where,
@@ -330,6 +343,7 @@ async function executeMailToolCall(
     spaceId: string;
     userId: string;
     mailScope?: "personal" | "organization";
+    botId?: string;
     signal?: AbortSignal;
   },
   toolName: string,
@@ -467,6 +481,7 @@ export class MailMcpConnector implements ConnectorProvider {
       spaceId: context.spaceId,
       userId: context.userId,
       mailScope: context.mailScope,
+      botId: context.botId,
     });
     if (accounts.length === 0) return [];
     const accountsSummary = accounts
@@ -475,13 +490,21 @@ export class MailMcpConnector implements ConnectorProvider {
           `${item.label} <${item.email}> [${normalizeMailScope(item.scope)}]${item.isDefault ? " [default]" : ""} (${item.sendMode})`,
       )
       .join(", ");
+    const accountGroups = accounts.map((item) => ({
+      integrationKey: "mail",
+      integrationLabel: "Email",
+      accountLabel: `${item.label} <${item.email}>`,
+      sourceId: item.email,
+    }));
 
     return MAIL_TOOL_SPECS.map((spec) => {
       const schema = MAIL_TOOL_SCHEMAS[spec.name];
       const description =
         spec.name === "mail_list_accounts"
           ? `${spec.description} Configured: ${accountsSummary}`
-          : spec.description;
+          : accounts.length > 1
+            ? `${spec.description} Multiple mail accounts are available; specify the account parameter once the target mailbox is clear.`
+            : spec.description;
       return {
         name: spec.name,
         label: spec.label,
@@ -495,6 +518,7 @@ export class MailMcpConnector implements ConnectorProvider {
           connectorId: MAIL_CONNECTOR_ID,
           resourceId: "mail",
           toolName: spec.name,
+          accountGroups,
         },
       };
     });
@@ -511,6 +535,7 @@ export class MailMcpConnector implements ConnectorProvider {
           spaceId: context.spaceId,
           userId: context.userId,
           mailScope: context.mailScope,
+          botId: context.botId,
           signal: context.signal,
         },
         toolName,

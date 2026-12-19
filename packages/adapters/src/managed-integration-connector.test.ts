@@ -32,22 +32,23 @@ function fixture() {
     bot: { findFirst: bot },
   } as unknown as PrismaClient;
   const registered = vi.fn(async () => true);
-  const request = vi.fn(async (path: string) =>
-    path.endsWith("catalog")
-      ? [
-          {
-            connectionId,
-            tools: [
-              {
-                name: "read",
-                description: "Read information",
-                inputSchema: { type: "object", properties: {} },
-                readOnly: true,
-              },
-            ],
-          },
-        ]
-      : { content: [{ type: "text", text: "example" }] },
+  const request = vi.fn(
+    async (path: string): Promise<unknown> =>
+      path.endsWith("catalog")
+        ? [
+            {
+              connectionId,
+              tools: [
+                {
+                  name: "read",
+                  description: "Read information",
+                  inputSchema: { type: "object", properties: {} },
+                  readOnly: true,
+                },
+              ],
+            },
+          ]
+        : { content: [{ type: "text", text: "example" }] },
   );
   const connector = new ManagedIntegrationConnector(prisma, {
     registered,
@@ -66,6 +67,12 @@ it("discovers assigned tools and invokes the same connection through the connect
     connectorId: "managed-integration",
     resourceId: connectionId,
     toolName: "read",
+    accountGroup: {
+      integrationKey: "managed:managed",
+      integrationLabel: "Integration",
+      accountLabel: "Integration",
+      sourceId: connectionId,
+    },
   });
   const events = [];
   for await (const event of registry.execute(
@@ -108,4 +115,70 @@ it("rejects a fabricated route and does not forward it to the managed service", 
     events.push(event);
   expect(events[0]).toMatchObject({ type: "error" });
   expect(f.request).not.toHaveBeenCalled();
+});
+
+it("allows shared-workspace members to discover tools for bots owned by another member", async () => {
+  const f = fixture();
+  f.binding.mockResolvedValueOnce({
+    id: workspaceId,
+    state: "ready",
+    organizationType: "shared",
+    validUntil: new Date(Date.now() + 60_000),
+  } as never);
+  const tools = await f.connector.discoverTools({ ...context, userId: "colleague-user" });
+  expect(tools).toHaveLength(1);
+  expect(f.bot).toHaveBeenCalledWith({
+    where: {
+      id: "bot",
+      spaceId: "local-space",
+      archivedAt: null,
+    },
+  });
+});
+
+it("labels multiple Gmail connections with shared integrationKey and distinct account labels", async () => {
+  const secondConnectionId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const f = fixture();
+  f.request.mockResolvedValueOnce([
+    {
+      connectionId,
+      provider: "gmail",
+      accountLabel: "alice@company.test",
+      tools: [
+        {
+          name: "gmail_list_messages",
+          description: "List Gmail messages",
+          inputSchema: { type: "object", properties: {} },
+          readOnly: true,
+        },
+      ],
+    },
+    {
+      connectionId: secondConnectionId,
+      tools: [
+        {
+          name: "gmail_list_messages",
+          description: "List Gmail messages",
+          inputSchema: { type: "object", properties: {} },
+          readOnly: true,
+        },
+      ],
+    },
+  ]);
+
+  const tools = await f.connector.discoverTools(context);
+  expect(tools).toHaveLength(2);
+  expect(tools[0]!.description).toContain("[Account: alice@company.test]");
+  expect(tools[0]!.route?.accountGroup).toEqual({
+    integrationKey: "managed:gmail",
+    integrationLabel: "Gmail",
+    accountLabel: "alice@company.test",
+    sourceId: connectionId,
+  });
+  expect(tools[1]!.route?.accountGroup).toEqual({
+    integrationKey: "managed:gmail",
+    integrationLabel: "Gmail",
+    accountLabel: `Gmail #2 (${secondConnectionId.slice(0, 8)})`,
+    sourceId: secondConnectionId,
+  });
 });

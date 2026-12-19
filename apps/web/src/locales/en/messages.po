@@ -24,10 +24,16 @@ msgstr " (unread)"
 msgid "— = not reported"
 msgstr "— = not reported"
 
+#. placeholder {0}: accounts.length
 #. placeholder {0}: personalMailAccounts.length
 #: src/pages/PluginsOverlay.tsx
 msgid "{0, plural, one {# account configured} other {# accounts configured}}"
 msgstr "{0, plural, one {# account configured} other {# accounts configured}}"
+
+#. placeholder {0}: connectedAccounts.length
+#: src/pages/PluginsOverlay.tsx
+msgid "{0, plural, one {# account connected} other {# accounts connected}}"
+msgstr "{0, plural, one {# account connected} other {# accounts connected}}"
 
 #. placeholder {0}: pinned.length
 #: src/pages/model-settings/space-bots-model.tsx
@@ -524,6 +530,10 @@ msgstr "Account label"
 #: src/components/SidebarFooter.tsx
 msgid "Account menu for {name}"
 msgstr "Account menu for {name}"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Account name"
+msgstr "Account name"
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Accounts"
@@ -1205,6 +1215,10 @@ msgstr "Auto"
 msgid "Automated senders"
 msgstr "Automated senders"
 
+#: src/components/OrganizationGeneralSettingsGroup.tsx
+msgid "Automatic (user's language)"
+msgstr "Automatic (user's language)"
+
 #: src/components/ServerUpdates.tsx
 msgid "Automatic updates"
 msgstr "Automatic updates"
@@ -1403,6 +1417,10 @@ msgstr "Bots"
 #: src/components/ModelCredits.tsx
 msgid "Bots and browser automation"
 msgstr "Bots and browser automation"
+
+#: src/components/OrganizationGeneralSettingsGroup.tsx
+msgid "Bots reply in this language by default. If a user asks a bot to use another language in a chat, the bot switches for the rest of that chat."
+msgstr "Bots reply in this language by default. If a user asks a bot to use another language in a chat, the bot switches for the rest of that chat."
 
 #: src/pages/Paywall.tsx
 msgid "Bots with their own computer and browser"
@@ -2106,6 +2124,10 @@ msgid "Connect a shared organization mailbox (IMAP / SMTP) for workspace bots."
 msgstr "Connect a shared organization mailbox (IMAP / SMTP) for workspace bots."
 
 #: src/pages/PluginsOverlay.tsx
+msgid "Connect account"
+msgstr "Connect account"
+
+#: src/pages/PluginsOverlay.tsx
 msgid "Connect an MCP server, OpenAPI spec, or GraphQL endpoint with your own key."
 msgstr "Connect an MCP server, OpenAPI spec, or GraphQL endpoint with your own key."
 
@@ -2374,6 +2396,11 @@ msgstr "Cost (USD)"
 #: src/pages/ScratchpadSection.tsx
 msgid "Could not add"
 msgstr "Could not add"
+
+#. placeholder {0}: preset.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not add {0} account"
+msgstr "Could not add {0} account"
 
 #: src/pages/McpServersOverlay.tsx
 msgid "Could not add MCP server"
@@ -2683,6 +2710,10 @@ msgstr "Could not load computer settings"
 msgid "Could not load credentials."
 msgstr "Could not load credentials."
 
+#: src/components/OrganizationGeneralSettingsGroup.tsx
+msgid "Could not load general settings."
+msgstr "Could not load general settings."
+
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not load Google integration"
 msgstr "Could not load Google integration"
@@ -2870,6 +2901,11 @@ msgstr "Could not remove the credential"
 #: src/pages/OrganizationVaultSettings.tsx
 msgid "Could not remove the secret."
 msgstr "Could not remove the secret."
+
+#. placeholder {0}: server.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not rename {0}"
+msgstr "Could not rename {0}"
 
 #: src/pages/model-settings/providers-section.tsx
 #: src/pages/PluginsOverlay.tsx
@@ -3080,6 +3116,10 @@ msgstr "Could not update billing"
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not update bot access"
 msgstr "Could not update bot access"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Could not update bot access."
+msgstr "Could not update bot access."
 
 #: src/components/ComputerMaintenanceActions.tsx
 msgid "Could not update computer"
@@ -3358,6 +3398,10 @@ msgstr "Default ({0})"
 #: src/pages/MailSettingsPanel.tsx
 msgid "Default account"
 msgstr "Default account"
+
+#: src/components/OrganizationGeneralSettingsGroup.tsx
+msgid "Default chat language"
+msgstr "Default chat language"
 
 #: src/pages/shell/agent-import.tsx
 msgid "Default from Hermes"
@@ -4222,6 +4266,10 @@ msgstr "Gateway URL"
 msgid "General"
 msgstr "General"
 
+#: src/components/OrganizationGeneralSettingsGroup.tsx
+msgid "General settings"
+msgstr "General settings"
+
 #: src/pages/PluginsOverlay.tsx
 msgid "Get key"
 msgstr "Get key"
@@ -4563,6 +4611,10 @@ msgstr "Inspect Figma design files, frames, components, and Dev Mode context."
 msgid "Inspect Sentry errors, stack traces, and releases."
 msgstr "Inspect Sentry errors, stack traces, and releases."
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Inspect tools"
+msgstr "Inspect tools"
+
 #: src/components/SidebarFooter.tsx
 msgid "Install update"
 msgstr "Install update"
@@ -4855,6 +4907,10 @@ msgstr "Loading activity…"
 #: src/components/integrations/plugin-marketplace.tsx
 msgid "Loading connection…"
 msgstr "Loading connection…"
+
+#: src/components/OrganizationGeneralSettingsGroup.tsx
+msgid "Loading general settings…"
+msgstr "Loading general settings…"
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Loading integrations…"
@@ -5951,6 +6007,10 @@ msgstr "Only organization administrators can connect integrations."
 #: src/pages/OrganizationVaultSettings.tsx
 msgid "Only organization administrators can manage the organization vault."
 msgstr "Only organization administrators can manage the organization vault."
+
+#: src/components/OrganizationGeneralSettingsGroup.tsx
+msgid "Only organization admins can change these settings."
+msgstr "Only organization admins can change these settings."
 
 #: src/pages/shell/message-cards.tsx
 msgid "Only workspace admins can approve integrations."

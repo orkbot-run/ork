@@ -24,6 +24,7 @@ import {
 import { Ellipsis, Plus } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { CreateOrganizationDialog } from "../components/CreateOrganizationDialog";
+import { OrganizationGeneralSettingsGroup } from "../components/OrganizationGeneralSettingsGroup";
 import { SettingsGroup, SettingsRow } from "../components/SettingsRows";
 import type { Organization } from "../lib/organizations";
 import { organizationsQuery, useOrganizations } from "../lib/organizations";
@@ -140,6 +141,7 @@ function OrganizationSettings({
           ) : null}
         </SettingsRow>
       </SettingsGroup>
+      <OrganizationGeneralSettingsGroup onBusyChange={onBusyChange} />
       <div className="flex flex-wrap gap-2">
         {onOpenIntegrations ? (
           <Button variant="outline" className="rounded-full" onClick={onOpenIntegrations}>

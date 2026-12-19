@@ -7,8 +7,10 @@ import {
   CURATED_REMOTE_MCP_PRESETS,
   findCuratedPresetForServer,
   findServerForCuratedPreset,
+  findServersForCuratedPreset,
   matchesCuratedMcpQuery,
   mcpServerSiteOrigin,
+  nextPresetAccountIdentity,
   normalizeMcpEndpoint,
 } from "./remote-mcp-presets";
 
@@ -149,5 +151,50 @@ describe("curated remote MCP presets", () => {
     expect(findCuratedPresetForServer(pluginOwned)).toBeUndefined();
     expect(mcpServerSiteOrigin("https://mcp.notion.com/mcp")).toBe("https://mcp.notion.com");
     expect(mcpServerSiteOrigin("not-a-url")).toBeNull();
+  });
+
+  it("lists all standalone accounts for a preset sorted by createdAt and generates unique slugs/names", () => {
+    const notion = CURATED_REMOTE_MCP_PRESETS.find((preset) => preset.id === "notion")!;
+    const first = fakeServer({
+      id: "srv-1",
+      slug: "notion",
+      name: "Notion",
+      endpoint: "https://mcp.notion.com/mcp",
+      createdAt: "2026-01-01T00:00:00Z",
+    });
+    const second = fakeServer({
+      id: "srv-2",
+      slug: "notion-work",
+      name: "Notion — Work",
+      endpoint: "HTTPS://MCP.NOTION.COM/mcp/",
+      createdAt: "2026-01-02T00:00:00Z",
+    });
+    const pluginOwned = fakeServer({
+      id: "srv-plugin",
+      slug: "notion-plugin",
+      name: "Notion Plugin",
+      endpoint: "https://mcp.notion.com/mcp",
+      installId: "inst-1",
+    });
+    expect(
+      findServersForCuratedPreset(notion, [second, pluginOwned, first]).map((s) => s.id),
+    ).toEqual(["srv-1", "srv-2"]);
+
+    expect(nextPresetAccountIdentity(notion, [])).toEqual({
+      slug: "notion",
+      name: "Notion",
+    });
+    expect(nextPresetAccountIdentity(notion, [first])).toEqual({
+      slug: "notion-2",
+      name: "Notion #2",
+    });
+    expect(nextPresetAccountIdentity(notion, [first], "Work")).toEqual({
+      slug: "notion-work",
+      name: "Work",
+    });
+    expect(nextPresetAccountIdentity(notion, [first, second], "Work")).toEqual({
+      slug: "notion-work-2",
+      name: "Work",
+    });
   });
 });

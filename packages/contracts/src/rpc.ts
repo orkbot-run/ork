@@ -319,6 +319,7 @@ export const OrganizationListSchema = z.object({
     z.object({
       id: Id,
       name: z.string(),
+      defaultChatLanguage: AppLocaleSchema.nullable().optional(),
       defaultSpaceId: Id,
       spaceIds: z.array(Id),
       /** Whether the user owns it, so can rename or delete it. */
@@ -448,6 +449,27 @@ export const appContract = {
   },
   organizations: {
     list: oc.output(OrganizationListSchema),
+    generalSettings: oc.output(
+      z.object({
+        organizationId: Id,
+        name: z.string(),
+        defaultChatLanguage: AppLocaleSchema.nullable(),
+        canManage: z.boolean(),
+      }),
+    ),
+    updateGeneralSettings: oc
+      .input(
+        z.object({
+          organizationId: Id.optional(),
+          defaultChatLanguage: AppLocaleSchema.nullable(),
+        }),
+      )
+      .output(
+        z.object({
+          organizationId: Id,
+          defaultChatLanguage: AppLocaleSchema.nullable(),
+        }),
+      ),
     create: oc
       .input(z.object({ name: organizationName }))
       .output(z.object({ id: Id, name: z.string(), defaultSpaceId: Id })),
@@ -1255,6 +1277,7 @@ export const appContract = {
           z.union([
             z.object({ id: Id, config: McpServerConfigInput }),
             z.object({ id: Id, secret: z.string().min(1).max(16384) }),
+            z.object({ id: Id, name: z.string().trim().min(1).max(120) }),
           ]),
         )
         .output(McpServerSchema),
@@ -1824,6 +1847,9 @@ export const appContract = {
       update: oc.input(UpdateMailAccountInputSchema).output(MailAccountSchema),
       remove: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
       test: oc.input(z.object({ id: Id })).output(MailAccountTestResultSchema),
+      agents: oc
+        .input(z.object({ id: Id, allBots: z.boolean(), botIds: z.array(Id).max(500).default([]) }))
+        .output(MailAccountSchema),
     },
     mcp: {
       info: oc.input(MailScopeInputSchema).output(MailMcpEndpointInfoSchema),

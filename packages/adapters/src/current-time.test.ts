@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { formatCurrentTimeInstruction, formatUserLanguageInstruction } from "./current-time.js";
+import {
+  formatChatLanguageInstruction,
+  formatCurrentTimeInstruction,
+  formatUserLanguageInstruction,
+} from "./current-time.js";
 
 describe("formatCurrentTimeInstruction", () => {
   it("anchors the present moment in UTC with the weekday and no sub-second noise", () => {
@@ -60,5 +64,42 @@ describe("formatUserLanguageInstruction", () => {
     expect(formatUserLanguageInstruction(undefined)).toBeUndefined();
     expect(formatUserLanguageInstruction("")).toBeUndefined();
     expect(formatUserLanguageInstruction("xx-UNKNOWN")).toBeUndefined();
+  });
+});
+
+describe("formatChatLanguageInstruction", () => {
+  it("prefers organization default chat language over user locale and allows in-chat switching", () => {
+    const line = formatChatLanguageInstruction({
+      organizationDefaultLanguage: "pl",
+      userLocale: "en",
+    });
+    expect(line).toContain("Organization default chat language: Polish (pl).");
+    expect(line).toContain("by default");
+    expect(line).toContain("if the user asks you to use another language");
+    expect(line).toContain("for the rest of the messages in this chat");
+  });
+
+  it("falls back to the user locale when organization default language is unset or invalid", () => {
+    expect(
+      formatChatLanguageInstruction({
+        organizationDefaultLanguage: null,
+        userLocale: "de",
+      }),
+    ).toContain("User's app language: German (de).");
+    expect(
+      formatChatLanguageInstruction({
+        organizationDefaultLanguage: "xx-INVALID",
+        userLocale: "fr",
+      }),
+    ).toContain("User's app language: French (fr).");
+  });
+
+  it("returns undefined when neither language is recognized", () => {
+    expect(
+      formatChatLanguageInstruction({
+        organizationDefaultLanguage: null,
+        userLocale: null,
+      }),
+    ).toBeUndefined();
   });
 });

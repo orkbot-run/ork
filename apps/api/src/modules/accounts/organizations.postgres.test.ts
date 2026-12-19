@@ -181,6 +181,7 @@ describePostgres("organizations (PostgreSQL)", () => {
           defaultSpaceId: ada.spaceId,
           spaceIds: [ada.spaceId],
           canManage: true,
+          defaultChatLanguage: null,
         },
         {
           id: work.id,
@@ -188,6 +189,7 @@ describePostgres("organizations (PostgreSQL)", () => {
           defaultSpaceId: work.id,
           spaceIds: [work.id],
           canManage: true,
+          defaultChatLanguage: null,
         },
       ],
     });

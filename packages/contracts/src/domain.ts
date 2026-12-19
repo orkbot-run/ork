@@ -77,6 +77,7 @@ export const AppLocaleSchema = z.enum([
   "ja",
   "pl",
 ]);
+export type AppLocale = z.infer<typeof AppLocaleSchema>;
 export type AvatarStyle = z.infer<typeof AvatarStyleSchema>;
 
 export { AGENT_SECRET_NAME_PATTERN };

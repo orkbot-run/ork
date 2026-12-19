@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { Actor, OrganizationList } from "@orkbot/contracts";
+import type { Actor, AppLocale, OrganizationList } from "@orkbot/contracts";
+import { AppLocaleSchema } from "@orkbot/contracts";
 import { createOrganizationWithDefaultSpace } from "./bootstrap-user.js";
 import type { PrismaClient } from "./client.js";
 import { Prisma } from "./client.js";
@@ -93,6 +94,7 @@ export async function listMemberOrganizations(
       select: {
         id: true,
         name: true,
+        defaultChatLanguage: true,
         spaces: {
           where: navigationScope,
           orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }, { id: "asc" }],
@@ -115,6 +117,7 @@ export async function listMemberOrganizations(
     organizations: organizations.map((organization) => ({
       id: organization.id,
       name: organization.name,
+      defaultChatLanguage: parseOrganizationChatLanguage(organization.defaultChatLanguage),
       defaultSpaceId: organization.spaces[0]!.id,
       // Phase one manages only organizations their owner has to themselves.
       canManage:
@@ -125,6 +128,62 @@ export async function listMemberOrganizations(
         .filter((membership) => membership.organizationId === organization.id)
         .map((membership) => membership.spaceId),
     })),
+  };
+}
+
+function parseOrganizationChatLanguage(value: string | null | undefined): AppLocale | null {
+  if (!value) return null;
+  const parsed = AppLocaleSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
+export async function getOrganizationGeneralSettings(
+  prisma: PrismaClient,
+  actor: Pick<Actor, "spaceId" | "userId">,
+): Promise<{
+  organizationId: string;
+  name: string;
+  defaultChatLanguage: AppLocale | null;
+}> {
+  const space = await prisma.space.findUnique({
+    where: { id: actor.spaceId },
+    select: {
+      organizationId: true,
+      organization: { select: { id: true, name: true, defaultChatLanguage: true } },
+    },
+  });
+  if (!space) throw new IsolationError();
+  return {
+    organizationId: space.organization.id,
+    name: space.organization.name,
+    defaultChatLanguage: parseOrganizationChatLanguage(space.organization.defaultChatLanguage),
+  };
+}
+
+export async function updateOrganizationGeneralSettings(
+  prisma: PrismaClient,
+  input: {
+    spaceId: string;
+    userId: string;
+    organizationId?: string;
+    defaultChatLanguage: AppLocale | null;
+  },
+): Promise<{ organizationId: string; defaultChatLanguage: AppLocale | null }> {
+  const space = await prisma.space.findUnique({
+    where: { id: input.spaceId },
+    select: { organizationId: true },
+  });
+  if (!space || (input.organizationId && input.organizationId !== space.organizationId)) {
+    throw new IsolationError();
+  }
+  const updated = await prisma.organization.update({
+    where: { id: space.organizationId },
+    data: { defaultChatLanguage: input.defaultChatLanguage },
+    select: { id: true, defaultChatLanguage: true },
+  });
+  return {
+    organizationId: updated.id,
+    defaultChatLanguage: parseOrganizationChatLanguage(updated.defaultChatLanguage),
   };
 }
 

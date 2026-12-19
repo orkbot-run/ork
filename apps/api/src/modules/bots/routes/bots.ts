@@ -11,7 +11,7 @@ import {
   defaultVaultItemTitle,
   forgetBotSecret,
   forgetPageShareSecrets,
-  formatUserLanguageInstruction,
+  formatChatLanguageInstruction,
   hasActiveComputerControl,
   isOrganizationVaultAdmin,
   isSecretAlreadySaved,
@@ -264,10 +264,14 @@ export function botIntroPrompt(input: {
   spaceName: string | null;
   disabledBuiltinTools: readonly string[];
   locale?: string | null;
+  organizationDefaultLanguage?: string | null;
 }): string {
   const canAsk = !input.disabledBuiltinTools.includes("ask_user");
   const canUpdate = !input.disabledBuiltinTools.includes("update_bot");
-  const languageLine = formatUserLanguageInstruction(input.locale);
+  const languageLine = formatChatLanguageInstruction({
+    organizationDefaultLanguage: input.organizationDefaultLanguage,
+    userLocale: input.locale,
+  });
   const options =
     "two to four short options that fit your name, anything your description or instructions already say, and what you know about them, never a stock list";
   return [
@@ -312,7 +316,11 @@ export async function enqueueBotIntroRun(deps: RouterDeps, actor: Actor, bot: Bo
     }),
     deps.prisma.space.findUnique({
       where: { id: actor.spaceId },
-      select: { name: true, isDefault: true },
+      select: {
+        name: true,
+        isDefault: true,
+        organization: { select: { defaultChatLanguage: true } },
+      },
     }),
   ]);
   const prompt = botIntroPrompt({
@@ -320,6 +328,9 @@ export async function enqueueBotIntroRun(deps: RouterDeps, actor: Actor, bot: Bo
     spaceName: space && !space.isDefault ? space.name.trim() || null : null,
     disabledBuiltinTools: bot.disabledBuiltinTools ?? [],
     ...(user?.locale ? { locale: user.locale } : {}),
+    ...(space?.organization?.defaultChatLanguage
+      ? { organizationDefaultLanguage: space.organization.defaultChatLanguage }
+      : {}),
   });
   const run = await deps.prisma.$transaction(async (tx) => {
     // An idempotent create (spawnKey) returns the bot it already made; it gets one intro.

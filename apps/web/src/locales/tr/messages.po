@@ -24,9 +24,15 @@ msgstr " (okunmadı)"
 msgid "— = not reported"
 msgstr ""
 
+#. placeholder {0}: accounts.length
 #. placeholder {0}: personalMailAccounts.length
 #: src/pages/PluginsOverlay.tsx
 msgid "{0, plural, one {# account configured} other {# accounts configured}}"
+msgstr ""
+
+#. placeholder {0}: connectedAccounts.length
+#: src/pages/PluginsOverlay.tsx
+msgid "{0, plural, one {# account connected} other {# accounts connected}}"
 msgstr ""
 
 #. placeholder {0}: pinned.length
@@ -524,6 +530,10 @@ msgstr "Hesap etiketi"
 #: src/components/SidebarFooter.tsx
 msgid "Account menu for {name}"
 msgstr "{name} için hesap menüsü"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Account name"
+msgstr ""
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Accounts"
@@ -1205,6 +1215,10 @@ msgstr "Otomatik"
 msgid "Automated senders"
 msgstr "Otomatik göndericiler"
 
+#: src/components/OrganizationGeneralSettingsGroup.tsx
+msgid "Automatic (user's language)"
+msgstr ""
+
 #: src/components/ServerUpdates.tsx
 msgid "Automatic updates"
 msgstr "Otomatik güncellemeler"
@@ -1403,6 +1417,10 @@ msgstr "Botlar"
 #: src/components/ModelCredits.tsx
 msgid "Bots and browser automation"
 msgstr "Botlar ve tarayıcı otomasyonu"
+
+#: src/components/OrganizationGeneralSettingsGroup.tsx
+msgid "Bots reply in this language by default. If a user asks a bot to use another language in a chat, the bot switches for the rest of that chat."
+msgstr ""
 
 #: src/pages/Paywall.tsx
 msgid "Bots with their own computer and browser"
@@ -2106,6 +2124,10 @@ msgid "Connect a shared organization mailbox (IMAP / SMTP) for workspace bots."
 msgstr ""
 
 #: src/pages/PluginsOverlay.tsx
+msgid "Connect account"
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
 msgid "Connect an MCP server, OpenAPI spec, or GraphQL endpoint with your own key."
 msgstr ""
 
@@ -2374,6 +2396,11 @@ msgstr ""
 #: src/pages/ScratchpadSection.tsx
 msgid "Could not add"
 msgstr "Eklenemedi"
+
+#. placeholder {0}: preset.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not add {0} account"
+msgstr ""
 
 #: src/pages/McpServersOverlay.tsx
 msgid "Could not add MCP server"
@@ -2683,6 +2710,10 @@ msgstr "Bilgisayar ayarları yüklenemedi"
 msgid "Could not load credentials."
 msgstr "Kimlik bilgileri yüklenemedi."
 
+#: src/components/OrganizationGeneralSettingsGroup.tsx
+msgid "Could not load general settings."
+msgstr ""
+
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not load Google integration"
 msgstr ""
@@ -2869,6 +2900,11 @@ msgstr "Kimlik bilgisi kaldırılamadı"
 
 #: src/pages/OrganizationVaultSettings.tsx
 msgid "Could not remove the secret."
+msgstr ""
+
+#. placeholder {0}: server.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not rename {0}"
 msgstr ""
 
 #: src/pages/model-settings/providers-section.tsx
@@ -3080,6 +3116,10 @@ msgstr "Faturalandırma güncellenemedi"
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not update bot access"
 msgstr "Bot erişimi güncellenemedi"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Could not update bot access."
+msgstr ""
 
 #: src/components/ComputerMaintenanceActions.tsx
 msgid "Could not update computer"
@@ -3357,6 +3397,10 @@ msgstr "Varsayılan ({0})"
 
 #: src/pages/MailSettingsPanel.tsx
 msgid "Default account"
+msgstr ""
+
+#: src/components/OrganizationGeneralSettingsGroup.tsx
+msgid "Default chat language"
 msgstr ""
 
 #: src/pages/shell/agent-import.tsx
@@ -4222,6 +4266,10 @@ msgstr "Ağ geçidi URL'si"
 msgid "General"
 msgstr "Genel"
 
+#: src/components/OrganizationGeneralSettingsGroup.tsx
+msgid "General settings"
+msgstr ""
+
 #: src/pages/PluginsOverlay.tsx
 msgid "Get key"
 msgstr ""
@@ -4563,6 +4611,10 @@ msgstr ""
 msgid "Inspect Sentry errors, stack traces, and releases."
 msgstr ""
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Inspect tools"
+msgstr ""
+
 #: src/components/SidebarFooter.tsx
 msgid "Install update"
 msgstr "Güncellemeyi yükle"
@@ -4854,6 +4906,10 @@ msgstr "Etkinlik yükleniyor…"
 
 #: src/components/integrations/plugin-marketplace.tsx
 msgid "Loading connection…"
+msgstr ""
+
+#: src/components/OrganizationGeneralSettingsGroup.tsx
+msgid "Loading general settings…"
 msgstr ""
 
 #: src/pages/PluginsOverlay.tsx
@@ -5950,6 +6006,10 @@ msgstr ""
 #: src/lib/user-error.ts
 #: src/pages/OrganizationVaultSettings.tsx
 msgid "Only organization administrators can manage the organization vault."
+msgstr ""
+
+#: src/components/OrganizationGeneralSettingsGroup.tsx
+msgid "Only organization admins can change these settings."
 msgstr ""
 
 #: src/pages/shell/message-cards.tsx

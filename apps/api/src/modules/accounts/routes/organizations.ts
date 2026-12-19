@@ -2,10 +2,13 @@
 // SPDX-FileCopyrightText: 2026 Ork contributors
 // SPDX-License-Identifier: Apache-2.0
 
+import type { Actor } from "@orkbot/contracts";
 import {
   CannotDeleteLastOrganizationError,
+  canManageWorkspace,
   createOrganizationForUser,
   firstOrganizationSpace,
+  getOrganizationGeneralSettings,
   InvalidSpaceNameError,
   listMemberOrganizations,
   OrganizationLimitError,
@@ -14,11 +17,27 @@ import {
   runAsSystem,
   SharedOrganizationError,
   SpaceDeletionInProgressError,
+  updateOrganizationGeneralSettings,
   workspaceAdmissionBinding,
 } from "@orkbot/db";
 import { ORPCError } from "@orpc/server";
 import type { RouterContext } from "#modules/platform/routes/context";
+import { requireWorkspaceAdmin } from "#modules/platform/routes/shared";
 import { deleteOrganization } from "../account-deletion.js";
+
+async function canManageOrganizationGeneralSettings(
+  ctx: RouterContext,
+  actor: Actor,
+  organizationId: string,
+): Promise<boolean> {
+  if (!canManageWorkspace(actor)) return false;
+  if (await workspaceAdmissionBinding(ctx.deps.prisma, actor.spaceId)) return true;
+  const member = await ctx.deps.prisma.member.findFirst({
+    where: { organizationId, userId: actor.userId },
+    select: { role: true },
+  });
+  return Boolean(member && (member.role.includes("owner") || member.role.includes("admin")));
+}
 
 async function requireLocalOrganizationManagement(
   ctx: RouterContext,
@@ -43,6 +62,48 @@ export function organizationsRoutes(ctx: RouterContext) {
         runAsSystem("list the organizations a user belongs to", () =>
           listMemberOrganizations(deps.prisma, context.actor),
         ),
+      ),
+      generalSettings: authed.organizations.generalSettings.handler(({ context }) =>
+        runAsSystem("read organization general settings", async () => {
+          const settings = await getOrganizationGeneralSettings(deps.prisma, context.actor);
+          const canManage = await canManageOrganizationGeneralSettings(
+            ctx,
+            context.actor,
+            settings.organizationId,
+          );
+          return { ...settings, canManage };
+        }),
+      ),
+      updateGeneralSettings: authed.organizations.updateGeneralSettings.handler(
+        ({ context, input }) => {
+          requireWorkspaceAdmin(context.actor);
+          return runAsSystem("update organization general settings", async () => {
+            const current = await getOrganizationGeneralSettings(deps.prisma, context.actor);
+            const canManage = await canManageOrganizationGeneralSettings(
+              ctx,
+              context.actor,
+              current.organizationId,
+            );
+            if (!canManage) {
+              throw new ORPCError("FORBIDDEN", {
+                message: "Only organization admins can change these settings.",
+              });
+            }
+            const updated = await updateOrganizationGeneralSettings(deps.prisma, {
+              spaceId: context.actor.spaceId,
+              userId: context.actor.userId,
+              organizationId: input.organizationId,
+              defaultChatLanguage: input.defaultChatLanguage,
+            });
+            await recordAuditEvent({
+              action: "organization.settings_updated",
+              actor: { type: "user", id: context.actor.userId },
+              organizationId: updated.organizationId,
+              target: { type: "organization", id: updated.organizationId, label: current.name },
+            });
+            return updated;
+          });
+        },
       ),
       create: authed.organizations.create.handler(({ context, input }) =>
         runAsSystem("create an organization for its owner", async () => {
