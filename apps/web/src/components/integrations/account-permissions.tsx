@@ -241,13 +241,16 @@ export function AccountPermissionsControl({
         {modeBadgeLabel}
       </Button>
       <Dialog open={open} onOpenChange={(next) => !saving && setOpen(next)}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader className="flex flex-row items-start justify-between gap-3">
-            <div className="space-y-1">
-              <DialogTitle>
+        <DialogContent
+          showCloseButton={false}
+          className="flex max-h-[85vh] w-full flex-col overflow-hidden sm:max-w-lg"
+        >
+          <DialogHeader className="flex min-w-0 shrink-0 flex-row items-start justify-between gap-3">
+            <div className="min-w-0 flex-1 space-y-1">
+              <DialogTitle className="break-words">
                 <Trans>Permissions · {accountName}</Trans>
               </DialogTitle>
-              <p className="text-[13px] text-muted-foreground">
+              <p className="break-words text-[13px] text-muted-foreground">
                 <Trans>
                   Permissions apply to every user regardless of role. Bots notify users if a
                   requested action is denied.
@@ -261,6 +264,7 @@ export function AccountPermissionsControl({
                   variant="ghost"
                   size="icon-sm"
                   aria-label={t`Close`}
+                  className="shrink-0"
                   disabled={saving}
                 />
               }
@@ -269,174 +273,178 @@ export function AccountPermissionsControl({
             </DialogClose>
           </DialogHeader>
 
-          {saveError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {saveError}
-            </p>
-          ) : null}
+          <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto">
+            {saveError ? (
+              <p role="alert" className="break-words text-sm text-destructive">
+                {saveError}
+              </p>
+            ) : null}
 
-          <fieldset className="grid gap-2" disabled={saving}>
-            <legend className="sr-only">
-              <Trans>Permission mode</Trans>
-            </legend>
-            {modeOptions.map((option) => {
-              const active = mode === option.value;
-              return (
-                <label
-                  key={option.value}
-                  className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-2.5 transition-colors ${
-                    active
-                      ? "border-ring bg-accent/50"
-                      : "border-border/70 bg-background/40 hover:bg-accent/30"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name={`perm-${accountName}`}
-                    value={option.value}
-                    checked={active}
-                    className="mt-1"
-                    onChange={() => handleSelectMode(option.value)}
-                  />
-                  <span className="min-w-0">
-                    <span className="block text-[14px] font-medium text-foreground">
-                      {option.label}
+            <fieldset className="grid min-w-0 gap-2" disabled={saving}>
+              <legend className="sr-only">
+                <Trans>Permission mode</Trans>
+              </legend>
+              {modeOptions.map((option) => {
+                const active = mode === option.value;
+                return (
+                  <label
+                    key={option.value}
+                    className={`flex min-w-0 cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-2.5 transition-colors ${
+                      active
+                        ? "border-ring bg-accent/50"
+                        : "border-border/70 bg-background/40 hover:bg-accent/30"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name={`perm-${accountName}`}
+                      value={option.value}
+                      checked={active}
+                      className="mt-1 shrink-0"
+                      onChange={() => handleSelectMode(option.value)}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words text-[14px] font-medium text-foreground">
+                        {option.label}
+                      </span>
+                      <span className="block break-words text-[12.5px] text-muted-foreground">
+                        {option.description}
+                      </span>
                     </span>
-                    <span className="block text-[12.5px] text-muted-foreground">
-                      {option.description}
-                    </span>
+                  </label>
+                );
+              })}
+            </fieldset>
+
+            {mode === "custom" ? (
+              <div className="min-w-0 space-y-3 pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[12px] font-semibold tracking-wide text-muted-foreground uppercase">
+                    <Trans>Skills</Trans>
                   </span>
-                </label>
-              );
-            })}
-          </fieldset>
+                  {availableTools && availableTools.length > 0 ? (
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={saving}
+                        onClick={() => {
+                          seededCustomRef.current = true;
+                          setSelectedTools(availableTools.map((tool) => tool.name));
+                        }}
+                      >
+                        <Trans>Enable all</Trans>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={saving}
+                        onClick={() => {
+                          seededCustomRef.current = true;
+                          setSelectedTools([]);
+                        }}
+                      >
+                        <Trans>Disable all</Trans>
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
 
-          {mode === "custom" ? (
-            <div className="space-y-3 pt-1">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[12px] font-semibold tracking-wide text-muted-foreground uppercase">
-                  <Trans>Skills</Trans>
-                </span>
-                {availableTools && availableTools.length > 0 ? (
-                  <div className="flex items-center gap-1.5">
+                {availableTools && availableTools.length > 8 ? (
+                  <Input
+                    type="search"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    aria-label={t`Search skills`}
+                    placeholder={t`Search skills`}
+                    className="h-8 text-[13px]"
+                  />
+                ) : null}
+
+                {loadingTools ? (
+                  <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+                    <Spinner className="size-4" aria-label={t`Loading skills…`} />
+                    <Trans>Loading skills…</Trans>
+                  </div>
+                ) : toolsError ? (
+                  <div className="flex items-center justify-between gap-2">
+                    <p role="alert" className="min-w-0 break-words text-sm text-destructive">
+                      {toolsError}
+                    </p>
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="outline"
                       size="sm"
-                      disabled={saving}
-                      onClick={() => {
-                        seededCustomRef.current = true;
-                        setSelectedTools(availableTools.map((tool) => tool.name));
-                      }}
+                      className="shrink-0"
+                      onClick={() => void fetchTools()}
                     >
-                      <Trans>Enable all</Trans>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={saving}
-                      onClick={() => {
-                        seededCustomRef.current = true;
-                        setSelectedTools([]);
-                      }}
-                    >
-                      <Trans>Disable all</Trans>
+                      <Trans>Retry</Trans>
                     </Button>
                   </div>
-                ) : null}
-              </div>
-
-              {availableTools && availableTools.length > 8 ? (
-                <Input
-                  type="search"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  aria-label={t`Search skills`}
-                  placeholder={t`Search skills`}
-                  className="h-8 text-[13px]"
-                />
-              ) : null}
-
-              {loadingTools ? (
-                <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
-                  <Spinner className="size-4" aria-label={t`Loading skills…`} />
-                  <Trans>Loading skills…</Trans>
-                </div>
-              ) : toolsError ? (
-                <div className="flex items-center justify-between gap-2">
-                  <p role="alert" className="text-sm text-destructive">
-                    {toolsError}
+                ) : availableTools && availableTools.length === 0 ? (
+                  <p className="text-[13px] text-muted-foreground">
+                    <Trans>No skills reported by this integration.</Trans>
                   </p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => void fetchTools()}
-                  >
-                    <Trans>Retry</Trans>
-                  </Button>
-                </div>
-              ) : availableTools && availableTools.length === 0 ? (
-                <p className="text-[13px] text-muted-foreground">
-                  <Trans>No skills reported by this integration.</Trans>
-                </p>
-              ) : filteredTools.length === 0 ? (
-                <p className="text-[13px] text-muted-foreground">
-                  <Trans>No skills match your search.</Trans>
-                </p>
-              ) : (
-                <ul className="max-h-64 divide-y divide-border/60 overflow-y-auto rounded-xl border border-border/70">
-                  {filteredTools.map((tool) => {
-                    const enabled = selectedTools.includes(tool.name);
-                    const label = tool.label ?? humanizeToolName(tool.name);
-                    return (
-                      <li
-                        key={tool.name}
-                        className="flex items-start justify-between gap-3 px-3.5 py-2.5"
-                      >
-                        <div className="min-w-0 space-y-0.5">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[13.5px] font-medium text-foreground">
-                              {label}
-                            </span>
-                            <Badge variant="secondary" className="h-5 px-1.5 text-[10.5px]">
-                              {tool.readOnly ? <Trans>Read-only</Trans> : <Trans>Write</Trans>}
-                            </Badge>
+                ) : filteredTools.length === 0 ? (
+                  <p className="text-[13px] text-muted-foreground">
+                    <Trans>No skills match your search.</Trans>
+                  </p>
+                ) : (
+                  <ul className="max-h-64 min-w-0 divide-y divide-border/60 overflow-x-hidden overflow-y-auto rounded-xl border border-border/70">
+                    {filteredTools.map((tool) => {
+                      const enabled = selectedTools.includes(tool.name);
+                      const label = tool.label ?? humanizeToolName(tool.name);
+                      return (
+                        <li
+                          key={tool.name}
+                          className="flex min-w-0 items-start justify-between gap-3 px-3.5 py-2.5"
+                        >
+                          <div className="min-w-0 flex-1 space-y-0.5 overflow-hidden">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="break-words text-[13.5px] font-medium text-foreground">
+                                {label}
+                              </span>
+                              <Badge variant="secondary" className="h-5 px-1.5 text-[10.5px]">
+                                {tool.readOnly ? <Trans>Read-only</Trans> : <Trans>Write</Trans>}
+                              </Badge>
+                            </div>
+                            <code className="block truncate font-mono text-[11px] text-muted-foreground">
+                              {tool.name}
+                            </code>
+                            {tool.description ? (
+                              <p className="line-clamp-2 break-words text-[12px] text-muted-foreground [overflow-wrap:anywhere]">
+                                {tool.description}
+                              </p>
+                            ) : null}
                           </div>
-                          <code className="block truncate font-mono text-[11px] text-muted-foreground">
-                            {tool.name}
-                          </code>
-                          {tool.description ? (
-                            <p className="line-clamp-2 text-[12px] text-muted-foreground">
-                              {tool.description}
-                            </p>
-                          ) : null}
-                        </div>
-                        <Switch
-                          aria-label={t`Allow ${label}`}
-                          checked={enabled}
-                          disabled={saving}
-                          onCheckedChange={(checked) => {
-                            seededCustomRef.current = true;
-                            setSelectedTools((current) =>
-                              checked
-                                ? current.includes(tool.name)
-                                  ? current
-                                  : [...current, tool.name]
-                                : current.filter((item) => item !== tool.name),
-                            );
-                          }}
-                        />
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          ) : null}
+                          <Switch
+                            aria-label={t`Allow ${label}`}
+                            checked={enabled}
+                            disabled={saving}
+                            className="shrink-0"
+                            onCheckedChange={(checked) => {
+                              seededCustomRef.current = true;
+                              setSelectedTools((current) =>
+                                checked
+                                  ? current.includes(tool.name)
+                                    ? current
+                                    : [...current, tool.name]
+                                  : current.filter((item) => item !== tool.name),
+                              );
+                            }}
+                          />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            ) : null}
+          </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex shrink-0 justify-end gap-2 pt-2">
             <Button type="button" variant="ghost" disabled={saving} onClick={() => setOpen(false)}>
               <Trans>Cancel</Trans>
             </Button>
