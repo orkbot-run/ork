@@ -63,7 +63,19 @@ vi.mock("@orkbot/ui-web", async () => {
   return {
     ...actual,
     Dialog: contents,
-    DialogContent: contents,
+    DialogContent: ({
+      children,
+      showCloseButton,
+    }: {
+      children?: ReactNode;
+      showCloseButton?: boolean;
+    }) => (
+      <div
+        data-show-close-button={showCloseButton === undefined ? undefined : String(showCloseButton)}
+      >
+        {children}
+      </div>
+    ),
     DialogHeader: contents,
     DialogTitle: contents,
     DialogClose: contents,
@@ -1692,7 +1704,12 @@ it("configures Read-only and Custom per-account permissions on managed and MCP a
     if (path === "mcp/servers/tools") {
       return [
         { name: "notion_search", description: "Search pages", readOnly: true },
-        { name: "notion_create_page", description: "Create a page", readOnly: false },
+        {
+          name: "notion_create_page",
+          description:
+            "Read `notion://docs/notion-flavored-markdown-spec-very-long-unbroken-segment` before editing",
+          readOnly: false,
+        },
       ];
     }
     if (path === "mcp/servers/permissions") {
@@ -1789,6 +1806,14 @@ it("configures Read-only and Custom per-account permissions on managed and MCP a
     const customRadio = notionRow.querySelector<HTMLInputElement>('input[value="custom"]')!;
     await act(async () => customRadio.click());
     await vi.waitFor(() => expect(notionRow.textContent).toContain("notion_create_page"));
+    expect(notionRow.querySelector('[data-show-close-button="false"]')).not.toBeNull();
+    const fieldset = notionRow.querySelector("fieldset");
+    expect(fieldset?.className).toContain("min-w-0");
+    expect(fieldset?.parentElement?.className).toContain("overflow-x-hidden");
+    expect(fieldset?.parentElement?.className).toContain("min-w-0");
+    const skillsList = notionRow.querySelector("ul");
+    expect(skillsList?.className).toContain("overflow-x-hidden");
+    expect(skillsList?.className).toContain("min-w-0");
     const switches = [...notionRow.querySelectorAll<HTMLElement>('[role="switch"]')];
     expect(switches).toHaveLength(2);
     // Toggle off the write tool (notion_create_page)
