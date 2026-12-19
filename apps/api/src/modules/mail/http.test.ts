@@ -262,6 +262,7 @@ describe("mail MCP HTTP endpoint", () => {
           displayName: "Inbox",
           sendMode: "http_relay",
           isDefault: true,
+          permissionMode: "everything",
         },
       ],
     });

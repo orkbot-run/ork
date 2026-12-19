@@ -44,7 +44,11 @@ const NONCE = /^[A-Za-z0-9_-]{43}$/;
 const sha256 = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
 const failure = (code: string) => new Error(code);
 export class InstallationRequestError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    readonly code?: string,
+    readonly details?: Record<string, unknown>,
+  ) {
     super(`Installation request failed (${status})`);
   }
 }
@@ -223,8 +227,28 @@ export class InstallationClient {
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) {
-      await response.body?.cancel();
-      throw new InstallationRequestError(response.status);
+      let code: string | undefined;
+      let details: Record<string, unknown> | undefined;
+      try {
+        const errPayload = await readBoundedJsonResponse<Record<string, unknown>>(response, 4_096);
+        if (typeof errPayload.code === "string") code = errPayload.code;
+        if (
+          typeof errPayload.provider === "string" ||
+          typeof errPayload.tool === "string" ||
+          typeof errPayload.permissionMode === "string"
+        ) {
+          details = {
+            ...(typeof errPayload.provider === "string" ? { provider: errPayload.provider } : {}),
+            ...(typeof errPayload.tool === "string" ? { tool: errPayload.tool } : {}),
+            ...(typeof errPayload.permissionMode === "string"
+              ? { permissionMode: errPayload.permissionMode }
+              : {}),
+          };
+        }
+      } catch {
+        await response.body?.cancel();
+      }
+      throw new InstallationRequestError(response.status, code, details);
     }
     return readBoundedJsonResponse<Record<string, unknown>>(response, 4 * 1024 * 1024);
   }
@@ -869,8 +893,28 @@ export class InstallationClient {
         : AbortSignal.timeout(path.endsWith("/catalog") ? 3_000 : 45_000),
     });
     if (!response.ok) {
-      await response.body?.cancel();
-      throw new InstallationRequestError(response.status);
+      let code: string | undefined;
+      let details: Record<string, unknown> | undefined;
+      try {
+        const errPayload = await readBoundedJsonResponse<Record<string, unknown>>(response, 4_096);
+        if (typeof errPayload.code === "string") code = errPayload.code;
+        if (
+          typeof errPayload.provider === "string" ||
+          typeof errPayload.tool === "string" ||
+          typeof errPayload.permissionMode === "string"
+        ) {
+          details = {
+            ...(typeof errPayload.provider === "string" ? { provider: errPayload.provider } : {}),
+            ...(typeof errPayload.tool === "string" ? { tool: errPayload.tool } : {}),
+            ...(typeof errPayload.permissionMode === "string"
+              ? { permissionMode: errPayload.permissionMode }
+              : {}),
+          };
+        }
+      } catch {
+        await response.body?.cancel();
+      }
+      throw new InstallationRequestError(response.status, code, details);
     }
     const payload = await readBoundedJsonResponse<Record<string, unknown>>(
       response,

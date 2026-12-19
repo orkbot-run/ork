@@ -28,6 +28,7 @@ export * from "./history.js";
 export * from "./identity.js";
 export * from "./ids.js";
 export * from "./installation-transport.js";
+export * from "./integration-permissions.js";
 export * from "./integration-settings.js";
 export * from "./local-settings.js";
 export * from "./mail.js";

@@ -876,6 +876,14 @@ msgstr "Permitir"
 msgid "Allow {0} to use this secret"
 msgstr ""
 
+#: src/components/integrations/account-permissions.tsx
+msgid "Allow {label}"
+msgstr ""
+
+#: src/components/integrations/account-permissions.tsx
+msgid "Allow all read and write skills on this account."
+msgstr ""
+
 #: src/pages/shell/bot-panel.tsx
 msgid "Allow cross-space bot communication"
 msgstr ""
@@ -887,6 +895,14 @@ msgstr ""
 #: src/components/AskCard.tsx
 msgid "Allow once"
 msgstr "Permitir uma vez"
+
+#: src/components/integrations/account-permissions.tsx
+msgid "Allow only read skills. Block creating, editing, sending, or deleting."
+msgstr ""
+
+#: src/components/integrations/account-permissions.tsx
+msgid "Allow only write skills. Block read-only queries."
+msgstr ""
 
 #: src/lib/dictation.ts
 msgid "Allow Ork to use Speech Recognition and the microphone in System Settings."
@@ -1510,6 +1526,7 @@ msgstr "Não pode ler imagens"
 
 #: src/components/AskCard.tsx
 #: src/components/ComputerMaintenanceActions.tsx
+#: src/components/integrations/account-permissions.tsx
 #: src/components/integrations/plugin-marketplace.tsx
 #: src/components/markdown-link-prompt.tsx
 #: src/components/McpFormCard.tsx
@@ -1834,6 +1851,7 @@ msgid "Clearing…"
 msgstr "Limpeza"
 
 #: src/components/ErrorBoundary.tsx
+#: src/components/integrations/account-permissions.tsx
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/MessagingDeliveryReview.tsx
 #: src/pages/MessagingSettingsPanel.tsx
@@ -2760,6 +2778,10 @@ msgstr "Não foi possível carregar as opções de login"
 msgid "Could not load skill"
 msgstr "Não foi possível carregar a habilidade"
 
+#: src/components/integrations/account-permissions.tsx
+msgid "Could not load skills for this account."
+msgstr ""
+
 #: src/components/NativeComputerScreen.tsx
 msgid "Could not load the desktop."
 msgstr "Não foi possível carregar a área de trabalho."
@@ -2987,6 +3009,10 @@ msgstr ""
 #: src/pages/Onboarding.tsx
 msgid "Could not save model"
 msgstr "Não foi possível salvar o modelo"
+
+#: src/components/integrations/account-permissions.tsx
+msgid "Could not save permissions."
+msgstr ""
 
 #: src/pages/shell/use-routine-editor.ts
 msgid "Could not save routine"
@@ -3303,6 +3329,15 @@ msgstr "Expressão cron"
 msgid "Current password"
 msgstr "Senha atual"
 
+#: src/components/integrations/account-permissions.tsx
+msgid "Custom"
+msgstr ""
+
+#. placeholder {0}: currentAllowed.length
+#: src/components/integrations/account-permissions.tsx
+msgid "Custom ({0})"
+msgstr ""
+
 #: src/pages/PluginsOverlay.tsx
 msgid "Custom connector"
 msgstr "Custom connector"
@@ -3538,6 +3573,7 @@ msgstr ""
 #: src/components/AskCard.tsx
 #: src/components/AuditLog.tsx
 #: src/components/OutgoingDraftCard.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Denied"
 msgstr "Negado"
 
@@ -3605,6 +3641,10 @@ msgstr ""
 #: src/pages/shell/bot-panel.tsx
 msgid "Disable a tool"
 msgstr "Desativar uma ferramenta"
+
+#: src/components/integrations/account-permissions.tsx
+msgid "Disable all"
+msgstr ""
 
 #: src/pages/ServerAISettings.tsx
 msgid "Disable connection"
@@ -3842,6 +3882,14 @@ msgstr "Ativar {0}"
 msgid "Enable a default model for this workspace to continue."
 msgstr ""
 
+#: src/components/integrations/account-permissions.tsx
+msgid "Enable all"
+msgstr ""
+
+#: src/components/integrations/account-permissions.tsx
+msgid "Enable or disable individual skills one by one."
+msgstr ""
+
 #: src/pages/ServerAISettings.tsx
 msgid "Enabled"
 msgstr "Ativado"
@@ -3988,6 +4036,10 @@ msgstr "A cada semana"
 
 #: src/pages/shell/bot-panel.tsx
 msgid "Everyone in this workspace uses the model selected by the owner."
+msgstr ""
+
+#: src/components/integrations/account-permissions.tsx
+msgid "Everything"
 msgstr ""
 
 #: src/pages/PluginsOverlay.tsx
@@ -4945,6 +4997,10 @@ msgstr ""
 msgid "Loading preview…"
 msgstr "Carregando Visualização…"
 
+#: src/components/integrations/account-permissions.tsx
+msgid "Loading skills…"
+msgstr ""
+
 #: src/pages/PluginsOverlay.tsx
 msgid "Loading tools…"
 msgstr ""
@@ -5833,6 +5889,14 @@ msgstr ""
 msgid "No runs yet"
 msgstr ""
 
+#: src/components/integrations/account-permissions.tsx
+msgid "No skills match your search."
+msgstr ""
+
+#: src/components/integrations/account-permissions.tsx
+msgid "No skills reported by this integration."
+msgstr ""
+
 #: src/pages/KnowledgeSection.tsx
 msgid "No skills yet"
 msgstr "Ainda não há habilidades"
@@ -6421,9 +6485,21 @@ msgstr ""
 msgid "Period"
 msgstr ""
 
+#: src/components/integrations/account-permissions.tsx
+msgid "Permission mode"
+msgstr ""
+
 #: src/pages/shell/bot-panel.tsx
 msgid "Permissions"
 msgstr "Permissões"
+
+#: src/components/integrations/account-permissions.tsx
+msgid "Permissions · {accountName}"
+msgstr ""
+
+#: src/components/integrations/account-permissions.tsx
+msgid "Permissions apply to every user regardless of role. Bots notify users if a requested action is denied."
+msgstr ""
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/dialogs.tsx
@@ -6663,6 +6739,7 @@ msgstr ""
 msgid "Read replies aloud"
 msgstr "Leia as respostas em voz alta"
 
+#: src/components/integrations/account-permissions.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Read-only"
 msgstr ""
@@ -7145,6 +7222,7 @@ msgstr ""
 
 #: src/components/AccountAccess.tsx
 #: src/components/AuditLog.tsx
+#: src/components/integrations/account-permissions.tsx
 #: src/components/integrations/plugin-marketplace.tsx
 #: src/components/integrations/skills-dialog.tsx
 #: src/components/ModelSetupGate.tsx
@@ -7370,6 +7448,10 @@ msgstr ""
 msgid "Save budget"
 msgstr "Salvar orçamento"
 
+#: src/components/integrations/account-permissions.tsx
+msgid "Save permissions"
+msgstr ""
+
 #: src/components/ComputerMaintenanceActions.tsx
 msgid "Save the workspace and install current software."
 msgstr "Salvar o espaço de trabalho e instalar o software atual."
@@ -7405,6 +7487,7 @@ msgstr ""
 msgid "Saving..."
 msgstr ""
 
+#: src/components/integrations/account-permissions.tsx
 #: src/components/SecretAskCard.tsx
 #: src/components/teach/SkillDraftCard.tsx
 #: src/components/vault/VaultItemEditor.tsx
@@ -7527,6 +7610,7 @@ msgstr ""
 msgid "Search runs"
 msgstr "Buscar execuções"
 
+#: src/components/integrations/account-permissions.tsx
 #: src/components/integrations/skills-dialog.tsx
 msgid "Search skills"
 msgstr ""
@@ -7854,6 +7938,7 @@ msgstr "Habilidade {0}"
 msgid "Skill {position}"
 msgstr "Habilidade {position}"
 
+#: src/components/integrations/account-permissions.tsx
 #: src/components/integrations/plugin-marketplace.tsx
 #: src/components/integrations/skills-dialog.tsx
 #: src/components/SidebarFooter.tsx
@@ -9366,6 +9451,14 @@ msgstr ""
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "Workspaces are unavailable for this account."
+msgstr ""
+
+#: src/components/integrations/account-permissions.tsx
+msgid "Write"
+msgstr ""
+
+#: src/components/integrations/account-permissions.tsx
+msgid "Write-only"
 msgstr ""
 
 #: src/lib/roster-status.ts

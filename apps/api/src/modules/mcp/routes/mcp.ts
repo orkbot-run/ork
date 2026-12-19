@@ -24,7 +24,11 @@ import {
   verifyMcpInstall,
 } from "@orkbot/adapters";
 import type { Actor } from "@orkbot/contracts";
-import { MCP_OAUTH_REDIRECT_MISMATCH, signupSurveyAsksTeamSize } from "@orkbot/contracts";
+import {
+  MCP_OAUTH_REDIRECT_MISMATCH,
+  normalizeIntegrationAllowedTools,
+  signupSurveyAsksTeamSize,
+} from "@orkbot/contracts";
 import { comparePlugins, containsSecret, matchesPluginQuery } from "@orkbot/core";
 import type { Prisma } from "@orkbot/db";
 import {
@@ -850,6 +854,30 @@ export function mcpRoutes(ctx: RouterContext) {
             server: mcpServerDto(server, oauth),
             assignments: assignments.map(mcpAssignmentDto),
           };
+        }),
+        permissions: authed.mcp.servers.permissions.handler(async ({ context, input }) => {
+          requireWorkspaceAdmin(context.actor);
+          const allowedTools =
+            input.permissionMode === "custom"
+              ? normalizeIntegrationAllowedTools(input.allowedTools)
+              : [];
+          const updated = await deps.prisma.$transaction(async (tx) => {
+            const existing = await tx.mcpServer.findFirst({
+              where: { id: input.id, ...availableInSpace(context.actor) },
+              select: { id: true },
+            });
+            if (!existing) throw new IsolationError();
+            return tx.mcpServer.update({
+              where: { id: existing.id },
+              data: {
+                permissionMode: input.permissionMode,
+                allowedTools: allowedTools as Prisma.InputJsonValue,
+              },
+              include: { availableIn: AVAILABILITY_SELECT },
+            });
+          });
+          const oauth = await mcpOAuth.summaryFor(updated, context.actor);
+          return mcpServerDto(updated, oauth);
         }),
         remove: authed.mcp.servers.remove.handler(async ({ context, input }) => {
           requireWorkspaceAdmin(context.actor);

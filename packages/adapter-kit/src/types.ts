@@ -319,12 +319,20 @@ export interface ToolBatch {
   arguments: string;
 }
 
+export interface ConnectorAccountPermissionSummary {
+  mode: "read_only" | "write_only" | "everything" | "custom";
+  blockedTools?: readonly string[];
+  blockedToolCount?: number;
+  allowedToolCount?: number;
+}
+
 /** In-process integration/account identity for multi-account disambiguation. Never exposed as a tool schema field. */
 export interface ConnectorAccountGroup {
   integrationKey: string;
   integrationLabel: string;
   accountLabel: string;
   sourceId?: string;
+  permissionPolicy?: ConnectorAccountPermissionSummary;
 }
 
 export interface ConnectorRoute {
@@ -355,7 +363,7 @@ export interface ConnectorCall {
 export type ConnectorEvent =
   | { type: "log"; message: string }
   | { type: "result"; data: unknown }
-  | { type: "error"; message: string; logIds?: string[] };
+  | { type: "error"; message: string; code?: string; logIds?: string[] };
 
 export interface ConnectorCapabilities {
   discover: boolean;

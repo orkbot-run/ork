@@ -822,6 +822,32 @@ pub struct ManagedIntegrationConnection {
     pub id: String,
     pub provider: String,
     pub connected: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permission_mode: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed_tools: Option<Vec<String>>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ManagedIntegrationTool {
+    pub name: String,
+    pub description: String,
+    pub read_only: bool,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ManagedIntegrationToolsResponse {
+    pub permission_mode: String,
+    pub allowed_tools: Vec<String>,
+    pub tools: Vec<ManagedIntegrationTool>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateIntegrationPermissionsResponse {
+    connection: ManagedIntegrationConnection,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -1539,6 +1565,76 @@ impl Directory {
         )
         .await?;
         Ok(())
+    }
+
+    pub async fn list_integration_tools(
+        &self,
+        token: &str,
+        target: &WorkspaceTarget,
+        connection_id: &str,
+    ) -> Result<ManagedIntegrationToolsResponse, String> {
+        target.validate()?;
+        if !uuid(connection_id) {
+            return Err(ERROR.into());
+        }
+        let endpoint = self
+            .endpoint
+            .join(&format!(
+                "/api/organizations/{}/integrations/{}/tools",
+                target.organization_id, connection_id
+            ))
+            .map_err(|_| ERROR)?;
+        let response = self
+            .send_managed(Method::GET, endpoint, token, None)
+            .await?;
+        json(response).await
+    }
+
+    pub async fn set_integration_permissions(
+        &self,
+        token: &str,
+        target: &WorkspaceTarget,
+        connection_id: &str,
+        permission_mode: &str,
+        allowed_tools: &[String],
+    ) -> Result<ManagedIntegrationConnection, String> {
+        target.validate()?;
+        if !uuid(connection_id)
+            || !matches!(
+                permission_mode,
+                "read_only" | "write_only" | "everything" | "custom"
+            )
+            || allowed_tools.len() > 500
+            || allowed_tools.iter().any(|name| {
+                name.is_empty()
+                    || name.len() > 128
+                    || !name.bytes().all(|byte| {
+                        byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'.' | b'-')
+                    })
+            })
+        {
+            return Err(ERROR.into());
+        }
+        let endpoint = self
+            .endpoint
+            .join(&format!(
+                "/api/organizations/{}/integrations/{}/permissions",
+                target.organization_id, connection_id
+            ))
+            .map_err(|_| ERROR)?;
+        let response = self
+            .send_managed(
+                Method::PUT,
+                endpoint,
+                token,
+                Some(serde_json::json!({
+                    "permissionMode": permission_mode,
+                    "allowedTools": allowed_tools,
+                })),
+            )
+            .await?;
+        let parsed: UpdateIntegrationPermissionsResponse = json(response).await?;
+        Ok(parsed.connection)
     }
 
     pub async fn set_workspace_member(

@@ -3824,7 +3824,7 @@ describe("MCP call failure session retention", () => {
       });
       expect(isolated).toEqual([
         { name: "notion_search", description: "Search Notion pages", readOnly: true },
-        { name: "notion_update", description: "Update Notion page" },
+        { name: "notion_update", description: "Update Notion page", readOnly: false },
       ]);
       expect(state.initializations).toBe(1);
       expect(closeSpy).toHaveBeenCalledTimes(1);
@@ -4029,5 +4029,157 @@ describe("MCP call failure session retention", () => {
     ]);
     await connector.close();
     await lazyConnector.close();
+  });
+
+  it("enforces per-account permission modes strictly in discovery and execute regardless of user role", async () => {
+    const tools = [
+      {
+        name: "list_items",
+        description: "List items",
+        inputSchema: { type: "object" },
+        annotations: { readOnlyHint: true },
+      },
+      {
+        name: "create_item",
+        description: "Create item",
+        inputSchema: { type: "object" },
+        annotations: { readOnlyHint: false },
+      },
+    ];
+    const state = { failNext: false, initializations: 0, tools, calls: [] as string[] };
+    vi.stubGlobal("fetch", mcpFetch(state));
+
+    const currentServer = {
+      ...SERVER,
+      name: "Demo MCP",
+      permissionMode: "read_only",
+      allowedTools: [] as string[],
+    };
+    const assignment = {
+      ...ASSIGNMENT,
+      server: currentServer,
+    };
+    const prisma = {
+      mcpServer: NO_SHARED_SERVERS,
+      botMcpServer: {
+        findMany: vi.fn(async () => [assignment]),
+        findFirst: vi.fn(async () => assignment),
+      },
+    };
+    const connector = new McpConnector(prisma as never, {} as never, { network: TEST_NETWORK });
+    const adminContext = {
+      spaceId: "w1",
+      userId: "owner-admin",
+      botId: "bot-1",
+      signal: new AbortController().signal,
+    } as never;
+
+    try {
+      // read_only exposes only list_items and attaches permissionPolicy metadata.
+      const readOnlyTools = await connector.discoverTools(adminContext);
+      expect(readOnlyTools.map((tool) => tool.route?.toolName)).toEqual(["list_items"]);
+      expect(readOnlyTools[0]!.route?.accountGroup?.permissionPolicy).toEqual({
+        mode: "read_only",
+        blockedTools: ["create_item"],
+        blockedToolCount: 1,
+        allowedToolCount: 1,
+      });
+
+      // Hard runtime denial blocks create_item before tools/call even for owner/admin.
+      const deniedReadOnly = [];
+      for await (const event of connector.execute(
+        {
+          tool: "create_item",
+          args: {},
+          executionId: "exec-ro-deny",
+          route: { connectorId: "mcp", resourceId: SERVER.id, toolName: "create_item" },
+        } as never,
+        adminContext,
+      )) {
+        deniedReadOnly.push(event);
+      }
+      expect(deniedReadOnly).toEqual([
+        expect.objectContaining({
+          type: "error",
+          code: "integration_permission_denied",
+          message: expect.stringContaining('"Read-only"'),
+        }),
+      ]);
+      expect(state.calls).toEqual([]);
+
+      // write_only exposes only create_item and blocks list_items.
+      currentServer.permissionMode = "write_only";
+      const writeOnlyTools = await connector.discoverTools(adminContext);
+      expect(writeOnlyTools.map((tool) => tool.route?.toolName)).toEqual(["create_item"]);
+      const deniedWriteOnly = [];
+      for await (const event of connector.execute(
+        {
+          tool: "list_items",
+          args: {},
+          executionId: "exec-wo-deny",
+          route: { connectorId: "mcp", resourceId: SERVER.id, toolName: "list_items" },
+        } as never,
+        adminContext,
+      )) {
+        deniedWriteOnly.push(event);
+      }
+      expect(deniedWriteOnly[0]).toMatchObject({
+        type: "error",
+        code: "integration_permission_denied",
+      });
+      expect(state.calls).toEqual([]);
+
+      // custom with empty allowedTools emits stand-in tool and blocks calls.
+      currentServer.permissionMode = "custom";
+      currentServer.allowedTools = [];
+      const customEmptyTools = await connector.discoverTools(adminContext);
+      expect(customEmptyTools).toHaveLength(1);
+      expect(customEmptyTools[0]!.route?.toolName).toBe("__orkbot_permissions_restricted");
+      expect(customEmptyTools[0]!.route?.accountGroup?.permissionPolicy).toEqual({
+        mode: "custom",
+        blockedTools: ["list_items", "create_item"],
+        blockedToolCount: 2,
+        allowedToolCount: 0,
+      });
+
+      const deniedCustom = [];
+      for await (const event of connector.execute(
+        {
+          tool: "list_items",
+          args: {},
+          executionId: "exec-custom-deny",
+          route: { connectorId: "mcp", resourceId: SERVER.id, toolName: "list_items" },
+        } as never,
+        adminContext,
+      )) {
+        deniedCustom.push(event);
+      }
+      expect(deniedCustom[0]).toMatchObject({
+        type: "error",
+        code: "integration_permission_denied",
+      });
+      expect(state.calls).toEqual([]);
+
+      // everything allows both tools and executes normally.
+      currentServer.permissionMode = "everything";
+      const allTools = await connector.discoverTools(adminContext);
+      expect(allTools.map((tool) => tool.route?.toolName)).toEqual(["list_items", "create_item"]);
+      const allowedResult = [];
+      for await (const event of connector.execute(
+        {
+          tool: "create_item",
+          args: {},
+          executionId: "exec-allow",
+          route: { connectorId: "mcp", resourceId: SERVER.id, toolName: "create_item" },
+        } as never,
+        adminContext,
+      )) {
+        allowedResult.push(event);
+      }
+      expect(allowedResult).toMatchObject([{ type: "result" }]);
+      expect(state.calls).toEqual(["create_item"]);
+    } finally {
+      await connector.close();
+    }
   });
 });

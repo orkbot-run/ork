@@ -4,11 +4,18 @@
 import { createHash } from "node:crypto";
 import type {
   AdapterContext,
+  ConnectorAccountGroup,
   ConnectorCall,
   ConnectorEvent,
   ConnectorProvider,
   ConnectorTool,
 } from "@orkbot/adapter-kit";
+import {
+  formatIntegrationPermissionDeniedMessage,
+  INTEGRATION_PERMISSION_DENIED_CODE,
+  IntegrationPermissionModeSchema,
+  normalizeIntegrationPermissionMode,
+} from "@orkbot/contracts";
 import type { PrismaClient } from "@orkbot/db";
 import { runAsSystem } from "@orkbot/db";
 import { z } from "zod";
@@ -46,10 +53,14 @@ const catalogSchema = z
       connectionId: z.string().uuid(),
       provider: z.string().max(64).optional(),
       accountLabel: z.string().max(200).optional(),
+      permissionMode: IntegrationPermissionModeSchema.optional(),
+      deniedTools: z.array(z.string().max(128)).max(100).optional(),
+      deniedToolCount: z.number().int().nonnegative().optional(),
       tools: z.array(toolSchema).max(100),
     }),
   )
   .max(100);
+const PERMISSIONS_RESTRICTED_TOOL = "__orkbot_permissions_restricted";
 const id = "managed-integration";
 
 type ManagedClient = {
@@ -174,12 +185,45 @@ export class ManagedIntegrationConnector implements ConnectorProvider {
         (providerCount > 1
           ? `${integrationLabel} #${providerIndex} (${shortId})`
           : integrationLabel);
-      const accountGroup = {
+      const permissionMode = connection.permissionMode;
+      const deniedTools = connection.deniedTools ?? [];
+      const deniedToolCount = connection.deniedToolCount ?? deniedTools.length;
+      const accountGroup: ConnectorAccountGroup = {
         integrationKey: `managed:${providerKey}`,
         integrationLabel,
         accountLabel,
         sourceId: connection.connectionId,
+        ...(permissionMode && permissionMode !== "everything"
+          ? {
+              permissionPolicy: {
+                mode: permissionMode,
+                blockedTools: deniedTools,
+                blockedToolCount: deniedToolCount,
+                allowedToolCount: connection.tools.length,
+              },
+            }
+          : {}),
       };
+      if (connection.tools.length === 0 && permissionMode && permissionMode !== "everything") {
+        return [
+          {
+            name: this.toolName(connection.connectionId, PERMISSIONS_RESTRICTED_TOOL),
+            description: formatIntegrationPermissionDeniedMessage({
+              integrationName: integrationLabel,
+              accountLabel,
+              mode: permissionMode,
+            }),
+            inputSchema: { type: "object", properties: {}, additionalProperties: false },
+            readOnly: true,
+            route: {
+              connectorId: id,
+              resourceId: connection.connectionId,
+              toolName: PERMISSIONS_RESTRICTED_TOOL,
+              accountGroup,
+            },
+          },
+        ];
+      }
       return connection.tools.map((tool) => ({
         name: this.toolName(connection.connectionId, tool.name),
         description: explicitLabel
@@ -242,6 +286,31 @@ export class ManagedIntegrationConnector implements ConnectorProvider {
       const connection = connections.find(
         (candidate) => candidate.connectionId === route.resourceId,
       );
+      const providerKey = connection?.provider?.trim().toLowerCase() ?? "managed";
+      const integrationLabel =
+        MANAGED_PROVIDER_LABELS[providerKey] ??
+        (providerKey === "managed" ? "Integration" : providerKey);
+      const accountLabel = connection?.accountLabel?.trim() || integrationLabel;
+      if (
+        connection &&
+        (route.toolName === PERMISSIONS_RESTRICTED_TOOL ||
+          (connection.permissionMode &&
+            connection.permissionMode !== "everything" &&
+            ((connection.deniedTools ?? []).includes(route.toolName) ||
+              !connection.tools.some((tool) => tool.name === route.toolName))))
+      ) {
+        yield {
+          type: "error",
+          code: INTEGRATION_PERMISSION_DENIED_CODE,
+          message: formatIntegrationPermissionDeniedMessage({
+            integrationName: integrationLabel,
+            accountLabel,
+            ...(route.toolName !== PERMISSIONS_RESTRICTED_TOOL ? { toolName: route.toolName } : {}),
+            mode: connection.permissionMode ?? "custom",
+          }),
+        };
+        return;
+      }
       if (!target || !connection?.tools.some((tool) => tool.name === route.toolName))
         throw new Error("Integration access unavailable");
       const result = await this.client.managedIntegrationRequest(
@@ -256,7 +325,36 @@ export class ManagedIntegrationConnector implements ConnectorProvider {
         context.signal,
       );
       yield { type: "result", data: result };
-    } catch {
+    } catch (error) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "code" in error &&
+        (error as { code?: unknown }).code === INTEGRATION_PERMISSION_DENIED_CODE
+      ) {
+        const details =
+          "details" in error &&
+          error.details &&
+          typeof error.details === "object" &&
+          !Array.isArray(error.details)
+            ? (error.details as Record<string, unknown>)
+            : {};
+        const providerKey =
+          typeof details.provider === "string" ? details.provider.toLowerCase() : "managed";
+        const integrationLabel =
+          MANAGED_PROVIDER_LABELS[providerKey] ??
+          (providerKey === "managed" ? "Integration" : providerKey);
+        yield {
+          type: "error",
+          code: INTEGRATION_PERMISSION_DENIED_CODE,
+          message: formatIntegrationPermissionDeniedMessage({
+            integrationName: integrationLabel,
+            toolName: typeof details.tool === "string" ? details.tool : call.route?.toolName,
+            mode: normalizeIntegrationPermissionMode(details.permissionMode),
+          }),
+        };
+        return;
+      }
       yield { type: "error", message: "Integration request could not be completed." };
     }
   }

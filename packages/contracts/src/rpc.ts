@@ -169,6 +169,7 @@ import {
 } from "./domain.js";
 import { ComputerCommandSchema, ProductEventSchema } from "./events.js";
 import { Id, IsoDate, ThinkingLevelSchema } from "./ids.js";
+import { IntegrationPermissionsInputSchema } from "./integration-permissions.js";
 import {
   IntegrationProviderConfigSchema,
   IntegrationProviderIdSchema,
@@ -1298,6 +1299,8 @@ export const appContract = {
       agents: oc
         .input(z.object({ id: Id, allBots: z.boolean(), botIds: z.array(Id).max(500).default([]) }))
         .output(z.object({ server: McpServerSchema, assignments: z.array(BotMcpServerSchema) })),
+      /** Account-level permissions obeyed by every user regardless of role. */
+      permissions: oc.input(IntegrationPermissionsInputSchema).output(McpServerSchema),
     },
     assignments: {
       list: oc.input(botId).output(z.array(BotMcpServerSchema)),
@@ -1850,6 +1853,7 @@ export const appContract = {
       agents: oc
         .input(z.object({ id: Id, allBots: z.boolean(), botIds: z.array(Id).max(500).default([]) }))
         .output(MailAccountSchema),
+      permissions: oc.input(IntegrationPermissionsInputSchema).output(MailAccountSchema),
     },
     mcp: {
       info: oc.input(MailScopeInputSchema).output(MailMcpEndpointInfoSchema),

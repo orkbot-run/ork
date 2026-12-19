@@ -462,6 +462,7 @@ describe("mail-mcp & mail-client", () => {
               displayName: "Alice Work",
               sendMode: "smtp",
               isDefault: true,
+              permissionMode: "everything",
             },
           ],
         },
@@ -559,5 +560,205 @@ describe("mail-mcp & mail-client", () => {
         ],
       },
     });
+  });
+
+  it("enforces per-account permissions across all 4 modes for connector and HTTP MCP", async () => {
+    const accounts = [
+      makeAccount({
+        id: "acc-ro",
+        label: "ReadOnly",
+        email: "ro@company.test",
+        isDefault: true,
+        permissionMode: "read_only",
+        allowedTools: [],
+      }),
+      makeAccount({
+        id: "acc-wo",
+        label: "WriteOnly",
+        email: "wo@company.test",
+        isDefault: false,
+        permissionMode: "write_only",
+        allowedTools: [],
+      }),
+      makeAccount({
+        id: "acc-custom",
+        label: "Custom",
+        email: "custom@company.test",
+        isDefault: false,
+        permissionMode: "custom",
+        allowedTools: ["mail_search_emails"],
+      }),
+      makeAccount({
+        id: "acc-all",
+        label: "Full",
+        email: "full@company.test",
+        isDefault: false,
+        permissionMode: "everything",
+        allowedTools: [],
+      }),
+    ];
+    const prisma = {
+      mailAccount: {
+        findMany: vi.fn(async () => accounts),
+      },
+      secret: {
+        findFirst: vi.fn(async () => ({ id: "sec-1", ciphertext: "enc-1" })),
+      },
+    } as never;
+    const secrets = {
+      load: vi.fn(async () => JSON.stringify({ imapPassword: "pw" })),
+    } as unknown as SecretStore;
+    const sendEmail = vi.fn(async () => ({
+      status: "sent" as const,
+      mode: "smtp" as const,
+      messageId: "m-1",
+    }));
+    const searchEmails = vi.fn(async () => []);
+    const listFolders = vi.fn(async () => []);
+    const mailOps: MailOperations = {
+      listFolders,
+      searchEmails,
+      getEmail: vi.fn(),
+      markEmail: vi.fn(),
+      moveEmail: vi.fn(),
+      deleteEmail: vi.fn(),
+      saveDraft: vi.fn(),
+      sendEmail,
+      testConnection: vi.fn(),
+    };
+    const connector = new MailMcpConnector(prisma, secrets, { mailOperations: mailOps });
+
+    // Discovery attaches permissionPolicy per account and keeps mail_list_accounts.
+    const discovered = await connector.discoverTools(CONTEXT);
+    expect(discovered.some((t) => t.name === "mail_list_accounts")).toBe(true);
+    const groups = discovered[0]!.route?.accountGroups ?? [];
+    expect(groups.find((g) => g.sourceId === "ro@company.test")?.permissionPolicy).toMatchObject({
+      mode: "read_only",
+      blockedToolCount: 5,
+      allowedToolCount: 3,
+    });
+    expect(groups.find((g) => g.sourceId === "wo@company.test")?.permissionPolicy).toMatchObject({
+      mode: "write_only",
+      blockedToolCount: 3,
+      allowedToolCount: 5,
+    });
+    expect(
+      groups.find((g) => g.sourceId === "custom@company.test")?.permissionPolicy,
+    ).toMatchObject({
+      mode: "custom",
+      allowedToolCount: 1,
+    });
+    expect(
+      groups.find((g) => g.sourceId === "full@company.test")?.permissionPolicy,
+    ).toBeUndefined();
+
+    const run = async (tool: string, args: Record<string, unknown>) => {
+      const events: ConnectorEvent[] = [];
+      for await (const event of connector.execute(
+        {
+          tool,
+          args,
+          executionId: `exec-${tool}`,
+          route: { connectorId: "mail-mcp", toolName: tool },
+        },
+        CONTEXT,
+      )) {
+        events.push(event);
+      }
+      return events;
+    };
+
+    // mail_list_accounts still works and exposes permissionMode + blockedActions.
+    const listEvents = await run("mail_list_accounts", {});
+    expect(listEvents[0]).toMatchObject({
+      type: "result",
+      data: {
+        accounts: expect.arrayContaining([
+          expect.objectContaining({
+            email: "ro@company.test",
+            permissionMode: "read_only",
+            blockedActions: expect.arrayContaining(["mail_send_email", "mail_delete_email"]),
+          }),
+        ]),
+      },
+    });
+
+    // read_only blocks send without calling secretStore or sendEmail.
+    const roDeny = await run("mail_send_email", {
+      account: "ro@company.test",
+      to: ["a@example.test"],
+      subject: "Hi",
+      body: "Body",
+    });
+    expect(roDeny[0]).toMatchObject({
+      type: "error",
+      code: "integration_permission_denied",
+      message: expect.stringContaining('"Read-only"'),
+    });
+    expect(sendEmail).not.toHaveBeenCalled();
+
+    // write_only blocks list_folders.
+    const woDeny = await run("mail_list_folders", { account: "wo@company.test" });
+    expect(woDeny[0]).toMatchObject({
+      type: "error",
+      code: "integration_permission_denied",
+      message: expect.stringContaining('"Write-only"'),
+    });
+    expect(listFolders).not.toHaveBeenCalled();
+
+    // custom allows mail_search_emails and blocks mail_list_folders.
+    const customAllow = await run("mail_search_emails", { account: "custom@company.test" });
+    expect(customAllow[0]).toMatchObject({ type: "result" });
+    expect(searchEmails).toHaveBeenCalledTimes(1);
+    const customDeny = await run("mail_list_folders", { account: "custom@company.test" });
+    expect(customDeny[0]).toMatchObject({
+      type: "error",
+      code: "integration_permission_denied",
+      message: expect.stringContaining('"Custom"'),
+    });
+
+    // everything allows sending.
+    const fullAllow = await run("mail_send_email", {
+      account: "full@company.test",
+      to: ["a@example.test"],
+      subject: "Hi",
+      body: "Body",
+    });
+    expect(fullAllow[0]).toMatchObject({ type: "result" });
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+
+    // Streamable HTTP MCP also enforces permission policy.
+    const httpDeny = await handleMailMcpHttpRequest(
+      new Request("https://server.test/api/mcp/mail", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 4,
+          method: "tools/call",
+          params: {
+            name: "mail_send_email",
+            arguments: {
+              account: "ro@company.test",
+              to: ["a@example.test"],
+              subject: "Hi",
+              body: "Body",
+            },
+          },
+        }),
+      }),
+      { prisma, secrets, mailOperations: mailOps },
+      { spaceId: "space-1", userId: "user-1" },
+    );
+    expect(httpDeny.status).toBe(200);
+    const httpBody = (await httpDeny.json()) as {
+      result: { isError?: boolean; content: Array<{ text: string }> };
+    };
+    expect(httpBody.result.isError).toBe(true);
+    expect(httpBody.result.content[0]!.text).toContain("Action denied by integration permissions");
+    expect(sendEmail).toHaveBeenCalledTimes(1);
   });
 });

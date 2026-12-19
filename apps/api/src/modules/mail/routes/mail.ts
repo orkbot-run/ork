@@ -22,6 +22,10 @@ import type {
   MailSendMode,
 } from "@orkbot/contracts";
 import {
+  normalizeIntegrationAllowedTools,
+  normalizeIntegrationPermissionMode,
+} from "@orkbot/contracts";
+import {
   canManageWorkspace,
   IsolationError,
   isUniqueViolation,
@@ -56,6 +60,8 @@ interface MailAccountRowWithSecret {
   isDefault: boolean;
   allBots?: boolean;
   assignments?: Array<{ botId: string }>;
+  permissionMode?: string;
+  allowedTools?: unknown;
   lastCheckedAt: Date | null;
   lastStatus: string;
   lastError: string | null;
@@ -123,6 +129,8 @@ function toMailAccountDto(row: MailAccountRowWithSecret, flags: SecretFlags): Ma
     isDefault: row.isDefault,
     allBots: row.allBots ?? true,
     botIds: (row.assignments ?? []).map((item) => item.botId),
+    permissionMode: normalizeIntegrationPermissionMode(row.permissionMode),
+    allowedTools: normalizeIntegrationAllowedTools(row.allowedTools),
     lastCheckedAt: row.lastCheckedAt ? row.lastCheckedAt.toISOString() : null,
     lastStatus: normalizeAccountStatus(row.lastStatus),
     lastError: row.lastError,
@@ -153,6 +161,8 @@ function toMailAccountRecord(row: MailAccountRowWithSecret): MailAccountRecord {
     secretId: row.secretId,
     enabled: row.enabled,
     isDefault: row.isDefault,
+    permissionMode: normalizeIntegrationPermissionMode(row.permissionMode),
+    allowedTools: normalizeIntegrationAllowedTools(row.allowedTools),
   };
 }
 
@@ -726,6 +736,27 @@ export function mailRoutes(ctx: RouterContext) {
             });
           })) as MailAccountRowWithSecret | null;
           if (!updated) throw new IsolationError();
+          const flags = await readSecretFlags(ctx, updated.secret, context.signal);
+          return toMailAccountDto(updated, flags);
+        }),
+
+        permissions: authed.mail.accounts.permissions.handler(async ({ context, input }) => {
+          const { existing } = await findManageableAccount(context.actor, input.id);
+          const allowedTools =
+            input.permissionMode === "custom"
+              ? normalizeIntegrationAllowedTools(input.allowedTools)
+              : [];
+          const updated = (await deps.prisma.mailAccount.update({
+            where: { id: existing.id },
+            data: {
+              permissionMode: input.permissionMode,
+              allowedTools,
+            },
+            include: {
+              secret: { select: { id: true, ciphertext: true } },
+              assignments: { select: { botId: true } },
+            },
+          })) as MailAccountRowWithSecret;
           const flags = await readSecretFlags(ctx, updated.secret, context.signal);
           return toMailAccountDto(updated, flags);
         }),

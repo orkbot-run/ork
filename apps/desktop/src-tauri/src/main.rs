@@ -991,6 +991,40 @@ async fn native_command(
             ensure_current_workspace(&app, &state, &document, &authorization, &target)?;
             Ok(unit)
         }
+        Command::AccountsListIntegrationTools { connection_id } => {
+            let Some((authorization, target)) =
+                managed_workspace_context(&app, &state, &document).await?
+            else {
+                return Err("Could not continue".into());
+            };
+            let result = server_directory::Directory::new()?
+                .list_integration_tools(authorization.directory_bearer()?, &target, &connection_id)
+                .await?;
+            ensure_current_workspace(&app, &state, &document, &authorization, &target)?;
+            serde_json::to_value(result).map_err(|_| "Could not continue".into())
+        }
+        Command::AccountsSetIntegrationPermissions {
+            connection_id,
+            permission_mode,
+            allowed_tools,
+        } => {
+            let Some((authorization, target)) =
+                managed_workspace_context(&app, &state, &document).await?
+            else {
+                return Err("Could not continue".into());
+            };
+            let connection = server_directory::Directory::new()?
+                .set_integration_permissions(
+                    authorization.directory_bearer()?,
+                    &target,
+                    &connection_id,
+                    &permission_mode,
+                    &allowed_tools,
+                )
+                .await?;
+            ensure_current_workspace(&app, &state, &document, &authorization, &target)?;
+            serde_json::to_value(connection).map_err(|_| "Could not continue".into())
+        }
         Command::AccountsWorkspaceAccess => {
             if installation_login::personal_credential(&app, &state, &document)
                 .await?
