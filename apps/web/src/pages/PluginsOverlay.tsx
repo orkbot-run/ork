@@ -74,8 +74,18 @@ import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AgentAccess } from "../components/integrations/agent-access";
 import { AgentAccessControl } from "../components/integrations/agent-access";
-import { EMAIL_BRAND_COLORS, GOOGLE_BRAND_COLORS } from "../components/integrations/brand-colors";
+import { EMAIL_BRAND_COLORS } from "../components/integrations/brand-colors";
 import { IntegrationSetup } from "../components/integrations/IntegrationSetup";
+import { ManagedIntegrationBrandIcon } from "../components/integrations/ManagedIntegrationBrandIcon";
+import type {
+  ManagedIntegrationId,
+  ManagedIntegrationPreset,
+} from "../components/integrations/managed-integration-presets";
+import {
+  findManagedIntegrationPreset,
+  matchesManagedIntegrationQuery,
+  resolveVisibleManagedPresets,
+} from "../components/integrations/managed-integration-presets";
 import type {
   ManagedAppLink,
   PluginSelection,
@@ -138,31 +148,6 @@ function ConnectorIcon({ name, logo }: { name: string; logo?: string | null }) {
   );
 }
 
-function GoogleBrandIcon() {
-  return (
-    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-border/60 bg-favicon-plate">
-      <svg viewBox="0 0 48 48" className="h-5 w-5" aria-hidden="true">
-        <path
-          fill={GOOGLE_BRAND_COLORS.red}
-          d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
-        />
-        <path
-          fill={GOOGLE_BRAND_COLORS.blue}
-          d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
-        />
-        <path
-          fill={GOOGLE_BRAND_COLORS.yellow}
-          d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
-        />
-        <path
-          fill={GOOGLE_BRAND_COLORS.green}
-          d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
-        />
-      </svg>
-    </div>
-  );
-}
-
 function EmailBrandIcon() {
   return (
     <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-sky-500/15">
@@ -189,17 +174,20 @@ function BrandMark({
   name,
   logo,
   presetId,
+  managedId,
   endpoint,
 }: {
   name: string;
   logo?: string | null;
   presetId?: CuratedRemoteMcpId;
+  managedId?: ManagedIntegrationId;
   endpoint?: string | null;
 }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     setFailed(false);
   }, [logo]);
+  if (managedId) return <ManagedIntegrationBrandIcon id={managedId} size="sm" />;
   if (presetId) return <RemoteMcpBrandIcon id={presetId} size="sm" />;
   if (logo && !failed) {
     return (
@@ -334,12 +322,17 @@ export function PluginsOverlay({
   const [requestError, setRequestError] = useState<string | null>(null);
   const [requestSentName, setRequestSentName] = useState<string | null>(null);
   const [orgIntegrationsUrl, setOrgIntegrationsUrl] = useState<string | null>(null);
-  const [gmailOverview, setGmailOverview] = useState<
+  const [managedOverview, setManagedOverview] = useState<
     ManagedIntegrationsOverview | null | undefined
   >(undefined);
-  const [gmailBusy, setGmailBusy] = useState<string | null>(null);
-  const [gmailConnectingNote, setGmailConnectingNote] = useState(false);
-  const [gmailError, setGmailError] = useState<string | null>(null);
+  const [managedBusy, setManagedBusy] = useState<string | null>(null);
+  const [managedConnectingProvider, setManagedConnectingProvider] =
+    useState<ManagedIntegrationId | null>(null);
+  const [managedError, setManagedError] = useState<string | null>(null);
+  const [managedDetail, setManagedDetail] = useState<{
+    id: ManagedIntegrationId;
+    returnTo: OverlayView;
+  } | null>(null);
   const [curatedMcpBusy, setCuratedMcpBusy] = useState<string | null>(null);
   const [curatedMcpErrors, setCuratedMcpErrors] = useState<Record<string, string>>({});
   const [showAllCuratedMcp, setShowAllCuratedMcp] = useState(false);
@@ -396,9 +389,10 @@ export function PluginsOverlay({
   useEffect(() => {
     if (!isManagedWorkspace) {
       setOrgIntegrationsUrl(null);
-      setGmailOverview(undefined);
-      setGmailConnectingNote(false);
-      setGmailError(null);
+      setManagedOverview(undefined);
+      setManagedConnectingProvider(null);
+      setManagedError(null);
+      setManagedDetail(null);
       return;
     }
     let current = true;
@@ -412,32 +406,32 @@ export function PluginsOverlay({
         if (current) setOrgIntegrationsUrl(organizationIntegrationsUrl());
       });
     const fetchOverview = accounts?.organizationIntegrationsOverview;
-    if (!fetchOverview || !accounts?.beginGmailConnect) {
-      setGmailOverview(undefined);
+    if (!fetchOverview || (!accounts?.beginIntegrationConnect && !accounts?.beginGmailConnect)) {
+      setManagedOverview(undefined);
       return () => {
         current = false;
       };
     }
-    const refresh = (clearNote: boolean) => {
+    const refreshOverview = (clearNote: boolean) => {
       void Promise.resolve()
         .then(() => fetchOverview())
         .then((data) => {
           if (!current) return;
-          setGmailOverview(data ?? null);
-          setGmailError(null);
-          if (clearNote) setGmailConnectingNote(false);
+          setManagedOverview(data ?? null);
+          setManagedError(null);
+          if (clearNote) setManagedConnectingProvider(null);
         })
         .catch((error) => {
           if (!current) return;
-          setGmailOverview(null);
-          setGmailError(errorText(error, t`Could not load Google integration`));
-          if (clearNote) setGmailConnectingNote(false);
+          setManagedOverview(null);
+          setManagedError(errorText(error, t`Could not load organization integrations`));
+          if (clearNote) setManagedConnectingProvider(null);
         });
     };
-    refresh(false);
-    const onFocus = () => refresh(true);
+    refreshOverview(false);
+    const onFocus = () => refreshOverview(true);
     const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") refresh(true);
+      if (document.visibilityState === "visible") refreshOverview(true);
     };
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -715,6 +709,24 @@ export function PluginsOverlay({
       (!category || entry.category === (category === OTHER_PLUGINS ? null : category)) &&
       matchesPluginQuery(entry, query, entry.category ? categoryLabel(entry.category) : ""),
   );
+  const visibleManagedPresets = useMemo(
+    () =>
+      resolveVisibleManagedPresets(
+        managedOverview,
+        isManagedWorkspace,
+        Boolean(orgIntegrationsUrl),
+      ),
+    [managedOverview, isManagedWorkspace, orgIntegrationsUrl],
+  );
+  const managedMatches =
+    searching && !category
+      ? visibleManagedPresets.filter((preset) => matchesManagedIntegrationQuery(preset, query))
+      : [];
+  const connectedManagedPresets = visibleManagedPresets.filter((preset) =>
+    (managedOverview?.connections ?? []).some(
+      (connection) => connection.provider === preset.id && connection.connected,
+    ),
+  );
   const curatedMcpMatches =
     searching && !category
       ? CURATED_REMOTE_MCP_PRESETS.filter((preset) => matchesCuratedMcpQuery(preset, query))
@@ -773,14 +785,24 @@ export function PluginsOverlay({
     installedPluginParts(install.config).includes("connector"),
   );
   const connectedCount =
-    connectedItems.length + standaloneServers.length + sources.length + connectorInstalls.length;
+    connectedItems.length +
+    connectedManagedPresets.length +
+    standaloneServers.length +
+    sources.length +
+    connectorInstalls.length;
   const connectedMarks: Array<{
     key: string;
     name: string;
     logo?: string | null;
     presetId?: CuratedRemoteMcpId;
+    managedId?: ManagedIntegrationId;
     endpoint?: string | null;
   }> = [
+    ...connectedManagedPresets.map((preset) => ({
+      key: `managed:${preset.id}`,
+      name: preset.name,
+      managedId: preset.id,
+    })),
     ...connectedItems.map((item) => ({
       key: catalogItemKey(item),
       name: item.name,
@@ -798,7 +820,7 @@ export function PluginsOverlay({
     })),
   ].slice(0, 4);
 
-  const browsing = !plugin && !detailItem && !mcpDetail && view === "browse";
+  const browsing = !plugin && !detailItem && !mcpDetail && !managedDetail && view === "browse";
 
   function openPlugin(selection: PluginSelection) {
     setCatalogError(null);
@@ -1596,12 +1618,31 @@ export function PluginsOverlay({
     }
   }
 
-  async function refreshGmailOverview() {
+  async function refreshManagedOverview() {
     const fetchOverview = desktopBridge()?.accounts?.organizationIntegrationsOverview;
     if (!fetchOverview) return;
     const origin = captureRpcContext();
     const updated = await fetchOverview();
-    if (mounted.current && origin.isCurrent()) setGmailOverview(updated ?? null);
+    if (mounted.current && origin.isCurrent()) setManagedOverview(updated ?? null);
+  }
+
+  function managedIntegrationDescription(preset: ManagedIntegrationPreset): string {
+    switch (preset.id) {
+      case "gmail":
+        return t`Search and read Gmail threads, messages, labels, and drafts.`;
+      case "google-calendar":
+        return t`List calendars and read, create, or update events.`;
+      case "google-drive":
+        return t`Search and read Google Drive files, Docs, and Sheets.`;
+      case "slack":
+        return t`Search channels, read threads, access files, and post replies.`;
+      case "hubspot":
+        return t`Access CRM contacts, companies, deals, and tickets.`;
+      case "asana":
+        return t`Read and manage Asana projects, tasks, and workspaces.`;
+      case "microsoft-365":
+        return t`Access Outlook mail, Calendar events, and OneDrive files.`;
+    }
   }
 
   function curatedMcpDescription(preset: CuratedRemoteMcpPreset): string {
@@ -2726,43 +2767,73 @@ export function PluginsOverlay({
     );
   }
 
-  async function handleConnectGmail() {
-    const begin = desktopBridge()?.accounts?.beginGmailConnect;
+  function canConnectManagedDirectly(provider: ManagedIntegrationId): boolean {
+    const accountsBridge = desktopBridge()?.accounts;
+    return Boolean(
+      accountsBridge?.organizationIntegrationsOverview &&
+        managedOverview &&
+        (accountsBridge.beginIntegrationConnect ||
+          (provider === "gmail" && accountsBridge.beginGmailConnect)),
+    );
+  }
+
+  function canDisconnectManaged(provider: ManagedIntegrationId): boolean {
+    const accountsBridge = desktopBridge()?.accounts;
+    return Boolean(
+      accountsBridge?.disconnectIntegration ||
+        (provider === "gmail" && accountsBridge?.disconnectGmail),
+    );
+  }
+
+  async function handleConnectManaged(provider: ManagedIntegrationId) {
+    const accountsBridge = desktopBridge()?.accounts;
+    const begin = accountsBridge?.beginIntegrationConnect
+      ? () => accountsBridge.beginIntegrationConnect!(provider)
+      : provider === "gmail" && accountsBridge?.beginGmailConnect
+        ? () => accountsBridge.beginGmailConnect!()
+        : null;
     if (!begin) return;
-    setGmailError(null);
-    setGmailBusy("connect");
+    const preset = findManagedIntegrationPreset(provider);
+    setManagedError(null);
+    setManagedBusy(`connect:${provider}`);
     const origin = captureRpcContext();
     try {
       await begin();
-      if (mounted.current && origin.isCurrent()) setGmailConnectingNote(true);
+      if (mounted.current && origin.isCurrent()) setManagedConnectingProvider(provider);
     } catch (error) {
       if (mounted.current && origin.isCurrent()) {
-        setGmailError(errorText(error, t`Could not start Gmail sign-in`));
+        setManagedError(errorText(error, t`Could not start ${preset?.name ?? provider} sign-in`));
       }
     } finally {
-      if (mounted.current && origin.isCurrent()) setGmailBusy(null);
+      if (mounted.current && origin.isCurrent()) setManagedBusy(null);
     }
   }
 
-  async function handleDisconnectGmail(connectionId: string) {
-    const disconnect = desktopBridge()?.accounts?.disconnectGmail;
+  async function handleDisconnectManaged(provider: ManagedIntegrationId, connectionId: string) {
+    const accountsBridge = desktopBridge()?.accounts;
+    const disconnect = accountsBridge?.disconnectIntegration
+      ? () => accountsBridge.disconnectIntegration!(provider, connectionId)
+      : provider === "gmail" && accountsBridge?.disconnectGmail
+        ? () => accountsBridge.disconnectGmail!(connectionId)
+        : null;
     if (!disconnect) return;
-    setGmailError(null);
-    setGmailBusy(connectionId);
+    const preset = findManagedIntegrationPreset(provider);
+    setManagedError(null);
+    setManagedBusy(connectionId);
     const origin = captureRpcContext();
     try {
-      await disconnect(connectionId);
-      await refreshGmailOverview();
+      await disconnect();
+      await refreshManagedOverview();
     } catch (error) {
       if (mounted.current && origin.isCurrent()) {
-        setGmailError(errorText(error, t`Could not disconnect Gmail`));
+        setManagedError(errorText(error, t`Could not disconnect ${preset?.name ?? provider}`));
       }
     } finally {
-      if (mounted.current && origin.isCurrent()) setGmailBusy(null);
+      if (mounted.current && origin.isCurrent()) setManagedBusy(null);
     }
   }
 
-  async function updateGmailBotAccess(
+  async function updateManagedBotAccess(
     connectionId: string,
     workspaceId: string,
     prevAllBots: boolean,
@@ -2783,8 +2854,8 @@ export function PluginsOverlay({
       .filter((id) => desiredSet.has(id) !== currentSet.has(id))
       .map((id) => ({ id, allowed: desiredSet.has(id) }));
     if (updates.length === 0) return;
-    setGmailError(null);
-    setGmailBusy(connectionId);
+    setManagedError(null);
+    setManagedBusy(connectionId);
     const origin = captureRpcContext();
     try {
       await Promise.all(
@@ -2792,16 +2863,365 @@ export function PluginsOverlay({
       );
     } catch (error) {
       if (mounted.current && origin.isCurrent()) {
-        setGmailError(errorText(error, t`Could not update Google access`));
+        setManagedError(errorText(error, t`Could not update integration access`));
       }
     } finally {
       try {
-        await refreshGmailOverview();
+        await refreshManagedOverview();
       } catch {
         // Keep any failure already reported above.
       }
-      if (mounted.current && origin.isCurrent()) setGmailBusy(null);
+      if (mounted.current && origin.isCurrent()) setManagedBusy(null);
     }
+  }
+
+  function managedConnectionsFor(provider: ManagedIntegrationId) {
+    return (managedOverview?.connections ?? []).filter(
+      (connection) => connection.provider === provider && connection.connected,
+    );
+  }
+
+  function managedAccessFor(connectionId: string) {
+    const currentWorkspaceSummary = managedOverview?.workspaces.find(
+      (ws) => ws.workspaceId === managedOverview.currentWorkspaceId,
+    );
+    const grantedIds =
+      currentWorkspaceSummary?.integrations
+        .find((entry) => entry.connectionId === connectionId)
+        ?.bots.map((bot) => bot.id) ?? [];
+    const access: AgentAccess = {
+      allBots: bots.length > 0 && bots.every((bot) => grantedIds.includes(bot.id)),
+      botIds: grantedIds,
+    };
+    return { grantedIds, access };
+  }
+
+  function renderManagedIntegrationCard(
+    preset: ManagedIntegrationPreset,
+    returnTo: OverlayView = "browse",
+  ) {
+    const canConnectDirectly = canConnectManagedDirectly(preset.id);
+    const providerConnections = managedConnectionsFor(preset.id);
+    const firstConnection = providerConnections[0];
+    const accountsBridge = desktopBridge()?.accounts;
+    const isConnecting = managedConnectingProvider === preset.id;
+    return (
+      <div
+        key={`managed-${preset.id}`}
+        data-testid={`managed-integration-card-${preset.id}`}
+        className={`flex min-w-0 flex-col justify-center rounded-xl border border-border/70 bg-background/40 px-3.5 py-3 ${ROW_HOVER}`}
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <button
+            type="button"
+            className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={() => setManagedDetail({ id: preset.id, returnTo })}
+          >
+            <ManagedIntegrationBrandIcon id={preset.id} />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-[15px] font-medium text-foreground">{preset.name}</div>
+              <p className="line-clamp-2 text-[13px] text-muted-foreground">
+                {providerConnections.length > 1 ? (
+                  <Plural
+                    value={providerConnections.length}
+                    one="# account connected"
+                    other="# accounts connected"
+                  />
+                ) : providerConnections.length === 1 ? (
+                  <Trans>Connected</Trans>
+                ) : (
+                  managedIntegrationDescription(preset)
+                )}
+              </p>
+            </div>
+          </button>
+          {!canManageWorkspace ? (
+            <span className="shrink-0 text-xs text-muted-foreground">
+              {providerConnections.length > 0 ? (
+                <Trans>Connected</Trans>
+              ) : (
+                <Trans>Admin only</Trans>
+              )}
+            </span>
+          ) : providerConnections.length > 1 && canConnectDirectly ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="shrink-0"
+              disabled={managedBusy !== null}
+              onClick={() => void handleConnectManaged(preset.id)}
+            >
+              <Trans>Add account</Trans>
+            </Button>
+          ) : providerConnections.length === 1 &&
+            firstConnection &&
+            canConnectDirectly &&
+            managedOverview ? (
+            (() => {
+              const { grantedIds, access } = managedAccessFor(firstConnection.id);
+              return (
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <AgentAccessControl
+                    bots={bots}
+                    access={access}
+                    alwaysShow
+                    disabled={managedBusy !== null || !accountsBridge?.setIntegrationBotAccess}
+                    onChange={(next) =>
+                      void updateManagedBotAccess(
+                        firstConnection.id,
+                        managedOverview.currentWorkspaceId,
+                        access.allBots,
+                        grantedIds,
+                        next,
+                      )
+                    }
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={managedBusy !== null}
+                    onClick={() => void handleConnectManaged(preset.id)}
+                  >
+                    <Trans>Add account</Trans>
+                  </Button>
+                </div>
+              );
+            })()
+          ) : canConnectDirectly ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="shrink-0"
+              disabled={managedBusy !== null}
+              onClick={() => void handleConnectManaged(preset.id)}
+            >
+              {managedBusy === `connect:${preset.id}` ? (
+                <Trans>Connecting…</Trans>
+              ) : (
+                <Trans>Connect</Trans>
+              )}
+            </Button>
+          ) : orgIntegrationsUrl ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="shrink-0"
+              onClick={() => window.open(orgIntegrationsUrl, "_blank", "noopener,noreferrer")}
+            >
+              <Trans>Manage</Trans>
+            </Button>
+          ) : null}
+        </div>
+        {canManageWorkspace &&
+        canConnectDirectly &&
+        managedOverview &&
+        providerConnections.length > 1 ? (
+          <div className="mt-3 space-y-2 border-t border-border/60 pt-2.5">
+            {providerConnections.map((connection, index) => {
+              const { grantedIds, access } = managedAccessFor(connection.id);
+              return (
+                <div
+                  key={connection.id}
+                  data-testid={`managed-connection-${connection.id}`}
+                  className="flex flex-wrap items-center justify-between gap-2 text-[13px]"
+                >
+                  <button
+                    type="button"
+                    className="truncate font-medium text-foreground hover:underline"
+                    onClick={() => setManagedDetail({ id: preset.id, returnTo })}
+                  >
+                    {t`${preset.name} #${index + 1}`}
+                  </button>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <AgentAccessControl
+                      bots={bots}
+                      access={access}
+                      alwaysShow
+                      disabled={managedBusy !== null || !accountsBridge?.setIntegrationBotAccess}
+                      onChange={(next) =>
+                        void updateManagedBotAccess(
+                          connection.id,
+                          managedOverview.currentWorkspaceId,
+                          access.allBots,
+                          grantedIds,
+                          next,
+                        )
+                      }
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+        {isConnecting ? (
+          <p className="mt-2 text-[12px] text-muted-foreground">
+            <Trans>Finish signing in to {preset.vendorName} in your browser.</Trans>
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+
+  function renderManagedIntegrationDetail(target: {
+    id: ManagedIntegrationId;
+    returnTo: OverlayView;
+  }) {
+    const preset = findManagedIntegrationPreset(target.id);
+    if (!preset) return null;
+    const canConnectDirectly = canConnectManagedDirectly(preset.id);
+    const providerConnections = managedConnectionsFor(preset.id);
+    const accountsBridge = desktopBridge()?.accounts;
+    const isConnecting = managedConnectingProvider === preset.id;
+    return (
+      <div data-testid={`managed-integration-detail-${preset.id}`} className="max-w-2xl space-y-6">
+        <div className="flex items-center justify-between gap-3">
+          {renderViewTitle(preset.name, () => {
+            setManagedDetail(null);
+            setView(target.returnTo);
+          })}
+          {orgIntegrationsUrl ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => window.open(orgIntegrationsUrl, "_blank", "noopener,noreferrer")}
+            >
+              <Trans>Ork Accounts</Trans>
+              <ArrowUpRight size={14} />
+            </Button>
+          ) : null}
+        </div>
+        <div className="flex items-start gap-4">
+          <ManagedIntegrationBrandIcon id={preset.id} size="lg" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-[20px] font-semibold text-foreground">{preset.name}</h3>
+              <Badge variant={providerConnections.length > 0 ? "default" : "secondary"}>
+                {providerConnections.length > 0 ? (
+                  <Plural
+                    value={providerConnections.length}
+                    one="# connected"
+                    other="# connected"
+                  />
+                ) : (
+                  <Trans>Not connected</Trans>
+                )}
+              </Badge>
+            </div>
+            <p className="text-[14px] leading-6 text-muted-foreground">
+              {managedIntegrationDescription(preset)}
+            </p>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {canManageWorkspace && canConnectDirectly ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={managedBusy !== null}
+                  onClick={() => void handleConnectManaged(preset.id)}
+                >
+                  {managedBusy === `connect:${preset.id}` ? (
+                    <Trans>Connecting…</Trans>
+                  ) : providerConnections.length > 0 ? (
+                    <Trans>Add account</Trans>
+                  ) : (
+                    <Trans>Connect</Trans>
+                  )}
+                </Button>
+              ) : orgIntegrationsUrl ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => window.open(orgIntegrationsUrl, "_blank", "noopener,noreferrer")}
+                >
+                  <Trans>Manage in Ork Accounts</Trans>
+                  <ArrowUpRight size={14} />
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        </div>
+        {isConnecting ? (
+          <p className="rounded-xl border border-border/70 bg-muted/40 px-4 py-3 text-[13px] text-muted-foreground">
+            <Trans>Finish signing in to {preset.vendorName} in your browser.</Trans>
+          </p>
+        ) : null}
+        {managedError ? (
+          <p role="alert" className="text-[13px] text-destructive">
+            {managedError}
+          </p>
+        ) : null}
+        <section className="space-y-3">
+          <SectionHeading as="h3">
+            <Trans>Connected accounts</Trans>
+          </SectionHeading>
+          {providerConnections.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border/70 px-4 py-5 text-[13.5px] text-muted-foreground">
+              <Trans>No {preset.name} accounts connected in this organization yet.</Trans>
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {providerConnections.map((connection, index) => {
+                const { grantedIds, access } = managedAccessFor(connection.id);
+                return (
+                  <div
+                    key={connection.id}
+                    data-testid={`managed-connection-${connection.id}`}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-background/40 px-4 py-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate text-[14px] font-medium text-foreground">
+                        {providerConnections.length === 1
+                          ? preset.name
+                          : t`${preset.name} #${index + 1}`}
+                      </div>
+                      <p className="font-mono text-[11.5px] text-muted-foreground">
+                        {connection.id.slice(0, 8)}
+                      </p>
+                    </div>
+                    {canManageWorkspace && managedOverview ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <AgentAccessControl
+                          bots={bots}
+                          access={access}
+                          alwaysShow
+                          disabled={
+                            managedBusy !== null || !accountsBridge?.setIntegrationBotAccess
+                          }
+                          onChange={(next) =>
+                            void updateManagedBotAccess(
+                              connection.id,
+                              managedOverview.currentWorkspaceId,
+                              access.allBots,
+                              grantedIds,
+                              next,
+                            )
+                          }
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={managedBusy !== null || !canDisconnectManaged(preset.id)}
+                          onClick={() => void handleDisconnectManaged(preset.id, connection.id)}
+                        >
+                          <Trans>Disconnect</Trans>
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+    );
   }
 
   function leaveSource() {
@@ -3342,6 +3762,9 @@ export function PluginsOverlay({
               </p>
             ) : null}
             <div className="grid grid-cols-2 gap-2">
+              {connectedManagedPresets.map((preset) =>
+                renderManagedIntegrationCard(preset, "manage"),
+              )}
               {connectedItems.map((item) =>
                 renderCatalogTile(item, item.name, item.logo, { tileTestId: false }),
               )}
@@ -3489,6 +3912,7 @@ export function PluginsOverlay({
                         name={mark.name}
                         logo={mark.logo}
                         presetId={mark.presetId}
+                        managedId={mark.managedId}
                         endpoint={mark.endpoint}
                       />
                     </span>
@@ -3595,7 +4019,7 @@ export function PluginsOverlay({
           hidden={loading}
           className="rk-scroll flex-1 overflow-y-auto px-8 py-6"
         >
-          {!canManageWorkspace && !plugin && !detailItem && !mcpDetail ? (
+          {!canManageWorkspace && !plugin && !detailItem && !mcpDetail && !managedDetail ? (
             <p className="mb-4 rounded-xl bg-muted/50 px-4 py-3 text-[13px] text-muted-foreground">
               <Trans>Integrations in this workspace are managed by workspace admins.</Trans>
             </p>
@@ -3631,6 +4055,8 @@ export function PluginsOverlay({
             />
           ) : detailItem ? (
             renderDetail(detailItem)
+          ) : managedDetail ? (
+            renderManagedIntegrationDetail(managedDetail)
           ) : mcpDetail ? (
             renderMcpDetail(mcpDetail)
           ) : view === "manage" ? (
@@ -3658,189 +4084,12 @@ export function PluginsOverlay({
               ) : null}
               {catalogLoaded && !loadError && !category && !searching ? (
                 <>
-                  {(isManagedWorkspace &&
-                    (gmailOverview !== undefined || Boolean(orgIntegrationsUrl))) ||
-                  onOpenMail ||
-                  onOpenOrgMail ||
-                  mailAccounts.length > 0 ? (
+                  {onOpenMail || onOpenOrgMail || mailAccounts.length > 0 ? (
                     <section data-testid="core-integrations" className="mb-6 space-y-2.5">
                       <SectionHeading as="h2" className="px-2.5">
                         <Trans>Available now</Trans>
                       </SectionHeading>
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        {isManagedWorkspace &&
-                        (gmailOverview !== undefined || Boolean(orgIntegrationsUrl))
-                          ? (() => {
-                              const accountsBridge = desktopBridge()?.accounts;
-                              const canConnectDirectly = Boolean(
-                                accountsBridge?.organizationIntegrationsOverview &&
-                                  accountsBridge?.beginGmailConnect &&
-                                  gmailOverview,
-                              );
-                              const gmailConnections = (gmailOverview?.connections ?? []).filter(
-                                (connection) =>
-                                  connection.provider === "gmail" && connection.connected,
-                              );
-                              const currentWorkspaceSummary = gmailOverview?.workspaces.find(
-                                (ws) => ws.workspaceId === gmailOverview.currentWorkspaceId,
-                              );
-                              return (
-                                <div
-                                  data-testid="google-integration-card"
-                                  className="flex min-w-0 flex-col justify-center rounded-xl border border-border/70 bg-background/40 px-3.5 py-3"
-                                >
-                                  <div className="flex min-w-0 items-center gap-3">
-                                    <GoogleBrandIcon />
-                                    <div className="min-w-0 flex-1">
-                                      <div className="truncate text-[15px] font-medium text-foreground">
-                                        Google
-                                      </div>
-                                      <p className="line-clamp-2 text-[13px] text-muted-foreground">
-                                        {canConnectDirectly && gmailConnections.length > 0 ? (
-                                          <Plural
-                                            value={gmailConnections.length}
-                                            one="# Gmail account connected"
-                                            other="# Gmail accounts connected"
-                                          />
-                                        ) : canConnectDirectly ? (
-                                          <Trans>Connect Gmail so your bots can read mail.</Trans>
-                                        ) : (
-                                          <Trans>Connect Gmail and manage bot access.</Trans>
-                                        )}
-                                      </p>
-                                    </div>
-                                    {!canManageWorkspace ? null : canConnectDirectly ? (
-                                      <div className="flex shrink-0 items-center gap-1.5">
-                                        <Button
-                                          type="button"
-                                          variant="secondary"
-                                          size="sm"
-                                          disabled={gmailBusy !== null}
-                                          onClick={() => void handleConnectGmail()}
-                                        >
-                                          {gmailConnections.length > 0 ? (
-                                            <Trans>Add account</Trans>
-                                          ) : (
-                                            <Trans>Connect Gmail</Trans>
-                                          )}
-                                        </Button>
-                                        {orgIntegrationsUrl ? (
-                                          <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            aria-label={t`Manage in Ork Accounts`}
-                                            onClick={() =>
-                                              window.open(
-                                                orgIntegrationsUrl,
-                                                "_blank",
-                                                "noopener,noreferrer",
-                                              )
-                                            }
-                                          >
-                                            <Trans>Accounts</Trans>
-                                            <ArrowUpRight size={14} />
-                                          </Button>
-                                        ) : null}
-                                      </div>
-                                    ) : orgIntegrationsUrl ? (
-                                      <Button
-                                        type="button"
-                                        variant="secondary"
-                                        size="sm"
-                                        className="shrink-0"
-                                        onClick={() =>
-                                          window.open(
-                                            orgIntegrationsUrl,
-                                            "_blank",
-                                            "noopener,noreferrer",
-                                          )
-                                        }
-                                      >
-                                        <Trans>Manage</Trans>
-                                        <ArrowUpRight size={14} />
-                                      </Button>
-                                    ) : null}
-                                  </div>
-                                  {gmailConnectingNote ? (
-                                    <p className="mt-2 text-[12px] text-muted-foreground">
-                                      <Trans>Finish signing in to Google in your browser.</Trans>
-                                    </p>
-                                  ) : null}
-                                  {gmailError ? (
-                                    <p role="alert" className="mt-2 text-[12px] text-destructive">
-                                      {gmailError}
-                                    </p>
-                                  ) : null}
-                                  {canManageWorkspace &&
-                                  canConnectDirectly &&
-                                  gmailOverview &&
-                                  gmailConnections.length > 0 ? (
-                                    <div className="mt-3 space-y-2 border-t border-border/60 pt-2.5">
-                                      {gmailConnections.map((connection, index) => {
-                                        const grantedIds =
-                                          currentWorkspaceSummary?.integrations
-                                            .find((entry) => entry.connectionId === connection.id)
-                                            ?.bots.map((bot) => bot.id) ?? [];
-                                        const access: AgentAccess = {
-                                          allBots:
-                                            bots.length > 0 &&
-                                            bots.every((bot) => grantedIds.includes(bot.id)),
-                                          botIds: grantedIds,
-                                        };
-                                        return (
-                                          <div
-                                            key={connection.id}
-                                            data-testid={`gmail-connection-${connection.id}`}
-                                            className="flex flex-wrap items-center justify-between gap-2 text-[13px]"
-                                          >
-                                            <span className="truncate font-medium text-foreground">
-                                              {gmailConnections.length === 1
-                                                ? "Gmail"
-                                                : t`Gmail #${index + 1}`}
-                                            </span>
-                                            <div className="flex items-center gap-1.5">
-                                              <AgentAccessControl
-                                                bots={bots}
-                                                access={access}
-                                                disabled={
-                                                  gmailBusy !== null ||
-                                                  !accountsBridge?.setIntegrationBotAccess
-                                                }
-                                                onChange={(next) =>
-                                                  void updateGmailBotAccess(
-                                                    connection.id,
-                                                    gmailOverview.currentWorkspaceId,
-                                                    access.allBots,
-                                                    grantedIds,
-                                                    next,
-                                                  )
-                                                }
-                                              />
-                                              <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="sm"
-                                                disabled={
-                                                  gmailBusy !== null ||
-                                                  !accountsBridge?.disconnectGmail
-                                                }
-                                                onClick={() =>
-                                                  void handleDisconnectGmail(connection.id)
-                                                }
-                                              >
-                                                <Trans>Disconnect</Trans>
-                                              </Button>
-                                            </div>
-                                          </div>
-                                        );
-                                      })}
-                                    </div>
-                                  ) : null}
-                                </div>
-                              );
-                            })()
-                          : null}
                         {onOpenMail || personalMailAccounts.length > 0 ? (
                           <div
                             data-testid="personal-mail-card"
@@ -3985,6 +4234,9 @@ export function PluginsOverlay({
                             ) : null}
                           </div>
                           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            {visibleManagedPresets.map((preset) =>
+                              renderManagedIntegrationCard(preset, "browse"),
+                            )}
                             {visibleAppPresets.map(renderCuratedMcpCard)}
                           </div>
                         </section>
@@ -4123,12 +4375,13 @@ export function PluginsOverlay({
               !loadError &&
               !category &&
               searching &&
-              curatedMcpMatches.length > 0 ? (
+              (managedMatches.length > 0 || curatedMcpMatches.length > 0) ? (
                 <section data-testid="curated-mcp-search-results" className="mb-4 space-y-2.5">
                   <SectionHeading as="h2" className="px-2.5">
                     <Trans>MCP apps</Trans>
                   </SectionHeading>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {managedMatches.map((preset) => renderManagedIntegrationCard(preset, "browse"))}
                     {curatedMcpMatches.map(renderCuratedMcpCard)}
                   </div>
                 </section>
@@ -4140,6 +4393,7 @@ export function PluginsOverlay({
               !showFeatured &&
               !pluginMatches.length &&
               !brandMatches.length &&
+              !managedMatches.length &&
               !curatedMcpMatches.length ? (
                 <p className="text-muted-foreground/80">
                   <Trans>No managed app catalog is configured on this deployment.</Trans>
@@ -4150,6 +4404,7 @@ export function PluginsOverlay({
               !showFeatured &&
               !pluginMatches.length &&
               !brandMatches.length &&
+              !managedMatches.length &&
               !curatedMcpMatches.length ? (
                 <p className="text-muted-foreground/80">
                   <Trans>No apps match your search.</Trans>

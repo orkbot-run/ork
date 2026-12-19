@@ -32,6 +32,7 @@ msgid "{0, plural, one {# account configured} other {# accounts configured}}"
 msgstr ""
 
 #. placeholder {0}: connectedAccounts.length
+#. placeholder {0}: providerConnections.length
 #: src/pages/PluginsOverlay.tsx
 msgid "{0, plural, one {# account connected} other {# accounts connected}}"
 msgstr ""
@@ -40,6 +41,11 @@ msgstr ""
 #: src/pages/model-settings/space-bots-model.tsx
 msgid "{0, plural, one {# bot has its own model:} other {# bots have their own model:}}"
 msgstr "{0, plural, one {# 個機器人使用自己的模型：} other {# 個機器人使用自己的模型：}}"
+
+#. placeholder {0}: providerConnections.length
+#: src/pages/PluginsOverlay.tsx
+msgid "{0, plural, one {# connected} other {# connected}}"
+msgstr ""
 
 #. placeholder {0}: servers.length
 #: src/pages/PluginsOverlay.tsx
@@ -59,11 +65,6 @@ msgstr "{0, plural, one {已獲得 # 個月免費} other {已獲得 # 個月免�
 #. placeholder {0}: item.freeMonths
 #: src/pages/AdminAccessPage.tsx
 msgid "{0, plural, one {# free month} other {# free months}}"
-msgstr ""
-
-#. placeholder {0}: gmailConnections.length
-#: src/pages/PluginsOverlay.tsx
-msgid "{0, plural, one {# Gmail account connected} other {# Gmail accounts connected}}"
 msgstr ""
 
 #. placeholder {0}: skills.length - shownSkills.length
@@ -134,6 +135,12 @@ msgstr "{0}（超過 {1}）"
 #: src/lib/cron.ts
 msgid "{0} {unitLabel}"
 msgstr "{0} {unitLabel}"
+
+#. placeholder {0}: preset.name
+#. placeholder {1}: index + 1
+#: src/pages/PluginsOverlay.tsx
+msgid "{0} #{1}"
+msgstr ""
 
 #. placeholder {0}: block.name
 #: src/pages/shell/message-cards.tsx
@@ -499,12 +506,20 @@ msgstr "訂閱憑證已安全儲存。"
 msgid "About {kb} KB of memory no longer reaches the bot."
 msgstr ""
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Access CRM contacts, companies, deals, and tickets."
+msgstr ""
+
 #: src/components/ComputerProviderSettings.tsx
 msgid "Access key ID"
 msgstr ""
 
 #: src/components/ComputerProviderSettings.tsx
 msgid "Access key secret"
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Access Outlook mail, Calendar events, and OneDrive files."
 msgstr ""
 
 #: src/pages/McpServersOverlay.tsx
@@ -534,10 +549,6 @@ msgstr "{name} 的帳號選單"
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Account name"
-msgstr ""
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Accounts"
 msgstr ""
 
 #: src/components/AuditLog.tsx
@@ -2148,18 +2159,6 @@ msgstr "連線 API 金鑰"
 msgid "Connect apps"
 msgstr "連接應用程式"
 
-#: src/pages/PluginsOverlay.tsx
-msgid "Connect Gmail"
-msgstr ""
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Connect Gmail and manage bot access."
-msgstr ""
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Connect Gmail so your bots can read mail."
-msgstr ""
-
 #: src/pages/shell/message-cards.tsx
 msgid "Connect MCP server “{name}”"
 msgstr "連線 MCP 伺服器「{name}」"
@@ -2227,6 +2226,7 @@ msgid "Connected {0}."
 msgstr "已連線 {0}。"
 
 #: src/pages/MailSettingsPanel.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Connected accounts"
 msgstr ""
 
@@ -2609,13 +2609,10 @@ msgstr "無法刪除此成品。"
 msgid "Could not delete workspace."
 msgstr ""
 
+#. placeholder {0}: preset?.name ?? provider
 #. placeholder {0}: server.name
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not disconnect {0}"
-msgstr ""
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Could not disconnect Gmail"
 msgstr ""
 
 #: src/pages/MemorySettingsOverlay.tsx
@@ -2716,10 +2713,6 @@ msgid "Could not load general settings."
 msgstr ""
 
 #: src/pages/PluginsOverlay.tsx
-msgid "Could not load Google integration"
-msgstr ""
-
-#: src/pages/PluginsOverlay.tsx
 msgid "Could not load integrations"
 msgstr "無法載入整合"
 
@@ -2740,6 +2733,10 @@ msgstr "無法載入 MCP 伺服器"
 #: src/pages/ServerAISettings.tsx
 msgid "Could not load model settings"
 msgstr "無法載入模型設定"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not load organization integrations"
+msgstr ""
 
 #: src/pages/OrganizationWorkspacesSettings.tsx
 #: src/pages/shell/dialogs.tsx
@@ -3066,8 +3063,9 @@ msgstr ""
 msgid "Could not speak that."
 msgstr ""
 
+#. placeholder {0}: preset?.name ?? provider
 #: src/pages/PluginsOverlay.tsx
-msgid "Could not start Gmail sign-in"
+msgid "Could not start {0} sign-in"
 msgstr ""
 
 #: src/pages/McpServersOverlay.tsx
@@ -3127,7 +3125,7 @@ msgid "Could not update computer"
 msgstr "無法更新電腦"
 
 #: src/pages/PluginsOverlay.tsx
-msgid "Could not update Google access"
+msgid "Could not update integration access"
 msgstr ""
 
 #: src/pages/MailSettingsPanel.tsx
@@ -4182,8 +4180,9 @@ msgstr "正在查詢…"
 msgid "Finish setting up"
 msgstr "完成設定"
 
+#. placeholder {0}: preset.vendorName
 #: src/pages/PluginsOverlay.tsx
-msgid "Finish signing in to Google in your browser."
+msgid "Finish signing in to {0} in your browser."
 msgstr ""
 
 #: src/lib/model-connection-preflight.ts
@@ -4301,11 +4300,6 @@ msgstr ""
 
 #: src/pages/MailSettingsPanel.tsx
 msgid "Gmail"
-msgstr ""
-
-#. placeholder {0}: index + 1
-#: src/pages/PluginsOverlay.tsx
-msgid "Gmail #{0}"
 msgstr ""
 
 #: src/pages/NotFound.tsx
@@ -4866,6 +4860,10 @@ msgstr "關聯 SSO"
 
 #: src/components/ComputerDeviceSettings.tsx
 msgid "Linked to bots"
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "List calendars and read, create, or update events."
 msgstr ""
 
 #: src/pages/Artifacts.tsx
@@ -5689,6 +5687,11 @@ msgstr "下一組設定區段"
 msgid "No"
 msgstr ""
 
+#. placeholder {0}: preset.name
+#: src/pages/PluginsOverlay.tsx
+msgid "No {0} accounts connected in this organization yet."
+msgstr ""
+
 #: src/pages/OrganizationWorkspacesSettings.tsx
 msgid "No active workspaces. Archived workspaces can be restored below."
 msgstr ""
@@ -5899,6 +5902,10 @@ msgstr ""
 #: src/components/McpServerHealthLine.tsx
 msgid "Not checked yet"
 msgstr "尚未檢查"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Not connected"
+msgstr ""
 
 #: src/pages/shell/agent-import.tsx
 msgid "Not imported"
@@ -6648,6 +6655,10 @@ msgstr "回應"
 #: src/pages/shell/message-hover-actions.tsx
 msgid "Reactions"
 msgstr "表情回應"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Read and manage Asana projects, tasks, and workspaces."
+msgstr ""
 
 #: src/pages/shell/bot-panel.tsx
 msgid "Read replies aloud"
@@ -7469,6 +7480,14 @@ msgstr "螢幕無法使用"
 msgid "Search"
 msgstr "搜尋"
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Search and read Gmail threads, messages, labels, and drafts."
+msgstr ""
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Search and read Google Drive files, Docs, and Sheets."
+msgstr ""
+
 #: src/components/integrations/IntegrationSetup.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Search apps"
@@ -7489,6 +7508,10 @@ msgstr ""
 #: src/pages/PluginsOverlay.tsx
 msgid "Search by domain"
 msgstr "依網域搜尋"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Search channels, read threads, access files, and post replies."
+msgstr ""
 
 #: src/components/integrations/IntegrationSetup.tsx
 msgid "Search integrations.sh"

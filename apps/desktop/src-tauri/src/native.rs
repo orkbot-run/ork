@@ -129,6 +129,17 @@ pub enum Command {
     },
     #[serde(rename = "accounts.organizationIntegrationsOverview")]
     AccountsOrganizationIntegrationsOverview,
+    #[serde(rename = "accounts.beginIntegrationConnect")]
+    AccountsBeginIntegrationConnect {
+        provider: String,
+        #[serde(default)]
+        connection_id: Option<String>,
+    },
+    #[serde(rename = "accounts.disconnectIntegration")]
+    AccountsDisconnectIntegration {
+        provider: String,
+        connection_id: String,
+    },
     #[serde(rename = "accounts.beginGmailConnect")]
     AccountsBeginGmailConnect {
         #[serde(default)]

@@ -734,10 +734,13 @@ it("connects Gmail, updates bot access, and disconnects natively on desktop", as
       return original(path, input);
     });
     await render();
-    const card = container.querySelector('[data-testid="google-integration-card"]');
+    expect(container.querySelector('[data-testid="google-integration-card"]')).toBeNull();
+    const mcpGrid = container.querySelector('[data-testid="curated-mcp-integrations"]');
+    const card = mcpGrid?.querySelector('[data-testid="managed-integration-card-gmail"]');
+    expect(card).not.toBeNull();
     expect(card?.querySelector('path[fill="#4285F4"]')).not.toBeNull();
     const connectBtn = [...(card?.querySelectorAll("button") ?? [])].find(
-      (node) => node.textContent === "Connect Gmail",
+      (node) => node.textContent === "Connect",
     );
     expect(connectBtn).toBeDefined();
     await act(async () => connectBtn!.click());
@@ -748,8 +751,13 @@ it("connects Gmail, updates bot access, and disconnects natively on desktop", as
       window.dispatchEvent(new Event("focus"));
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(card?.textContent).toContain("1 Gmail account connected");
-    const row = container.querySelector(`[data-testid="gmail-connection-${conn}"]`);
+    expect(card?.textContent).toContain("Connected");
+    const openDetailBtn = card?.querySelector("button");
+    expect(openDetailBtn).toBeDefined();
+    await act(async () => openDetailBtn!.click());
+    const detail = container.querySelector('[data-testid="managed-integration-detail-gmail"]');
+    expect(detail).not.toBeNull();
+    const row = detail?.querySelector(`[data-testid="managed-connection-${conn}"]`);
     expect(row).not.toBeNull();
     const betaToggle = [...(row?.querySelectorAll('[role="menuitemcheckbox"]') ?? [])].find(
       (node) => node.textContent === "Beta",
@@ -770,7 +778,7 @@ it("connects Gmail, updates bot access, and disconnects natively on desktop", as
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(disconnectGmail).toHaveBeenCalledWith(conn);
-    expect(container.querySelector(`[data-testid="gmail-connection-${conn}"]`)).toBeNull();
+    expect(container.querySelector(`[data-testid="managed-connection-${conn}"]`)).toBeNull();
   } finally {
     delete window.orkbotDesktop;
   }
@@ -783,12 +791,144 @@ it("falls back to a compact Manage button when native Gmail connect is unavailab
     path === "models/workspacePolicy" ? Promise.resolve({ managed: true }) : original(path, input),
   );
   await render();
-  const card = container.querySelector('[data-testid="google-integration-card"]');
-  expect(card?.textContent).toContain("Connect Gmail and manage bot access.");
+  expect(container.querySelector('[data-testid="google-integration-card"]')).toBeNull();
+  const card = container.querySelector('[data-testid="managed-integration-card-gmail"]');
+  expect(card?.textContent).toContain("Search and read Gmail threads");
   const manageBtn = [...(card?.querySelectorAll("button") ?? [])].find((node) =>
     node.textContent?.includes("Manage"),
   );
   expect(manageBtn?.textContent).toBe("Manage");
+});
+
+it("renders enabled central OAuth providers as priority apps before Notion and manages Slack via generic bridge", async () => {
+  const org = "11111111-1111-4111-8111-111111111111";
+  const srv = "22222222-2222-4222-8222-222222222222";
+  const ws = "33333333-3333-4333-8333-333333333333";
+  const slackConn = "55555555-5555-4555-8555-555555555555";
+  const botAlpha = {
+    id: "bot-1",
+    name: "Alpha",
+    archivedAt: null,
+    color: "blue",
+    avatarSet: "default",
+    avatarSeed: "alpha",
+  };
+  let slackConnected = false;
+  let grantedBotIds: string[] = [];
+  const overview = vi.fn(async () => ({
+    organizationId: org,
+    currentWorkspaceId: ws,
+    enabledProviders: ["gmail", "google-calendar", "google-drive", "slack", "hubspot", "asana"],
+    connections: slackConnected ? [{ id: slackConn, provider: "slack", connected: true }] : [],
+    workspaces: [
+      {
+        workspaceId: ws,
+        workspaceName: "Default",
+        state: "ready",
+        integrations: slackConnected
+          ? [
+              {
+                connectionId: slackConn,
+                provider: "slack",
+                connected: true,
+                bots: grantedBotIds.map((id) => ({ id, name: "Alpha" })),
+              },
+            ]
+          : [],
+      },
+    ],
+  }));
+  const beginIntegrationConnect = vi.fn(async (provider: string) => {
+    if (provider === "slack") slackConnected = true;
+    return {
+      connectionId: slackConn,
+      authorizationUrl: `https://api.ork.run/account/api/integrations/${provider}/confirm?state=test`,
+    };
+  });
+  const disconnectIntegration = vi.fn(async () => {
+    slackConnected = false;
+    grantedBotIds = [];
+  });
+  const setIntegrationBotAccess = vi.fn(
+    async (_c: string, _w: string, botId: string, allowed: boolean) => {
+      grantedBotIds = allowed ? [botId] : [];
+    },
+  );
+  window.orkbotDesktop = {
+    platform: "linux",
+    window: {
+      close: vi.fn(async () => {}),
+      minimize: vi.fn(async () => {}),
+      toggleMaximize: vi.fn(async () => {}),
+      state: vi.fn(async () => ({ minimized: false, maximized: false, fullScreen: false })),
+    },
+    update: { state: vi.fn(), check: vi.fn(), download: vi.fn(), install: vi.fn() } as never,
+    oauth: { onCallback: () => () => {} },
+    accounts: {
+      signIn: vi.fn(),
+      session: vi.fn(),
+      logout: vi.fn(),
+      workspaceTarget: async () => ({
+        organizationId: org,
+        serverId: srv,
+        workspaceId: ws,
+        bindingVersion: 1,
+        keyFingerprint: "a".repeat(64),
+      }),
+      organizationIntegrationsOverview: overview,
+      beginIntegrationConnect,
+      disconnectIntegration,
+      setIntegrationBotAccess,
+    } as never,
+  };
+  try {
+    const original = state.call.getMockImplementation()!;
+    state.call.mockImplementation((path: string, input: unknown) => {
+      if (path === "models/workspacePolicy") return Promise.resolve({ managed: true });
+      if (path === "bots/list") return Promise.resolve([botAlpha]);
+      return original(path, input);
+    });
+    await render();
+    const mcpGrid = container.querySelector('[data-testid="curated-mcp-integrations"]');
+    const cards = [...(mcpGrid?.querySelectorAll("[data-testid]") ?? [])].map((el) =>
+      el.getAttribute("data-testid"),
+    );
+    expect(cards.slice(0, 7)).toEqual([
+      "managed-integration-card-gmail",
+      "managed-integration-card-google-calendar",
+      "managed-integration-card-google-drive",
+      "managed-integration-card-slack",
+      "managed-integration-card-hubspot",
+      "managed-integration-card-asana",
+      "curated-mcp-card-notion",
+    ]);
+
+    const slackCard = mcpGrid?.querySelector('[data-testid="managed-integration-card-slack"]');
+    const connectBtn = [...(slackCard?.querySelectorAll("button") ?? [])].find(
+      (node) => node.textContent === "Connect",
+    );
+    await act(async () => connectBtn!.click());
+    expect(beginIntegrationConnect).toHaveBeenCalledWith("slack");
+
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    const openDetail = slackCard?.querySelector("button");
+    await act(async () => openDetail!.click());
+    const row = container.querySelector(`[data-testid="managed-connection-${slackConn}"]`);
+    expect(row).not.toBeNull();
+    const disconnectBtn = [...(row?.querySelectorAll("button") ?? [])].find(
+      (node) => node.textContent === "Disconnect",
+    );
+    await act(async () => disconnectBtn!.click());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(disconnectIntegration).toHaveBeenCalledWith("slack", slackConn);
+  } finally {
+    delete window.orkbotDesktop;
+  }
 });
 
 it("renders all 6 curated remote MCP cards with colored icons", async () => {

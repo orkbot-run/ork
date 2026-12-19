@@ -854,6 +854,8 @@ pub struct ManagedWorkspaceIntegrationsSummary {
 pub struct ManagedIntegrationsOverview {
     pub organization_id: String,
     pub current_workspace_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enabled_providers: Option<Vec<String>>,
     pub connections: Vec<ManagedIntegrationConnection>,
     pub workspaces: Vec<ManagedWorkspaceIntegrationsSummary>,
 }
@@ -861,6 +863,8 @@ pub struct ManagedIntegrationsOverview {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct IntegrationsOverviewResponse {
+    #[serde(default)]
+    enabled_providers: Option<Vec<String>>,
     connections: Vec<ManagedIntegrationConnection>,
     workspaces: Vec<ManagedWorkspaceIntegrationsSummary>,
 }
@@ -911,7 +915,25 @@ const ACCOUNTS_WEB_HOSTS: [&str; 4] = [
     "accounts.orkbot.run",
 ];
 
-fn valid_gmail_authorization_url(endpoint: &Url, raw: &str) -> Result<(), String> {
+fn valid_integration_provider(provider: &str) -> bool {
+    let bytes = provider.as_bytes();
+    !bytes.is_empty()
+        && bytes.len() <= 64
+        && !bytes.starts_with(b"-")
+        && !bytes.ends_with(b"-")
+        && bytes
+            .iter()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'-')
+}
+
+fn valid_integration_authorization_url(
+    endpoint: &Url,
+    provider: &str,
+    raw: &str,
+) -> Result<(), String> {
+    if !valid_integration_provider(provider) {
+        return Err(ERROR.into());
+    }
     let url = Url::parse(raw).map_err(|_| ERROR)?;
     let endpoint_scheme = url.scheme() == "https" || (cfg!(test) && url.scheme() == "http");
     let matches_endpoint = endpoint_scheme && url.origin() == endpoint.origin();
@@ -920,10 +942,11 @@ fn valid_gmail_authorization_url(endpoint: &Url, raw: &str) -> Result<(), String
         && url
             .host_str()
             .is_some_and(|host| ACCOUNTS_WEB_HOSTS.contains(&host));
+    let expected_suffix = format!("/api/integrations/{provider}/confirm");
     if !(matches_endpoint || matches_accounts_host)
         || !url.username().is_empty()
         || url.password().is_some()
-        || !url.path().ends_with("/api/integrations/gmail/confirm")
+        || !url.path().ends_with(&expected_suffix)
     {
         return Err(ERROR.into());
     }
@@ -1397,6 +1420,7 @@ impl Directory {
                 Ok(Some(ManagedIntegrationsOverview {
                     organization_id: target.organization_id.clone(),
                     current_workspace_id: target.workspace_id.clone(),
+                    enabled_providers: parsed.enabled_providers,
                     connections: parsed.connections,
                     workspaces: parsed.workspaces,
                 }))
@@ -1405,26 +1429,30 @@ impl Directory {
         }
     }
 
-    pub async fn begin_gmail_connect(
+    pub async fn begin_integration_connect(
         &self,
         token: &str,
         target: &WorkspaceTarget,
+        provider: &str,
         connection_id: Option<&str>,
     ) -> Result<ManagedGmailConnectResult, String> {
         target.validate()?;
+        if !valid_integration_provider(provider) {
+            return Err(ERROR.into());
+        }
         let path = match connection_id {
             Some(id) => {
                 if !uuid(id) {
                     return Err(ERROR.into());
                 }
                 format!(
-                    "/api/organizations/{}/integrations/gmail/{}/authorize",
-                    target.organization_id, id
+                    "/api/organizations/{}/integrations/{}/{}/authorize",
+                    target.organization_id, provider, id
                 )
             }
             None => format!(
-                "/api/organizations/{}/integrations/gmail/authorize",
-                target.organization_id
+                "/api/organizations/{}/integrations/{}/authorize",
+                target.organization_id, provider
             ),
         };
         let endpoint = self.endpoint.join(&path).map_err(|_| ERROR)?;
@@ -1435,8 +1463,41 @@ impl Directory {
         if !uuid(&result.connection_id) {
             return Err(ERROR.into());
         }
-        valid_gmail_authorization_url(&self.endpoint, &result.authorization_url)?;
+        valid_integration_authorization_url(&self.endpoint, provider, &result.authorization_url)?;
         Ok(result)
+    }
+
+    pub async fn disconnect_integration(
+        &self,
+        token: &str,
+        target: &WorkspaceTarget,
+        provider: &str,
+        connection_id: &str,
+    ) -> Result<(), String> {
+        target.validate()?;
+        if !valid_integration_provider(provider) || !uuid(connection_id) {
+            return Err(ERROR.into());
+        }
+        let endpoint = self
+            .endpoint
+            .join(&format!(
+                "/api/organizations/{}/integrations/{}/{}",
+                target.organization_id, provider, connection_id
+            ))
+            .map_err(|_| ERROR)?;
+        self.send_managed(Method::DELETE, endpoint, token, None)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn begin_gmail_connect(
+        &self,
+        token: &str,
+        target: &WorkspaceTarget,
+        connection_id: Option<&str>,
+    ) -> Result<ManagedGmailConnectResult, String> {
+        self.begin_integration_connect(token, target, "gmail", connection_id)
+            .await
     }
 
     pub async fn disconnect_gmail(
@@ -1445,20 +1506,8 @@ impl Directory {
         target: &WorkspaceTarget,
         connection_id: &str,
     ) -> Result<(), String> {
-        target.validate()?;
-        if !uuid(connection_id) {
-            return Err(ERROR.into());
-        }
-        let endpoint = self
-            .endpoint
-            .join(&format!(
-                "/api/organizations/{}/integrations/gmail/{}",
-                target.organization_id, connection_id
-            ))
-            .map_err(|_| ERROR)?;
-        self.send_managed(Method::DELETE, endpoint, token, None)
-            .await?;
-        Ok(())
+        self.disconnect_integration(token, target, "gmail", connection_id)
+            .await
     }
 
     pub async fn set_integration_bot_access(
