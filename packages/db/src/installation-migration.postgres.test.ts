@@ -115,6 +115,8 @@ describe.skipIf(!enabled)("installation identity schema upgrade (PostgreSQL)", (
       const before = await snapshot(owner);
       // Existing Spaces stay server-owned when the nullable admission column is added.
       for (const { row } of before.spaces!) row.admissionWorkspaceId = null;
+      // Existing organizations default to automatic language when the nullable column is added.
+      for (const { row } of before.organization!) row.defaultChatLanguage = null;
       const oldJournal = (
         await owner.query(
           'SELECT migration_name, checksum FROM "_prisma_migrations" WHERE finished_at IS NOT NULL ORDER BY migration_name',
