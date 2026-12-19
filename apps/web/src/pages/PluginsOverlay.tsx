@@ -96,9 +96,10 @@ import type {
 import {
   CURATED_REMOTE_MCP_PRESETS,
   findCuratedPresetForServer,
-  findServerForCuratedPreset,
+  findServersForCuratedPreset,
   matchesCuratedMcpQuery,
   mcpServerSiteOrigin,
+  nextPresetAccountIdentity,
 } from "../components/integrations/remote-mcp-presets";
 import {
   AvailabilityControl,
@@ -223,7 +224,13 @@ function BrandMark({
 type OverlayView = "browse" | "manage" | "github" | "source" | "browseMcp" | "domain" | "request";
 
 type McpDetailTarget =
-  | { kind: "preset"; presetId: CuratedRemoteMcpId; returnTo: OverlayView }
+  | {
+      kind: "preset";
+      presetId: CuratedRemoteMcpId;
+      serverId?: string;
+      startAddAccount?: boolean;
+      returnTo: OverlayView;
+    }
   | { kind: "server"; serverId: string; returnTo: OverlayView };
 
 const MCP_TOOLS_PREVIEW_LIMIT = 20;
@@ -338,11 +345,15 @@ export function PluginsOverlay({
   const [showAllCuratedMcp, setShowAllCuratedMcp] = useState(false);
   const [mcpDetail, setMcpDetail] = useState<McpDetailTarget | null>(null);
   const [mcpDetailSecret, setMcpDetailSecret] = useState("");
+  const [updatingKeyServerId, setUpdatingKeyServerId] = useState<string | null>(null);
+  const [addingMcpAccount, setAddingMcpAccount] = useState(false);
+  const [newMcpAccountName, setNewMcpAccountName] = useState("");
+  const [mcpAccountNameDrafts, setMcpAccountNameDrafts] = useState<Record<string, string>>({});
   const [mcpToolQuery, setMcpToolQuery] = useState("");
   const [showAllMcpTools, setShowAllMcpTools] = useState(false);
   const [mcpDetailBusy, setMcpDetailBusy] = useState<string | null>(null);
   const [mcpDetailError, setMcpDetailError] = useState<string | null>(null);
-  const [confirmRemoveMcp, setConfirmRemoveMcp] = useState(false);
+  const [confirmRemoveMcpId, setConfirmRemoveMcpId] = useState<string | null>(null);
   const [view, setView] = useState<OverlayView>("browse");
   // Where a source form returns: the domain search that prefilled it, or browse.
   const [sourceBack, setSourceBack] = useState<OverlayView>("browse");
@@ -721,13 +732,26 @@ export function PluginsOverlay({
     const server = mcpServers.find((row) => row.id === mcpDetail.serverId);
     return server ? findCuratedPresetForServer(server) : undefined;
   }, [mcpDetail, mcpServers]);
+  const mcpDetailAccounts = useMemo(() => {
+    if (!mcpDetail) return [];
+    if (mcpDetailPreset) return findServersForCuratedPreset(mcpDetailPreset, mcpServers);
+    if (mcpDetail.kind === "server") {
+      const server = mcpServers.find((row) => row.id === mcpDetail.serverId);
+      return server ? [server] : [];
+    }
+    return [];
+  }, [mcpDetail, mcpDetailPreset, mcpServers]);
   const mcpDetailServer = useMemo(() => {
     if (!mcpDetail) return undefined;
-    if (mcpDetail.kind === "server") {
-      return mcpServers.find((row) => row.id === mcpDetail.serverId);
+    if (mcpDetail.serverId) {
+      const selected = mcpDetailAccounts.find((row) => row.id === mcpDetail.serverId);
+      if (selected) return selected;
     }
-    return mcpDetailPreset ? findServerForCuratedPreset(mcpDetailPreset, mcpServers) : undefined;
-  }, [mcpDetail, mcpDetailPreset, mcpServers]);
+    const firstConnected = mcpDetailAccounts.find(
+      (row) => row.oauthStatus !== "reconnect" && mcpServerReady(row),
+    );
+    return firstConnected ?? mcpDetailAccounts[0];
+  }, [mcpDetail, mcpDetailAccounts]);
   useEffect(() => {
     if (mcpDetail?.kind === "server" && mcpQuery.isSuccess && !mcpDetailServer) {
       setMcpDetail(null);
@@ -829,18 +853,32 @@ export function PluginsOverlay({
     setPlugin(null);
     setDetailKey(null);
     setMcpDetailSecret("");
+    setUpdatingKeyServerId(null);
     setMcpToolQuery("");
     setShowAllMcpTools(false);
     setMcpDetailError(null);
-    setConfirmRemoveMcp(false);
+    setConfirmRemoveMcpId(null);
+    setMcpAccountNameDrafts({});
+    if (target.kind === "preset" && target.startAddAccount) {
+      const preset = CURATED_REMOTE_MCP_PRESETS.find((row) => row.id === target.presetId);
+      setAddingMcpAccount(true);
+      setNewMcpAccountName(preset ? nextPresetAccountIdentity(preset, mcpServers).name : "");
+    } else {
+      setAddingMcpAccount(false);
+      setNewMcpAccountName("");
+    }
     setMcpDetail(target);
   }
 
   function closeMcpDetail(target: McpDetailTarget) {
     setMcpDetail(null);
     setMcpDetailSecret("");
+    setUpdatingKeyServerId(null);
+    setAddingMcpAccount(false);
+    setNewMcpAccountName("");
+    setMcpAccountNameDrafts({});
     setMcpDetailError(null);
-    setConfirmRemoveMcp(false);
+    setConfirmRemoveMcpId(null);
     setView(target.returnTo);
   }
 
@@ -1585,37 +1623,46 @@ export function PluginsOverlay({
     }
   }
 
+  async function createPresetAccount(
+    origin: ReturnType<typeof captureIntent>,
+    preset: CuratedRemoteMcpPreset,
+    options?: { name?: string; secret?: string },
+  ): Promise<McpServer> {
+    const attemptCreate = (list: readonly McpServer[]) => {
+      const identity = nextPresetAccountIdentity(preset, list, options?.name);
+      return origin.client.mcp.servers.create({
+        slug: identity.slug,
+        name: identity.name,
+        description: preset.description,
+        transport: preset.transport ?? "streamable_http",
+        endpoint: preset.endpoint,
+        enabled: true,
+        headers: {},
+        ...(options?.secret ? { secret: options.secret } : {}),
+      });
+    };
+    try {
+      return await attemptCreate(mcpServers);
+    } catch (err) {
+      if (errorCode(err) !== "CONFLICT") throw err;
+      const freshList = await origin.client.mcp.servers.list();
+      return attemptCreate(freshList);
+    }
+  }
+
   async function ensurePresetServer(
     origin: ReturnType<typeof captureIntent>,
     preset: CuratedRemoteMcpPreset,
     secret?: string,
   ): Promise<McpServer> {
-    let server = findServerForCuratedPreset(preset, mcpServers);
-    if (!server) {
-      try {
-        server = await origin.client.mcp.servers.create({
-          slug: preset.slug,
-          name: preset.name,
-          description: preset.description,
-          transport: preset.transport ?? "streamable_http",
-          endpoint: preset.endpoint,
-          enabled: true,
-          headers: {},
-          ...(secret ? { secret } : {}),
-        });
-      } catch (err) {
-        if (errorCode(err) !== "CONFLICT") throw err;
-        const freshList = await origin.client.mcp.servers.list();
-        server = findServerForCuratedPreset(preset, freshList);
-        if (!server) throw err;
-        if (secret) {
-          server = await origin.client.mcp.servers.update({ id: server.id, secret });
-        }
-      }
-    } else if (secret) {
-      server = await origin.client.mcp.servers.update({ id: server.id, secret });
+    const existing = findServersForCuratedPreset(preset, mcpServers)[0];
+    if (!existing) {
+      return createPresetAccount(origin, preset, secret ? { secret } : undefined);
     }
-    return server;
+    if (secret) {
+      return origin.client.mcp.servers.update({ id: existing.id, secret });
+    }
+    return existing;
   }
 
   async function handleConnectCuratedMcp(preset: CuratedRemoteMcpPreset) {
@@ -1658,15 +1705,77 @@ export function PluginsOverlay({
     }
   }
 
-  async function handleSaveCuratedKeyMcp(preset: CuratedRemoteMcpPreset) {
+  async function handleAddPresetAccount(preset: CuratedRemoteMcpPreset) {
+    const secret = preset.auth === "bearer" ? mcpDetailSecret.trim() : undefined;
+    if (preset.auth === "bearer" && !secret) return;
+    const origin = captureIntent();
+    if (!origin.isCurrent()) return;
+    setMcpDetailBusy("addAccount");
+    setMcpDetailError(null);
+    try {
+      const created = await createPresetAccount(origin, preset, {
+        name: newMcpAccountName.trim() || undefined,
+        ...(secret ? { secret } : {}),
+      });
+      if (!origin.isCurrent()) return;
+      let saved = created;
+      if (preset.auth === "oauth") {
+        await connectMcpOauth(created.id);
+      } else {
+        saved = await origin.client.mcp.servers.test({ id: created.id });
+      }
+      if (!origin.isCurrent()) return;
+      await writeSaved(queryClient, mcpOptions.queryKey, (current) => {
+        const list = current ?? [];
+        return list.some((item) => item.id === saved.id)
+          ? list.map((item) => (item.id === saved.id ? saved : item))
+          : [...list, saved];
+      });
+      await queryClient.invalidateQueries({
+        queryKey: queries.mcp.servers.tools.queryKey({ input: { id: saved.id } }),
+      });
+      setMcpDetailSecret("");
+      setNewMcpAccountName("");
+      setAddingMcpAccount(false);
+      setMcpDetail((current) =>
+        current && current.kind === "preset"
+          ? { ...current, serverId: saved.id, startAddAccount: false }
+          : current,
+      );
+    } catch (err) {
+      if (origin.isCurrent()) {
+        const message =
+          errorCode(err) === MCP_OAUTH_CLIENT_REQUIRED
+            ? t`This server requires an OAuth client ID or API key. Click Configure to finish setup.`
+            : errorText(err, t`Could not add ${preset.name} account`);
+        setMcpDetailError(message);
+      }
+    } finally {
+      await queryClient.invalidateQueries({ queryKey: mcpOptions.queryKey }).catch(() => undefined);
+      await queryClient
+        .invalidateQueries({ queryKey: allAssignmentsOptions.queryKey })
+        .catch(() => undefined);
+      if (origin.isCurrent()) {
+        await refresh(origin).catch(() => undefined);
+        setMcpDetailBusy((current) => (current === "addAccount" ? null : current));
+      }
+    }
+  }
+
+  async function handleSaveCuratedKeyMcp(preset: CuratedRemoteMcpPreset, targetServer?: McpServer) {
     const secret = mcpDetailSecret.trim();
     if (!secret) return;
     const origin = captureIntent();
     if (!origin.isCurrent()) return;
-    setMcpDetailBusy("saveKey");
+    setMcpDetailBusy(targetServer ? `saveKey:${targetServer.id}` : "saveKey");
     setMcpDetailError(null);
     try {
-      const server = await ensurePresetServer(origin, preset, secret);
+      const server = targetServer
+        ? await origin.client.mcp.servers.update({ id: targetServer.id, secret })
+        : await createPresetAccount(origin, preset, {
+            name: newMcpAccountName.trim() || undefined,
+            secret,
+          });
       const tested = await origin.client.mcp.servers.test({ id: server.id });
       if (!origin.isCurrent()) return;
       await writeSaved(queryClient, mcpOptions.queryKey, (current) => {
@@ -1679,6 +1788,14 @@ export function PluginsOverlay({
         queryKey: queries.mcp.servers.tools.queryKey({ input: { id: tested.id } }),
       });
       setMcpDetailSecret("");
+      setUpdatingKeyServerId(null);
+      setNewMcpAccountName("");
+      setAddingMcpAccount(false);
+      setMcpDetail((current) =>
+        current && current.kind === "preset"
+          ? { ...current, serverId: tested.id, startAddAccount: false }
+          : current,
+      );
     } catch (err) {
       if (origin.isCurrent()) {
         setMcpDetailError(errorText(err, t`Could not save ${preset.name} key`));
@@ -1690,7 +1807,36 @@ export function PluginsOverlay({
         .catch(() => undefined);
       if (origin.isCurrent()) {
         await refresh(origin).catch(() => undefined);
-        setMcpDetailBusy((current) => (current === "saveKey" ? null : current));
+        setMcpDetailBusy((current) => (current?.startsWith("saveKey") ? null : current));
+      }
+    }
+  }
+
+  async function handleRenameMcpAccount(server: McpServer) {
+    const trimmed = (mcpAccountNameDrafts[server.id] ?? server.name).trim();
+    const clearDraft = () => setMcpAccountNameDrafts(({ [server.id]: _removed, ...rest }) => rest);
+    if (!trimmed || trimmed === server.name) {
+      clearDraft();
+      return;
+    }
+    const origin = captureIntent();
+    if (!origin.isCurrent()) return;
+    setMcpDetailBusy(`rename:${server.id}`);
+    setMcpDetailError(null);
+    try {
+      const updated = await origin.client.mcp.servers.update({ id: server.id, name: trimmed });
+      if (!origin.isCurrent()) return;
+      await writeSaved(queryClient, mcpOptions.queryKey, (current) =>
+        (current ?? []).map((item) => (item.id === server.id ? updated : item)),
+      );
+      clearDraft();
+    } catch (err) {
+      if (origin.isCurrent()) {
+        setMcpDetailError(errorText(err, t`Could not rename ${server.name}`));
+      }
+    } finally {
+      if (origin.isCurrent()) {
+        setMcpDetailBusy((current) => (current === `rename:${server.id}` ? null : current));
       }
     }
   }
@@ -1771,7 +1917,7 @@ export function PluginsOverlay({
   async function removeMcpServerInDetail(server: McpServer, returnTo: OverlayView) {
     const origin = captureIntent();
     if (!origin.isCurrent()) return;
-    setMcpDetailBusy("remove");
+    setMcpDetailBusy(`remove:${server.id}`);
     setMcpDetailError(null);
     try {
       await origin.client.mcp.servers.remove({ id: server.id });
@@ -1779,9 +1925,14 @@ export function PluginsOverlay({
       queryClient.removeQueries({
         queryKey: queries.mcp.servers.tools.queryKey({ input: { id: server.id } }),
       });
-      setMcpDetail(null);
-      setConfirmRemoveMcp(false);
-      setView(returnTo);
+      setConfirmRemoveMcpId(null);
+      const remaining = mcpDetailAccounts.filter((item) => item.id !== server.id);
+      if (mcpDetail?.kind === "preset" && remaining.length > 0) {
+        setMcpDetail({ ...mcpDetail, serverId: remaining[0]!.id });
+      } else {
+        setMcpDetail(null);
+        setView(returnTo);
+      }
       await refresh(origin);
     } catch (err) {
       if (origin.isCurrent()) {
@@ -1789,16 +1940,17 @@ export function PluginsOverlay({
       }
     } finally {
       if (origin.isCurrent()) {
-        setMcpDetailBusy((current) => (current === "remove" ? null : current));
+        setMcpDetailBusy((current) => (current === `remove:${server.id}` ? null : current));
       }
     }
   }
 
   function renderMcpDetail(target: McpDetailTarget) {
     const preset = mcpDetailPreset;
+    const accounts = mcpDetailAccounts;
     const server = mcpDetailServer;
-    const title = server?.name ?? preset?.name ?? "MCP";
-    const endpoint = server?.endpoint ?? preset?.endpoint ?? server?.command ?? null;
+    const title = preset?.name ?? server?.name ?? "MCP";
+    const endpoint = preset?.endpoint ?? server?.endpoint ?? server?.command ?? null;
     const description = preset
       ? curatedMcpDescription(preset)
       : server?.description?.trim() ||
@@ -1806,7 +1958,6 @@ export function PluginsOverlay({
     const connected = Boolean(
       server && server.oauthStatus !== "reconnect" && mcpServerReady(server),
     );
-    const reconnectRequired = server?.oauthStatus === "reconnect";
     const busy =
       mcpDetailBusy !== null || (preset ? curatedMcpBusy === preset.id : curatedMcpBusy !== null);
     const error = mcpDetailError ?? (preset ? curatedMcpErrors[preset.id] : undefined);
@@ -1826,18 +1977,14 @@ export function PluginsOverlay({
       showAllMcpTools || normalizedFilter
         ? filteredTools
         : filteredTools.slice(0, MCP_TOOLS_PREVIEW_LIMIT);
-    const everywhere = server ? reachesOtherSpaces(server.availability, spaceCount) : false;
     const knownToolCount = mcpToolsQuery.isSuccess
       ? allTools.length
       : (server?.health.toolCount ?? null);
-    const connectLabel =
-      busy && (mcpDetailBusy === "connect" || curatedMcpBusy === preset?.id) ? (
-        <Trans>Connecting…</Trans>
-      ) : reconnectRequired ? (
-        <Trans>Reconnect</Trans>
-      ) : (
-        <Trans>Connect</Trans>
-      );
+    const showAddAccountForm = Boolean(
+      preset &&
+        canManageWorkspace &&
+        (addingMcpAccount || (preset.auth === "bearer" && accounts.length === 0)),
+    );
 
     return (
       <div data-testid="mcp-detail" className="space-y-6">
@@ -1862,105 +2009,36 @@ export function PluginsOverlay({
               ) : null}
             </div>
           </div>
-          {canManageWorkspace ? (
+          {canManageWorkspace && preset ? (
             <div className="flex flex-wrap items-center gap-2 pt-1.5">
-              {!connected && preset?.auth !== "bearer" ? (
-                preset ? (
-                  <Button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void handleConnectCuratedMcp(preset)}
-                  >
-                    {connectLabel}
-                  </Button>
-                ) : server &&
-                  (server.transport !== "stdio" || Boolean(server.oauthClientId)) &&
-                  server.enabled ? (
-                  <Button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void connectServerInDetail(server)}
-                  >
-                    {connectLabel}
-                  </Button>
-                ) : null
-              ) : null}
-              {server ? (
+              {accounts.length === 0 && preset.auth !== "bearer" ? (
                 <Button
                   type="button"
-                  variant="secondary"
-                  size="sm"
                   disabled={busy}
-                  onClick={() => void testMcpServerInDetail(server)}
+                  onClick={() => void handleConnectCuratedMcp(preset)}
                 >
-                  {mcpDetailBusy === "test" ? <Trans>Checking…</Trans> : <Trans>Test</Trans>}
-                </Button>
-              ) : null}
-              {server && onOpenMcp ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => onOpenMcp(server.id)}
-                >
-                  <Trans>Configure</Trans>
-                </Button>
-              ) : null}
-              {server && server.oauthStatus === "connected" ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => void disconnectMcpServerInDetail(server)}
-                >
-                  {mcpDetailBusy === "disconnect" ? (
-                    <Trans>Disconnecting…</Trans>
+                  {curatedMcpBusy === preset.id ? (
+                    <Trans>Connecting…</Trans>
                   ) : (
-                    <Trans>Disconnect</Trans>
+                    <Trans>Connect</Trans>
                   )}
                 </Button>
-              ) : null}
-              {server ? (
-                confirmRemoveMcp ? (
-                  <>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => setConfirmRemoveMcp(false)}
-                    >
-                      <Trans>Cancel</Trans>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => void removeMcpServerInDetail(server, target.returnTo)}
-                    >
-                      {mcpDetailBusy === "remove" ? (
-                        <Trans>Removing…</Trans>
-                      ) : everywhere ? (
-                        <Trans>Remove from every space?</Trans>
-                      ) : (
-                        <Trans>Confirm removal</Trans>
-                      )}
-                    </Button>
-                  </>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => setConfirmRemoveMcp(true)}
-                  >
-                    <Trans>Remove</Trans>
-                  </Button>
-                )
+              ) : accounts.length > 0 && !addingMcpAccount ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => {
+                    setMcpDetailSecret("");
+                    setUpdatingKeyServerId(null);
+                    setNewMcpAccountName(nextPresetAccountIdentity(preset, mcpServers).name);
+                    setAddingMcpAccount(true);
+                  }}
+                >
+                  <Plus />
+                  <Trans>Add account</Trans>
+                </Button>
               ) : null}
             </div>
           ) : null}
@@ -1973,20 +2051,27 @@ export function PluginsOverlay({
               <Trans>No API key or account sign-in required.</Trans>
             </p>
           ) : null}
-          {preset?.auth === "bearer" && canManageWorkspace ? (
+          {showAddAccountForm && preset ? (
             <form
-              data-testid="mcp-detail-key-form"
+              data-testid={
+                preset.auth === "bearer" ? "mcp-detail-key-form" : "mcp-add-account-form"
+              }
               className="space-y-3 rounded-xl border border-border/70 bg-background/40 px-4 py-3.5"
               onSubmit={(event) => {
                 event.preventDefault();
-                void handleSaveCuratedKeyMcp(preset);
+                if (preset.auth === "bearer") void handleSaveCuratedKeyMcp(preset);
+                else void handleAddPresetAccount(preset);
               }}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <FieldLabel htmlFor="curated-mcp-secret">
-                  {preset.secretLabel ?? t`API key`}
+                <FieldLabel
+                  htmlFor={
+                    preset.auth === "bearer" ? "curated-mcp-secret" : "curated-mcp-account-name"
+                  }
+                >
+                  {preset.auth === "bearer" ? (preset.secretLabel ?? t`API key`) : t`Account name`}
                 </FieldLabel>
-                {preset.secretHelpUrl ? (
+                {preset.auth === "bearer" && preset.secretHelpUrl ? (
                   <a
                     href={preset.secretHelpUrl}
                     target="_blank"
@@ -1998,55 +2083,352 @@ export function PluginsOverlay({
                   </a>
                 ) : null}
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Input
-                  id="curated-mcp-secret"
-                  type="password"
-                  autoComplete="off"
-                  value={mcpDetailSecret}
-                  disabled={busy}
-                  onChange={(event) => setMcpDetailSecret(event.target.value)}
-                  placeholder={preset.secretPlaceholder ?? t`Paste key or token`}
-                  className="min-w-0 flex-1"
-                />
-                <Button type="submit" disabled={busy || !mcpDetailSecret.trim()}>
-                  {mcpDetailBusy === "saveKey" ? (
-                    <Trans>Saving…</Trans>
-                  ) : server?.hasSecret ? (
-                    <Trans>Update key</Trans>
-                  ) : (
-                    <Trans>Save &amp; connect</Trans>
-                  )}
-                </Button>
-              </div>
+              {preset.auth === "bearer" ? (
+                <div className="grid gap-2">
+                  <Input
+                    id="curated-mcp-secret"
+                    type="password"
+                    autoComplete="off"
+                    value={mcpDetailSecret}
+                    disabled={busy}
+                    onChange={(event) => setMcpDetailSecret(event.target.value)}
+                    placeholder={preset.secretPlaceholder ?? t`Paste key or token`}
+                    className="min-w-0 flex-1"
+                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Input
+                      id="curated-mcp-account-name"
+                      aria-label={t`Account name`}
+                      value={newMcpAccountName}
+                      disabled={busy}
+                      maxLength={120}
+                      onChange={(event) => setNewMcpAccountName(event.target.value)}
+                      placeholder={nextPresetAccountIdentity(preset, mcpServers).name}
+                      className="min-w-0 flex-1"
+                    />
+                    <Button type="submit" disabled={busy || !mcpDetailSecret.trim()}>
+                      {mcpDetailBusy === "saveKey" ? (
+                        <Trans>Saving…</Trans>
+                      ) : (
+                        <Trans>Save &amp; connect</Trans>
+                      )}
+                    </Button>
+                    {accounts.length > 0 ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => {
+                          setAddingMcpAccount(false);
+                          setNewMcpAccountName("");
+                          setMcpDetailSecret("");
+                        }}
+                      >
+                        <Trans>Cancel</Trans>
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    id="curated-mcp-account-name"
+                    aria-label={t`Account name`}
+                    value={newMcpAccountName}
+                    disabled={busy}
+                    maxLength={120}
+                    onChange={(event) => setNewMcpAccountName(event.target.value)}
+                    placeholder={nextPresetAccountIdentity(preset, mcpServers).name}
+                    className="min-w-0 flex-1"
+                  />
+                  <Button type="submit" disabled={busy}>
+                    {mcpDetailBusy === "addAccount" ? (
+                      <Trans>Connecting…</Trans>
+                    ) : (
+                      <Trans>Connect account</Trans>
+                    )}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => {
+                      setAddingMcpAccount(false);
+                      setNewMcpAccountName("");
+                    }}
+                  >
+                    <Trans>Cancel</Trans>
+                  </Button>
+                </div>
+              )}
             </form>
           ) : null}
-          {server ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-background/40 px-4 py-3">
-              <div className="min-w-0 space-y-0.5">
-                <div className="text-[13.5px] font-medium text-foreground">
-                  {mcpServerAuthLabel(server)}
-                </div>
-                <McpServerHealthLine health={server.health} checking={mcpDetailBusy === "test"} />
-              </div>
-              {canManageWorkspace ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <AgentAccessControl
-                    bots={bots}
-                    access={accessOf(server)}
-                    disabled={!allAssignmentsReady || busy}
-                    onChange={(next) => void setServerAgents(server, next)}
-                  />
-                  {!sharedWorkspace ? (
-                    <AvailabilityControl
-                      kind="mcpServer"
-                      id={server.id}
-                      availability={server.availability}
-                      onChanged={refresh}
-                    />
-                  ) : null}
-                </div>
-              ) : null}
+          {accounts.length > 0 ? (
+            <div data-testid="mcp-detail-accounts" className="space-y-2.5">
+              {accounts.map((account) => {
+                const accountConnected =
+                  account.oauthStatus !== "reconnect" && mcpServerReady(account);
+                const accountReconnect = account.oauthStatus === "reconnect";
+                const isSelected = server?.id === account.id;
+                const everywhere = reachesOtherSpaces(account.availability, spaceCount);
+                const confirming = confirmRemoveMcpId === account.id;
+                const isUpdatingKey = updatingKeyServerId === account.id;
+                return (
+                  <div
+                    key={account.id}
+                    data-testid={`mcp-account-${account.id}`}
+                    className={`space-y-2.5 rounded-xl border px-4 py-3 ${
+                      accounts.length > 1 && isSelected
+                        ? "border-ring/70 bg-background/60"
+                        : "border-border/70 bg-background/40"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {canManageWorkspace ? (
+                            <Input
+                              aria-label={t`Account name`}
+                              value={mcpAccountNameDrafts[account.id] ?? account.name}
+                              maxLength={120}
+                              disabled={busy}
+                              className="h-8 w-56 rounded-lg border-transparent bg-transparent px-2 text-[14px] font-medium shadow-none hover:bg-accent/60 focus-visible:bg-background"
+                              onFocus={() => {
+                                if (target.kind === "preset" && !isSelected) {
+                                  setMcpDetail({ ...target, serverId: account.id });
+                                }
+                              }}
+                              onChange={(event) =>
+                                setMcpAccountNameDrafts((current) => ({
+                                  ...current,
+                                  [account.id]: event.target.value,
+                                }))
+                              }
+                              onBlur={() => void handleRenameMcpAccount(account)}
+                              onKeyDown={(event) => {
+                                if (event.nativeEvent.isComposing || event.keyCode === 229) {
+                                  if (event.key === "Escape") event.stopPropagation();
+                                  return;
+                                }
+                                if (event.key === "Enter") event.currentTarget.blur();
+                                if (event.key === "Escape") {
+                                  setMcpAccountNameDrafts(
+                                    ({ [account.id]: _removed, ...rest }) => rest,
+                                  );
+                                }
+                              }}
+                            />
+                          ) : (
+                            <button
+                              type="button"
+                              className="text-start text-[14px] font-medium text-foreground"
+                              onClick={() => {
+                                if (target.kind === "preset") {
+                                  setMcpDetail({ ...target, serverId: account.id });
+                                }
+                              }}
+                            >
+                              {account.name}
+                            </button>
+                          )}
+                          <span className="text-[12.5px] text-muted-foreground">
+                            {mcpServerAuthLabel(account)}
+                          </span>
+                          {accounts.length > 1 && !isSelected ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 px-2 text-[12px]"
+                              onClick={() => {
+                                if (target.kind === "preset") {
+                                  setMcpDetail({ ...target, serverId: account.id });
+                                }
+                              }}
+                            >
+                              <Trans>Inspect tools</Trans>
+                            </Button>
+                          ) : null}
+                        </div>
+                        <McpServerHealthLine
+                          health={account.health}
+                          checking={mcpDetailBusy === "test" && isSelected}
+                        />
+                      </div>
+                      {canManageWorkspace ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <AgentAccessControl
+                            bots={bots}
+                            access={accessOf(account)}
+                            alwaysShow
+                            disabled={!allAssignmentsReady || busy}
+                            onChange={(next) => void setServerAgents(account, next)}
+                          />
+                          {!sharedWorkspace ? (
+                            <AvailabilityControl
+                              kind="mcpServer"
+                              id={account.id}
+                              availability={account.availability}
+                              onChanged={refresh}
+                            />
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+                    {canManageWorkspace ? (
+                      <div className="flex flex-wrap items-center gap-2 border-t border-border/50 pt-2">
+                        {!accountConnected && preset?.auth !== "bearer" ? (
+                          preset ||
+                          ((account.transport !== "stdio" || Boolean(account.oauthClientId)) &&
+                            account.enabled) ? (
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => void connectServerInDetail(account)}
+                            >
+                              {mcpDetailBusy === "connect" && isSelected ? (
+                                <Trans>Connecting…</Trans>
+                              ) : accountReconnect ? (
+                                <Trans>Reconnect</Trans>
+                              ) : (
+                                <Trans>Connect</Trans>
+                              )}
+                            </Button>
+                          ) : null
+                        ) : null}
+                        {preset?.auth === "bearer" ? (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={busy}
+                            onClick={() => {
+                              setMcpDetailSecret("");
+                              setAddingMcpAccount(false);
+                              setUpdatingKeyServerId(isUpdatingKey ? null : account.id);
+                            }}
+                          >
+                            {isUpdatingKey ? <Trans>Cancel</Trans> : <Trans>Update key</Trans>}
+                          </Button>
+                        ) : null}
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => {
+                            if (target.kind === "preset" && !isSelected) {
+                              setMcpDetail({ ...target, serverId: account.id });
+                            }
+                            void testMcpServerInDetail(account);
+                          }}
+                        >
+                          {mcpDetailBusy === "test" && isSelected ? (
+                            <Trans>Checking…</Trans>
+                          ) : (
+                            <Trans>Test</Trans>
+                          )}
+                        </Button>
+                        {onOpenMcp ? (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={busy}
+                            onClick={() => onOpenMcp(account.id)}
+                          >
+                            <Trans>Configure</Trans>
+                          </Button>
+                        ) : null}
+                        {account.oauthStatus === "connected" ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={busy}
+                            onClick={() => void disconnectMcpServerInDetail(account)}
+                          >
+                            {mcpDetailBusy === "disconnect" && isSelected ? (
+                              <Trans>Disconnecting…</Trans>
+                            ) : (
+                              <Trans>Disconnect</Trans>
+                            )}
+                          </Button>
+                        ) : null}
+                        {confirming ? (
+                          <>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => setConfirmRemoveMcpId(null)}
+                            >
+                              <Trans>Cancel</Trans>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="destructive"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => void removeMcpServerInDetail(account, target.returnTo)}
+                            >
+                              {mcpDetailBusy === `remove:${account.id}` ? (
+                                <Trans>Removing…</Trans>
+                              ) : everywhere ? (
+                                <Trans>Remove from every space?</Trans>
+                              ) : (
+                                <Trans>Confirm removal</Trans>
+                              )}
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={busy}
+                            onClick={() => setConfirmRemoveMcpId(account.id)}
+                          >
+                            <Trans>Remove</Trans>
+                          </Button>
+                        )}
+                      </div>
+                    ) : null}
+                    {isUpdatingKey && preset?.auth === "bearer" ? (
+                      <form
+                        data-testid="mcp-detail-key-form"
+                        className="flex flex-wrap items-center gap-2 border-t border-border/50 pt-2.5"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          void handleSaveCuratedKeyMcp(preset, account);
+                        }}
+                      >
+                        <Input
+                          type="password"
+                          autoComplete="off"
+                          value={mcpDetailSecret}
+                          disabled={busy}
+                          onChange={(event) => setMcpDetailSecret(event.target.value)}
+                          placeholder={preset.secretPlaceholder ?? t`Paste key or token`}
+                          className="min-w-0 flex-1"
+                        />
+                        <Button type="submit" size="sm" disabled={busy || !mcpDetailSecret.trim()}>
+                          {mcpDetailBusy === `saveKey:${account.id}` ? (
+                            <Trans>Saving…</Trans>
+                          ) : (
+                            <Trans>Update key</Trans>
+                          )}
+                        </Button>
+                      </form>
+                    ) : null}
+                  </div>
+                );
+              })}
             </div>
           ) : null}
         </section>
@@ -2061,6 +2443,11 @@ export function PluginsOverlay({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="flex items-center gap-2 text-[14px] font-medium text-foreground">
               <Trans>Available tools</Trans>
+              {accounts.length > 1 && server ? (
+                <Badge variant="secondary" className="h-5 px-2 text-[11px] font-normal">
+                  {server.name}
+                </Badge>
+              ) : null}
               {knownToolCount !== null ? (
                 <span className="text-muted-foreground">{knownToolCount}</span>
               ) : null}
@@ -2147,11 +2534,13 @@ export function PluginsOverlay({
   }
 
   function renderCuratedMcpCard(preset: CuratedRemoteMcpPreset) {
-    const existing = findServerForCuratedPreset(preset, mcpServers);
-    const connected = Boolean(
-      existing && existing.oauthStatus !== "reconnect" && mcpServerReady(existing),
+    const accounts = findServersForCuratedPreset(preset, mcpServers);
+    const existing = accounts[0];
+    const connectedAccounts = accounts.filter(
+      (account) => account.oauthStatus !== "reconnect" && mcpServerReady(account),
     );
-    const reconnectRequired = existing?.oauthStatus === "reconnect";
+    const connected = connectedAccounts.length > 0;
+    const reconnectRequired = accounts.length === 1 && existing?.oauthStatus === "reconnect";
     const busy = curatedMcpBusy === preset.id;
     const error = curatedMcpErrors[preset.id];
     return (
@@ -2172,7 +2561,21 @@ export function PluginsOverlay({
             <div className="min-w-0 flex-1">
               <div className="truncate text-[15px] font-medium text-foreground">{preset.name}</div>
               <p className="line-clamp-2 text-[13px] text-muted-foreground">
-                {connected ? (
+                {accounts.length > 1 ? (
+                  connectedAccounts.length > 0 ? (
+                    <Plural
+                      value={connectedAccounts.length}
+                      one="# account connected"
+                      other="# accounts connected"
+                    />
+                  ) : (
+                    <Plural
+                      value={accounts.length}
+                      one="# account configured"
+                      other="# accounts configured"
+                    />
+                  )
+                ) : connected ? (
                   <Trans>Connected</Trans>
                 ) : reconnectRequired ? (
                   <Trans>Reconnect required</Trans>
@@ -2186,14 +2589,48 @@ export function PluginsOverlay({
             <span className="shrink-0 text-xs text-muted-foreground">
               {connected ? <Trans>Connected</Trans> : <Trans>Admin only</Trans>}
             </span>
+          ) : accounts.length > 1 ? (
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() =>
+                  openMcpDetail({
+                    kind: "preset",
+                    presetId: preset.id,
+                    startAddAccount: true,
+                    returnTo: "browse",
+                  })
+                }
+              >
+                <Trans>Add account</Trans>
+              </Button>
+            </div>
           ) : connected && existing ? (
             <div className="flex shrink-0 items-center gap-1.5">
               <AgentAccessControl
                 bots={bots}
                 access={accessOf(existing)}
+                alwaysShow
                 disabled={!allAssignmentsReady}
                 onChange={(next) => void setServerAgents(existing, next)}
               />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  openMcpDetail({
+                    kind: "preset",
+                    presetId: preset.id,
+                    startAddAccount: true,
+                    returnTo: "browse",
+                  })
+                }
+              >
+                <Trans>Add account</Trans>
+              </Button>
               {onOpenMcp ? (
                 <Button
                   type="button"
@@ -2237,6 +2674,49 @@ export function PluginsOverlay({
             </div>
           )}
         </div>
+        {canManageWorkspace && accounts.length > 1 ? (
+          <div className="mt-3 space-y-2 border-t border-border/60 pt-2.5">
+            {accounts.map((account) => {
+              const accountReconnect = account.oauthStatus === "reconnect";
+              return (
+                <div
+                  key={account.id}
+                  data-testid={`curated-mcp-account-${account.id}`}
+                  className="flex flex-wrap items-center justify-between gap-2 text-[13px]"
+                >
+                  <button
+                    type="button"
+                    className="flex min-w-0 items-center gap-2 truncate font-medium text-foreground hover:underline"
+                    onClick={() =>
+                      openMcpDetail({
+                        kind: "preset",
+                        presetId: preset.id,
+                        serverId: account.id,
+                        returnTo: "browse",
+                      })
+                    }
+                  >
+                    <span className="truncate">{account.name}</span>
+                    {accountReconnect ? (
+                      <Badge variant="destructive" className="h-5 px-1.5 text-[10.5px] font-normal">
+                        <Trans>Reconnect</Trans>
+                      </Badge>
+                    ) : null}
+                  </button>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <AgentAccessControl
+                      bots={bots}
+                      access={accessOf(account)}
+                      alwaysShow
+                      disabled={!allAssignmentsReady}
+                      onChange={(next) => void setServerAgents(account, next)}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
         {error ? (
           <p role="alert" className="mt-2 text-[12px] text-destructive">
             {error}
@@ -3472,7 +3952,7 @@ export function PluginsOverlay({
                       : appPresets.filter(
                           (preset) =>
                             preset.featured ||
-                            Boolean(findServerForCuratedPreset(preset, mcpServers)),
+                            findServersForCuratedPreset(preset, mcpServers).length > 0,
                         );
                     return (
                       <>

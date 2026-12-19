@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Ork contributors (modifications)
 // Inherited Apache-2.0 material is preserved; autonomous retrieval and web-to-browser fallback guidance are Ork additions.
 
-import type { ConnectorTool } from "@orkbot/adapter-kit";
+import type { ConnectorAccountGroup, ConnectorTool } from "@orkbot/adapter-kit";
 import { FLEET_WRITE_TOOL_NAMES } from "@orkbot/contracts";
 import { runReadsThreadHistory, toolRequiresExplicitApproval } from "@orkbot/core";
 import {
@@ -585,6 +585,72 @@ function formatSourceCounts(sources: readonly CatalogSourceCount[]): string {
 }
 
 /**
+ * Detect integrations where this run has access to 2+ distinct accounts and emit an explicit
+ * instruction requiring the bot to ask which account(s) to use before executing an action
+ * when the user did not specify one.
+ */
+export function multiAccountIntegrationsInstruction(parts: {
+  connectedPlugins: ReadonlyArray<{ displayName: string; connectorId: string; provider: string }>;
+  connectorTools: readonly ConnectorTool[];
+}): string | undefined {
+  const groups = new Map<
+    string,
+    { label: string; accounts: Map<string, { label: string; sourceId?: string }> }
+  >();
+  const add = (group: ConnectorAccountGroup) => {
+    const integrationKey = group.integrationKey.trim();
+    const integrationLabel = sanitizePromptSourceLabel(group.integrationLabel);
+    const accountLabel = sanitizePromptSourceLabel(group.accountLabel);
+    const sourceId = group.sourceId ? sanitizePromptSourceLabel(group.sourceId) : undefined;
+    if (!integrationKey || !integrationLabel || !accountLabel) return;
+    const entry = groups.get(integrationKey) ?? {
+      label: integrationLabel,
+      accounts: new Map(),
+    };
+    const accountKey = sourceId || accountLabel;
+    if (!entry.accounts.has(accountKey)) {
+      entry.accounts.set(accountKey, { label: accountLabel, ...(sourceId ? { sourceId } : {}) });
+    }
+    groups.set(integrationKey, entry);
+  };
+
+  for (const tool of parts.connectorTools) {
+    if (tool.route?.accountGroup) add(tool.route.accountGroup);
+    if (tool.route?.accountGroups) {
+      for (const group of tool.route.accountGroups) add(group);
+    }
+  }
+  for (const plugin of parts.connectedPlugins) {
+    add({
+      integrationKey: `plugin:${plugin.connectorId}:${plugin.provider}`,
+      integrationLabel: plugin.provider,
+      accountLabel: plugin.displayName,
+      sourceId: plugin.displayName,
+    });
+  }
+
+  const ambiguous = [...groups.values()]
+    .filter((entry) => entry.accounts.size >= 2)
+    .sort((a, b) => a.label.localeCompare(b.label));
+  if (ambiguous.length === 0) return undefined;
+
+  const bulletLines = ambiguous.map((entry) => {
+    const formatted = [...entry.accounts.values()].map((account) =>
+      account.sourceId && account.sourceId !== account.label
+        ? `"${account.label}" (${account.sourceId})`
+        : `"${account.label}"`,
+    );
+    return `- ${entry.label}: ${formatted.join(", ")}`;
+  });
+
+  return [
+    "Multi-account integrations available to you:",
+    ...bulletLines,
+    "When the user asks you to use a skill, tool, or action in an integration that has multiple accounts listed above and has not clearly specified which account(s) to use (in this message or earlier in this chat), ask the user which account(s) it should apply to before executing the action (use ask_user when available so they can pick one or more accounts, or ask concisely in text). Never silently guess a single account when multiple accounts could apply, unless the user explicitly asks to act across all accounts.",
+  ].join("\n");
+}
+
+/**
  * Summarize all connected plugins, MCP servers, and API/MCP tool sources offered to the run
  * so the system prompt never tells the model "No plugins are connected yet" while MCP/API
  * connector tools (especially lazy catalog wrappers) are available.
@@ -624,6 +690,11 @@ export function connectedIntegrationsLine(parts: {
         ? `Connected API/MCP tool sources: ${list}. Use ${installed.searchToolName} (pass group and/or query), ${installed.loadToolName}, and ${installed.executeToolName} to find, inspect, and run their tools.`
         : `Connected API/MCP tool sources: ${list}.`,
     );
+  }
+
+  const disambiguation = multiAccountIntegrationsInstruction(parts);
+  if (disambiguation) {
+    lines.push(disambiguation);
   }
 
   if (lines.length > 0) return lines.join(" ");

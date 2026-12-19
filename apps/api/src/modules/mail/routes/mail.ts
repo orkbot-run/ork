@@ -21,7 +21,12 @@ import type {
   MailMcpToken,
   MailSendMode,
 } from "@orkbot/contracts";
-import { canManageWorkspace, isUniqueViolation } from "@orkbot/db";
+import {
+  canManageWorkspace,
+  IsolationError,
+  isUniqueViolation,
+  workspaceOwnerWhere,
+} from "@orkbot/db";
 import { ORPCError } from "@orpc/server";
 import { hashMailMcpToken } from "#modules/mail/http";
 import { mayUsePrivateEndpoint } from "#modules/mcp/mcp-servers";
@@ -49,6 +54,8 @@ interface MailAccountRowWithSecret {
   secretId: string;
   enabled: boolean;
   isDefault: boolean;
+  allBots?: boolean;
+  assignments?: Array<{ botId: string }>;
   lastCheckedAt: Date | null;
   lastStatus: string;
   lastError: string | null;
@@ -114,6 +121,8 @@ function toMailAccountDto(row: MailAccountRowWithSecret, flags: SecretFlags): Ma
     hasRelayApiKey: flags.hasRelayApiKey,
     enabled: row.enabled,
     isDefault: row.isDefault,
+    allBots: row.allBots ?? true,
+    botIds: (row.assignments ?? []).map((item) => item.botId),
     lastCheckedAt: row.lastCheckedAt ? row.lastCheckedAt.toISOString() : null,
     lastStatus: normalizeAccountStatus(row.lastStatus),
     lastError: row.lastError,
@@ -255,7 +264,10 @@ export function mailRoutes(ctx: RouterContext) {
         spaceId: actor.spaceId,
         OR: [{ scope: "personal", userId: actor.userId }, { scope: "organization" }],
       },
-      include: { secret: { select: { id: true, ciphertext: true } } },
+      include: {
+        secret: { select: { id: true, ciphertext: true } },
+        assignments: { select: { botId: true } },
+      },
     })) as MailAccountRowWithSecret | null;
     if (!existing) {
       throw new ORPCError("NOT_FOUND", { message: "Mail account not found" });
@@ -292,7 +304,10 @@ export function mailRoutes(ctx: RouterContext) {
                   };
           const rows = (await deps.prisma.mailAccount.findMany({
             where,
-            include: { secret: { select: { id: true, ciphertext: true } } },
+            include: {
+              secret: { select: { id: true, ciphertext: true } },
+              assignments: { select: { botId: true } },
+            },
             orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
           })) as MailAccountRowWithSecret[];
 
@@ -520,6 +535,7 @@ export function mailRoutes(ctx: RouterContext) {
                       ...(input.isDefault !== undefined ? { isDefault: input.isDefault } : {}),
                       ...(nextStored ? { secretId: nextStored.id } : {}),
                     },
+                    include: { assignments: { select: { botId: true } } },
                   });
 
                   if (nextStored) {
@@ -660,6 +676,58 @@ export function mailRoutes(ctx: RouterContext) {
           });
 
           return result;
+        }),
+
+        agents: authed.mail.accounts.agents.handler(async ({ context, input }) => {
+          const { existing } = await findManageableAccount(context.actor, input.id);
+          const owner = workspaceOwnerWhere(context.actor);
+          const updated = (await deps.prisma.$transaction(async (tx) => {
+            await tx.mailAccount.update({
+              where: { id: existing.id },
+              data: { allBots: input.allBots },
+            });
+            if (!input.allBots) {
+              const botIds = [...new Set(input.botIds)];
+              const bots = await tx.bot.findMany({
+                where: { ...owner, id: { in: botIds } },
+                select: { id: true },
+              });
+              if (bots.length !== botIds.length) throw new IsolationError();
+              const previous = await tx.botMailAccount.findMany({
+                where: { mailAccountId: existing.id },
+                select: { botId: true },
+              });
+              const removed = previous
+                .map((row) => row.botId)
+                .filter((botId) => !botIds.includes(botId));
+              if (removed.length > 0) {
+                await tx.botMailAccount.deleteMany({
+                  where: { mailAccountId: existing.id, botId: { in: removed } },
+                });
+              }
+              if (botIds.length > 0) {
+                await tx.botMailAccount.createMany({
+                  data: botIds.map((botId) => ({
+                    spaceId: context.actor.spaceId,
+                    userId: context.actor.userId,
+                    botId,
+                    mailAccountId: existing.id,
+                  })),
+                  skipDuplicates: true,
+                });
+              }
+            }
+            return tx.mailAccount.findFirst({
+              where: { id: existing.id },
+              include: {
+                secret: { select: { id: true, ciphertext: true } },
+                assignments: { select: { botId: true } },
+              },
+            });
+          })) as MailAccountRowWithSecret | null;
+          if (!updated) throw new IsolationError();
+          const flags = await readSecretFlags(ctx, updated.secret, context.signal);
+          return toMailAccountDto(updated, flags);
         }),
       },
 

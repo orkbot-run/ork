@@ -319,6 +319,14 @@ export interface ToolBatch {
   arguments: string;
 }
 
+/** In-process integration/account identity for multi-account disambiguation. Never exposed as a tool schema field. */
+export interface ConnectorAccountGroup {
+  integrationKey: string;
+  integrationLabel: string;
+  accountLabel: string;
+  sourceId?: string;
+}
+
 export interface ConnectorRoute {
   connectorId: string;
   toolName: string;
@@ -330,6 +338,10 @@ export interface ConnectorRoute {
   catalogGroup?: string;
   /** Per-source summary for lazy catalog search tools. Never exposed as a model schema field. */
   catalogSources?: ReadonlyArray<{ group: string; count: number; unavailable?: boolean }>;
+  /** Integration/account metadata for multi-account disambiguation. Never exposed as a model schema field. */
+  accountGroup?: ConnectorAccountGroup;
+  /** Multiple accounts exposed by a single tool wrapper (e.g. Mail MCP or lazy catalog search). */
+  accountGroups?: readonly ConnectorAccountGroup[];
 }
 
 export interface ConnectorCall {

@@ -18,6 +18,7 @@ import type { Tool as McpToolDefinition } from "@modelcontextprotocol/sdk/types.
 import { McpError } from "@modelcontextprotocol/sdk/types.js";
 import type {
   AdapterContext,
+  ConnectorAccountGroup,
   ConnectorCall,
   ConnectorEvent,
   ConnectorProvider,
@@ -283,9 +284,55 @@ export function mcpStdioOptionsFromEnv(
   };
 }
 
+function normalizeMcpEndpointKey(endpoint: string | null | undefined): string | null {
+  const trimmed = endpoint?.trim() ?? "";
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    const pathname = parsed.pathname.replace(/\/+$/, "");
+    return `${parsed.origin.toLowerCase()}${pathname}${parsed.search}`;
+  } catch {
+    return trimmed.replace(/\/+$/, "").toLowerCase();
+  }
+}
+
+function stripMcpAccountSuffix(name: string | null | undefined): string {
+  return (name ?? "")
+    .trim()
+    .replace(/\s+#\d+$/, "")
+    .replace(/\s+[—–-]\s+.+$/, "")
+    .replace(/\s+\([^)]*\)$/, "")
+    .trim();
+}
+
+function deriveMcpIntegrationLabel(
+  servers: readonly { name?: string | null; slug: string; endpoint: string | null }[],
+): string {
+  const bases = servers
+    .map((server) => stripMcpAccountSuffix(server.name))
+    .filter((base) => base.length > 0);
+  if (bases.length > 0) {
+    const first = bases[0]!;
+    if (bases.every((base) => base.toLowerCase() === first.toLowerCase())) return first;
+  }
+  const endpoint = servers.find((server) => server.endpoint)?.endpoint;
+  if (endpoint) {
+    try {
+      return new URL(endpoint).hostname;
+    } catch {
+      // Fall back to first server name below.
+    }
+  }
+  return servers[0]?.name?.trim() || servers[0]?.slug || "MCP";
+}
+
 /** Stand-in for an assigned server whose tools could not be listed, so the model can say
  * why instead of concluding the server is not assigned. Calling it returns the reason. */
-function unavailableTool(server: McpServer, reason: string): ConnectorTool {
+function unavailableTool(
+  server: McpServer,
+  reason: string,
+  accountGroup?: ConnectorAccountGroup,
+): ConnectorTool {
   const brief = reason.length > 400 ? `${reason.slice(0, 400)}...` : reason;
   return {
     name: `mcp__${server.slug}__unavailable`,
@@ -298,6 +345,7 @@ function unavailableTool(server: McpServer, reason: string): ConnectorTool {
       resourceRevision: server.revision,
       toolName: UNAVAILABLE_TOOL,
       catalogGroup: server.slug,
+      ...(accountGroup ? { accountGroup } : {}),
     },
   };
 }
@@ -483,10 +531,31 @@ export class McpConnector implements ConnectorProvider {
       }),
     ]);
     const assignments = [...assigned, ...shared.map(sharedAssignment)];
+    const siblingsByEndpoint = new Map<string, McpServer[]>();
+    for (const assignment of assignments) {
+      const endpointKey = normalizeMcpEndpointKey(assignment.server.endpoint);
+      if (!endpointKey) continue;
+      const list = siblingsByEndpoint.get(endpointKey) ?? [];
+      if (!list.some((existing) => existing.id === assignment.server.id)) {
+        list.push(assignment.server);
+      }
+      siblingsByEndpoint.set(endpointKey, list);
+    }
     const groups = await Promise.all(
       assignments.map(async (assignment): Promise<ConnectorTool[]> => {
         const startedAt = Date.now();
         const server = assignment.server;
+        const endpointKey = normalizeMcpEndpointKey(server.endpoint);
+        const siblingServers = endpointKey ? (siblingsByEndpoint.get(endpointKey) ?? []) : [];
+        const hasMultipleAccounts = siblingServers.length > 1;
+        const accountGroup: ConnectorAccountGroup | undefined = endpointKey
+          ? {
+              integrationKey: `mcp-endpoint:${endpointKey}`,
+              integrationLabel: deriveMcpIntegrationLabel(siblingServers),
+              accountLabel: server.name?.trim() || server.slug,
+              sourceId: server.slug,
+            }
+          : undefined;
         const key = this.sessionKey(server, context);
         const live = this.sessions.get(key)?.revision === server.revision;
         // A package still installing finishes in the background; this run goes on without it.
@@ -495,6 +564,7 @@ export class McpConnector implements ConnectorProvider {
             unavailableTool(
               server,
               "it is still installing its package; its tools will be available on a later turn",
+              accountGroup,
             ),
           ];
         // A server that just failed is not retried on every turn; a live session, a new
@@ -507,7 +577,7 @@ export class McpConnector implements ConnectorProvider {
           Date.now() < backoff.until &&
           !recoveredSince(server, backoff.since)
         )
-          return [unavailableTool(server, backoff.reason)];
+          return [unavailableTool(server, backoff.reason, accountGroup)];
         let entry: SessionEntry | undefined;
         // Past the deadline this run stops waiting for its own tools/list request only;
         // the session and other calls on it carry on.
@@ -537,22 +607,29 @@ export class McpConnector implements ConnectorProvider {
                 assignment.allowAllTools ||
                 (assignment.allowedTools as unknown[]).includes(tool.name),
             )
-            .map((tool) => ({
-              name: `mcp__${assignment.server.slug}__${tool.name}`,
-              description: tool.description ?? tool.name,
-              label: tool.title ?? tool.annotations?.title,
-              inputSchema: tool.inputSchema as Record<string, unknown>,
-              readOnly: tool.annotations?.readOnlyHint,
-              batch: composioToolBatch(tool.name),
-              outgoingDraft: outgoingDraftBindingForTool(tool.name),
-              route: {
-                connectorId: "mcp",
-                resourceId: assignment.serverId,
-                resourceRevision: assignment.server.revision,
-                toolName: tool.name,
-                catalogGroup: assignment.server.slug,
-              },
-            }));
+            .map((tool) => {
+              const rawDescription = tool.description ?? tool.name;
+              const description = hasMultipleAccounts
+                ? `[Account: ${assignment.server.name?.trim() || assignment.server.slug} (${assignment.server.slug})] ${rawDescription}`
+                : rawDescription;
+              return {
+                name: `mcp__${assignment.server.slug}__${tool.name}`,
+                description,
+                label: tool.title ?? tool.annotations?.title,
+                inputSchema: tool.inputSchema as Record<string, unknown>,
+                readOnly: tool.annotations?.readOnlyHint,
+                batch: composioToolBatch(tool.name),
+                outgoingDraft: outgoingDraftBindingForTool(tool.name),
+                route: {
+                  connectorId: "mcp",
+                  resourceId: assignment.serverId,
+                  resourceRevision: assignment.server.revision,
+                  toolName: tool.name,
+                  catalogGroup: assignment.server.slug,
+                  ...(accountGroup ? { accountGroup } : {}),
+                },
+              };
+            });
         } catch (error) {
           if (error instanceof McpDiscoveryTimeoutError) listing.abort(error);
           // Capture material before eviction so the audited reason stays redacted, the
@@ -609,7 +686,7 @@ export class McpConnector implements ConnectorProvider {
             startedAt,
             secrets,
           );
-          return [unavailableTool(assignment.server, reason)];
+          return [unavailableTool(assignment.server, reason, accountGroup)];
         }
       }),
     );

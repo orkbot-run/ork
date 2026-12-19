@@ -64,6 +64,7 @@ import {
   RunHistoryWriteError,
   readRunTimingFields,
   recordUsage,
+  runAsSystem,
   settleReleasedTakeoverCards,
   spaceHasModelAccess,
   teamChatRunFromOwner,
@@ -117,7 +118,7 @@ import {
   persistLivePluginConnections,
   selectRunConnections,
 } from "./connection-context.js";
-import { formatCurrentTimeInstruction, formatUserLanguageInstruction } from "./current-time.js";
+import { formatChatLanguageInstruction, formatCurrentTimeInstruction } from "./current-time.js";
 import { resolveDeploymentModel } from "./deployment-model.js";
 import type { ExecutorDeps } from "./executor-deps.js";
 import type { FleetRun } from "./fleet-tools.js";
@@ -2027,7 +2028,7 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
         const taskWithFiles = [taskText, attachedFilesPrompt, missingImagesInstruction]
           .filter(Boolean)
           .join("\n\n");
-        const [referencedSkills, replyContext, user] = await Promise.all([
+        const [referencedSkills, replyContext, user, spaceOrg] = await Promise.all([
           loadReferencedAgentSkills(
             deps.prisma,
             {
@@ -2045,6 +2046,16 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
                 where: { id: run.userId },
                 select: { timezone: true, locale: true },
               }),
+            )
+            .catch(() => undefined),
+          Promise.resolve()
+            .then(() =>
+              runAsSystem("load organization default chat language", () =>
+                deps.prisma.space.findUnique({
+                  where: { id: run.spaceId },
+                  select: { organization: { select: { defaultChatLanguage: true } } },
+                }),
+              ),
             )
             .catch(() => undefined),
         ]);
@@ -2110,7 +2121,10 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
           voiceCall && !callEndRun ? voiceCallInstruction(disabledBuiltinTools) : undefined,
           // Per-turn, not in the system prompt: the timestamp changes every call and would break the cacheable prefix.
           formatCurrentTimeInstruction(deps.now?.() ?? new Date(), user?.timezone),
-          formatUserLanguageInstruction(user?.locale),
+          formatChatLanguageInstruction({
+            organizationDefaultLanguage: spaceOrg?.organization?.defaultChatLanguage,
+            userLocale: user?.locale,
+          }),
           lateRoutineNote,
         ]
           .filter(Boolean)

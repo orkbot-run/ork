@@ -34,6 +34,8 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckIcon, CopyIcon, MailIcon, PlusIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import type { AgentAccess } from "../components/integrations/agent-access";
+import { AgentAccessControl } from "../components/integrations/agent-access";
 import { SettingsGroup, SettingsRow } from "../components/SettingsRows";
 import { useSpaceQueries } from "../lib/query";
 import { captureRpcContext } from "../lib/rpc";
@@ -200,6 +202,14 @@ export function MailSettingsPanel({
     ...queries.mail.mcp.info.queryOptions({ input: { scope } }),
     queryFn: () => rpc.mail.mcp.info({ scope }),
   });
+  const botsQuery = useQuery({
+    ...queries.bots.list.queryOptions(),
+    queryFn: () => rpc.bots.list(),
+  });
+  const bots = useMemo(
+    () => (Array.isArray(botsQuery.data) ? botsQuery.data.filter((bot) => !bot.archivedAt) : []),
+    [botsQuery.data],
+  );
 
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState<MailFormState>(emptyFormState);
@@ -395,6 +405,23 @@ export function MailSettingsPanel({
     }
   }
 
+  async function handleUpdateAccountAgents(account: MailAccount, next: AgentAccess) {
+    setError(null);
+    setBusyId(account.id);
+    try {
+      await rpc.mail.accounts.agents({
+        id: account.id,
+        allBots: next.allBots,
+        botIds: next.botIds,
+      });
+      await refreshAccounts();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t`Could not update bot access.`);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function handleConfirmRemove() {
     if (!removingAccount) return;
     setError(null);
@@ -519,6 +546,16 @@ export function MailSettingsPanel({
                   control={
                     readOnly ? undefined : (
                       <div className="flex flex-wrap items-center gap-2">
+                        <AgentAccessControl
+                          bots={bots}
+                          access={{
+                            allBots: account.allBots ?? true,
+                            botIds: account.botIds ?? [],
+                          }}
+                          alwaysShow
+                          disabled={isBusy}
+                          onChange={(next) => void handleUpdateAccountAgents(account, next)}
+                        />
                         <Button
                           variant="outline"
                           size="sm"

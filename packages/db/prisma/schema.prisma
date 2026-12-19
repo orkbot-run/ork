@@ -101,6 +101,7 @@ model User {
 
   meetingSessions MeetingSession[]
   mailAccounts    MailAccount[]
+  botMailAccounts BotMailAccount[]
   mailMcpTokens   MailMcpToken[]
 
   @@unique([email])
@@ -294,6 +295,7 @@ model Organization {
   name         String
   slug         String
   logo         String?
+  defaultChatLanguage String?
   createdAt    DateTime
   metadata     String?
   members      Member[]
@@ -547,6 +549,7 @@ model Space {
   meetingSessions MeetingSession[]
   meetingDailyUsage MeetingDailyUsage[]
   mailAccounts    MailAccount[]
+  botMailAccounts BotMailAccount[]
   mailMcpTokens   MailMcpToken[]
 
   @@unique([id, organizationId])
@@ -868,6 +871,7 @@ model Bot {
   runs              Run[]
   steeringMessages  SteeringMessage[]
   mcpServers        BotMcpServer[]
+  botMailAccounts   BotMailAccount[]
   agentImports      AgentImport[]
   groupMembers      ChatGroupMember[]
   botSecrets BotSecret[]
@@ -1963,6 +1967,8 @@ model MailAccount {
   secret        Secret    @relation(fields: [secretId], references: [id], onDelete: Cascade)
   enabled       Boolean   @default(true)
   isDefault     Boolean   @default(false)
+  allBots       Boolean   @default(true)
+  assignments   BotMailAccount[]
   lastCheckedAt DateTime?
   lastStatus    String    @default("unknown")
   lastError     String?
@@ -1972,6 +1978,25 @@ model MailAccount {
   @@index([spaceId, userId])
   @@index([spaceId, scope])
   @@map("mail_accounts")
+}
+
+model BotMailAccount {
+  id            String      @id @default(cuid())
+  spaceId       String
+  space         Space       @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  botId         String
+  bot           Bot         @relation(fields: [botId], references: [id], onDelete: Cascade)
+  mailAccountId String
+  mailAccount   MailAccount @relation(fields: [mailAccountId], references: [id], onDelete: Cascade)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([botId, mailAccountId])
+  @@index([spaceId, userId, botId])
+  @@index([mailAccountId])
+  @@map("bot_mail_accounts")
 }
 
 model MailMcpToken {

@@ -615,20 +615,99 @@ export function normalizeMcpEndpoint(endpoint: string | null | undefined): strin
   }
 }
 
+/** Find all standalone MCP server records matching a curated preset, oldest first. */
+export function findServersForCuratedPreset(
+  preset: CuratedRemoteMcpPreset,
+  servers: readonly McpServer[],
+): McpServer[] {
+  const normalizedTarget = normalizeMcpEndpoint(preset.endpoint);
+  const seen = new Set<string>();
+  const matches: McpServer[] = [];
+  for (const server of servers) {
+    if (server.installId || seen.has(server.id)) continue;
+    const sameEndpoint =
+      Boolean(server.endpoint) && normalizeMcpEndpoint(server.endpoint) === normalizedTarget;
+    if (sameEndpoint || server.slug === preset.slug) {
+      seen.add(server.id);
+      matches.push(server);
+    }
+  }
+  return matches.sort(
+    (a, b) => (a.createdAt ?? "").localeCompare(b.createdAt ?? "") || a.id.localeCompare(b.id),
+  );
+}
+
 /** Find an existing standalone MCP server record matching a curated preset. */
 export function findServerForCuratedPreset(
   preset: CuratedRemoteMcpPreset,
   servers: readonly McpServer[],
 ): McpServer | undefined {
-  const normalizedTarget = normalizeMcpEndpoint(preset.endpoint);
-  const byEndpoint = servers.find(
-    (server) =>
-      !server.installId &&
-      server.endpoint &&
-      normalizeMcpEndpoint(server.endpoint) === normalizedTarget,
-  );
-  if (byEndpoint) return byEndpoint;
-  return servers.find((server) => !server.installId && server.slug === preset.slug);
+  return findServersForCuratedPreset(preset, servers)[0];
+}
+
+function slugifyMcpSegment(raw: string): string {
+  return raw
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+}
+
+/** Choose a unique slug and display name for a new account added under a curated preset. */
+export function nextPresetAccountIdentity(
+  preset: CuratedRemoteMcpPreset,
+  allServers: readonly McpServer[],
+  customName?: string,
+): { slug: string; name: string } {
+  const existingSlugs = new Set(allServers.map((server) => server.slug));
+  const existingForPreset = findServersForCuratedPreset(preset, allServers);
+  const usedNames = new Set(existingForPreset.map((server) => server.name.trim().toLowerCase()));
+  const trimmedCustom = customName?.trim() ?? "";
+
+  let name = trimmedCustom;
+  if (!name) {
+    if (existingForPreset.length === 0) {
+      name = preset.name;
+    } else {
+      let index = 2;
+      while (usedNames.has(`${preset.name} #${index}`.toLowerCase())) {
+        index += 1;
+      }
+      name = `${preset.name} #${index}`;
+    }
+  }
+
+  let candidate: string;
+  if (existingForPreset.length === 0 && !existingSlugs.has(preset.slug)) {
+    candidate = preset.slug;
+  } else {
+    const customSlug = trimmedCustom ? slugifyMcpSegment(trimmedCustom) : "";
+    if (customSlug) {
+      candidate =
+        customSlug === preset.slug || customSlug.startsWith(`${preset.slug}-`)
+          ? customSlug
+          : `${preset.slug}-${customSlug}`;
+    } else {
+      let index = Math.max(2, existingForPreset.length + 1);
+      while (existingSlugs.has(`${preset.slug}-${index}`)) {
+        index += 1;
+      }
+      candidate = `${preset.slug}-${index}`;
+    }
+  }
+
+  const baseSlug = candidate.slice(0, 56).replace(/-+$/g, "") || preset.slug;
+  let uniqueSlug = baseSlug;
+  let suffix = 2;
+  while (existingSlugs.has(uniqueSlug)) {
+    const ending = `-${suffix}`;
+    uniqueSlug = `${baseSlug.slice(0, 64 - ending.length).replace(/-+$/g, "")}${ending}`;
+    suffix += 1;
+  }
+
+  return { slug: uniqueSlug, name };
 }
 
 /** Find a curated remote MCP preset matching a standalone MCP server record. */

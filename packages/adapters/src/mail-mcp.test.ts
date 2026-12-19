@@ -437,9 +437,16 @@ describe("mail-mcp & mail-client", () => {
     const listedEvents = await runTool("mail_list_accounts");
     expect(findManyCalls[0]).toMatchObject({
       where: {
-        spaceId: "space-1",
-        scope: "organization",
-        enabled: true,
+        AND: [
+          {
+            spaceId: "space-1",
+            scope: "organization",
+            enabled: true,
+          },
+          {
+            OR: [{ allBots: true }, { assignments: { some: { botId: "bot-1" } } }],
+          },
+        ],
       },
     });
     expect(listedEvents).toEqual([
@@ -473,5 +480,84 @@ describe("mail-mcp & mail-client", () => {
       spaceId: "space-1",
     });
     expect(listFolders).toHaveBeenCalledTimes(1);
+  });
+
+  it("populates accountGroups metadata and enforces per-bot access filter on discovery and execute", async () => {
+    const accounts = [
+      makeAccount({ id: "acc-1", label: "Work", email: "work@company.test", isDefault: true }),
+      makeAccount({ id: "acc-2", label: "Support", email: "support@company.test" }),
+    ];
+    const findManyCalls: Array<Record<string, unknown>> = [];
+    const prisma = {
+      mailAccount: {
+        findMany: vi.fn(async (args: Record<string, unknown>) => {
+          findManyCalls.push(args);
+          return accounts;
+        }),
+      },
+      secret: {
+        findFirst: vi.fn(async () => null),
+      },
+    } as never;
+    const connector = new MailMcpConnector(prisma, { load: vi.fn() } as unknown as SecretStore, {
+      mailOperations: {
+        listFolders: vi.fn(),
+        searchEmails: vi.fn(),
+        getEmail: vi.fn(),
+        markEmail: vi.fn(),
+        moveEmail: vi.fn(),
+        deleteEmail: vi.fn(),
+        saveDraft: vi.fn(),
+        sendEmail: vi.fn(),
+        testConnection: vi.fn(),
+      },
+    });
+
+    const tools = await connector.discoverTools({ ...CONTEXT, botId: "bot-sales" });
+    expect(findManyCalls[0]).toMatchObject({
+      where: {
+        AND: [
+          expect.objectContaining({ spaceId: "space-1", enabled: true }),
+          { OR: [{ allBots: true }, { assignments: { some: { botId: "bot-sales" } } }] },
+        ],
+      },
+    });
+    const sendTool = tools.find((item) => item.name === "mail_send_email")!;
+    expect(sendTool.description).toContain("Multiple mail accounts are available");
+    expect(sendTool.route?.accountGroups).toEqual([
+      {
+        integrationKey: "mail",
+        integrationLabel: "Email",
+        accountLabel: "Work <work@company.test>",
+        sourceId: "work@company.test",
+      },
+      {
+        integrationKey: "mail",
+        integrationLabel: "Email",
+        accountLabel: "Support <support@company.test>",
+        sourceId: "support@company.test",
+      },
+    ]);
+
+    const events: ConnectorEvent[] = [];
+    for await (const event of connector.execute(
+      {
+        tool: "mail_list_accounts",
+        args: {},
+        executionId: "exec-filter",
+        route: { connectorId: "mail-mcp", toolName: "mail_list_accounts" },
+      },
+      { ...CONTEXT, botId: "bot-sales" },
+    )) {
+      events.push(event);
+    }
+    expect(findManyCalls[1]).toMatchObject({
+      where: {
+        AND: [
+          expect.objectContaining({ spaceId: "space-1", enabled: true }),
+          { OR: [{ allBots: true }, { assignments: { some: { botId: "bot-sales" } } }] },
+        ],
+      },
+    });
   });
 });

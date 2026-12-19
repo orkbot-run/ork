@@ -1279,3 +1279,184 @@ it("splits personal and organization Email cards in shared workspaces and lets m
   await act(async () => orgManageBtn!.click());
   expect(onOpenOrgMail).toHaveBeenCalledTimes(1);
 });
+
+it("supports multiple accounts per curated MCP preset with renaming, independent bot access, and removal", async () => {
+  const bots = [
+    { id: "bot-1", name: "Researcher", color: "#000000", archivedAt: null },
+    { id: "bot-2", name: "Ops", color: "#111111", archivedAt: null },
+  ];
+  const notion1 = {
+    id: "srv-notion-1",
+    name: "Notion — Personal",
+    slug: "notion",
+    transport: "streamable_http",
+    endpoint: "https://mcp.notion.com/mcp",
+    installId: null,
+    allBots: false,
+    availability: "space",
+    enabled: true,
+    oauthStatus: "connected",
+    hasSecret: true,
+    hasArgs: false,
+    headerKeys: [],
+    envKeys: [],
+    fileKeys: [],
+    verbatimResults: false,
+    health: { status: "ok", message: null, toolCount: 2, checkedAt: "2026-01-01" },
+    createdAt: "2026-01-01T00:00:00Z",
+    updatedAt: "2026-01-01T00:00:00Z",
+  };
+  let servers = [notion1];
+  let assignments = [
+    { id: "a-1", botId: "bot-1", serverId: "srv-notion-1", allowAllTools: true, allowedTools: [] },
+  ];
+  const original = state.call.getMockImplementation()!;
+  state.call.mockImplementation(async (path: string, input: unknown) => {
+    if (path === "bots/list") return bots;
+    if (path === "mcp/servers/list") return servers;
+    if (path === "mcp/assignments/all") return assignments;
+    if (path === "mcp/servers/tools") return [];
+    if (path === "mcp/servers/create") {
+      const payload = input as { slug: string; name: string; endpoint: string };
+      const created = {
+        ...notion1,
+        id: "srv-notion-2",
+        slug: payload.slug,
+        name: payload.name,
+        endpoint: payload.endpoint,
+        allBots: true,
+        oauthStatus: "none",
+        hasSecret: false,
+        createdAt: "2026-01-02T00:00:00Z",
+      };
+      servers = [...servers, created];
+      return created;
+    }
+    if (path === "mcp/servers/update") {
+      const payload = input as { id: string; name?: string };
+      servers = servers.map((row) =>
+        row.id === payload.id && payload.name ? { ...row, name: payload.name } : row,
+      );
+      return servers.find((row) => row.id === payload.id);
+    }
+    if (path === "mcp/servers/agents") {
+      const payload = input as { id: string; allBots: boolean; botIds: string[] };
+      servers = servers.map((row) =>
+        row.id === payload.id ? { ...row, allBots: payload.allBots } : row,
+      );
+      if (!payload.allBots) {
+        assignments = [
+          ...assignments.filter((row) => row.serverId !== payload.id),
+          ...payload.botIds.map((botId, idx) => ({
+            id: `a-${payload.id}-${idx}`,
+            botId,
+            serverId: payload.id,
+            allowAllTools: true,
+            allowedTools: [],
+          })),
+        ];
+      }
+      return {
+        server: servers.find((row) => row.id === payload.id),
+        assignments: assignments.filter((row) => row.serverId === payload.id),
+      };
+    }
+    if (path === "mcp/servers/remove") {
+      const payload = input as { id: string };
+      servers = servers.filter((row) => row.id !== payload.id);
+      assignments = assignments.filter((row) => row.serverId !== payload.id);
+      return { ok: true };
+    }
+    return original(path, input);
+  });
+
+  await render();
+  const card = container.querySelector('[data-testid="curated-mcp-card-notion"]')!;
+  const addAccountBtn = [...card.querySelectorAll("button")].find(
+    (node) => node.textContent === "Add account",
+  );
+  expect(addAccountBtn).toBeDefined();
+  await act(async () => addAccountBtn!.click());
+
+  const addForm = container.querySelector<HTMLFormElement>('[data-testid="mcp-add-account-form"]');
+  expect(addForm).not.toBeNull();
+  const nameInput = addForm!.querySelector<HTMLInputElement>('input[aria-label="Account name"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+      nameInput,
+      "Notion — Work",
+    );
+    nameInput.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const submitBtn = [...addForm!.querySelectorAll("button")].find(
+    (node) => node.textContent === "Connect account",
+  )!;
+  await act(async () => submitBtn.click());
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(state.call).toHaveBeenCalledWith(
+    "mcp/servers/create",
+    expect.objectContaining({
+      slug: "notion-work",
+      name: "Notion — Work",
+      endpoint: "https://mcp.notion.com/mcp",
+    }),
+  );
+  expect(state.connectMcpOauth).toHaveBeenCalledWith("srv-notion-2");
+
+  await vi.waitFor(() => {
+    expect(container.querySelector('[data-testid="mcp-account-srv-notion-1"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="mcp-account-srv-notion-2"]')).not.toBeNull();
+  });
+
+  // Rename second account losslessly via name-only update.
+  const acc2 = container.querySelector('[data-testid="mcp-account-srv-notion-2"]')!;
+  const acc2NameInput = acc2.querySelector<HTMLInputElement>('input[aria-label="Account name"]')!;
+  await act(async () => {
+    acc2NameInput.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+      acc2NameInput,
+      "Notion — Team",
+    );
+    acc2NameInput.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => {
+    acc2NameInput.blur();
+  });
+  await vi.waitFor(() =>
+    expect(state.call).toHaveBeenCalledWith("mcp/servers/update", {
+      id: "srv-notion-2",
+      name: "Notion — Team",
+    }),
+  );
+
+  // Toggle bot access independently on account 2 without touching account 1.
+  const opsCheckbox = [...acc2.querySelectorAll('[role="menuitemcheckbox"]')].find((node) =>
+    node.textContent?.includes("Ops"),
+  ) as HTMLButtonElement | undefined;
+  expect(opsCheckbox).toBeDefined();
+  await act(async () => opsCheckbox!.click());
+  await vi.waitFor(() =>
+    expect(state.call).toHaveBeenCalledWith("mcp/servers/agents", {
+      id: "srv-notion-2",
+      allBots: false,
+      botIds: ["bot-1"],
+    }),
+  );
+
+  // Remove account 2 while keeping account 1 and remaining on the detail view.
+  const removeBtn = [...acc2.querySelectorAll("button")].find(
+    (node) => node.textContent === "Remove",
+  )!;
+  await act(async () => removeBtn.click());
+  const confirmBtn = [...acc2.querySelectorAll("button")].find(
+    (node) => node.textContent === "Confirm removal",
+  )!;
+  await act(async () => confirmBtn.click());
+  await vi.waitFor(() => {
+    expect(container.querySelector('[data-testid="mcp-account-srv-notion-2"]')).toBeNull();
+    expect(container.querySelector('[data-testid="mcp-detail"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="mcp-account-srv-notion-1"]')).not.toBeNull();
+  });
+});

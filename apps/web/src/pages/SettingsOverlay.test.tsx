@@ -17,6 +17,7 @@ vi.mock("@lingui/react/macro", () => ({
       strings.reduce((text, part, index) => `${text}${values[index - 1] ?? ""}${part}`),
     i18n: { locale: "en" },
   }),
+  Trans: ({ children }: { children: ReactNode }) => children,
 }));
 
 vi.mock("@orkbot/ui-web", () => ({
@@ -37,6 +38,12 @@ vi.mock("@orkbot/ui-web", () => ({
     "children"
   >) => <div {...props}>{children}</div>,
   DialogTitle: ({ children }: { children?: ReactNode }) => <h2>{children}</h2>,
+  NativeSelect: ({ children, ...props }: React.ComponentProps<"select">) => (
+    <select {...props}>{children}</select>
+  ),
+  NativeSelectOption: ({ children, ...props }: React.ComponentProps<"option">) => (
+    <option {...props}>{children}</option>
+  ),
 }));
 
 vi.mock("./UsageSettingsPanel", () => ({ UsageSettingsPanel: () => null }));
@@ -46,16 +53,44 @@ vi.mock("./AccountSettingsOverlay", () => ({
   GeneralSettingsPanels: () => null,
   UpdatesSettingsPanel: () => null,
 }));
-const { memoryConfigs, memoryConfigChange, providerConfig, updaterStatus, policyState } =
-  vi.hoisted(() => ({
-    memoryConfigs: [] as unknown[],
-    memoryConfigChange: { current: (_config: unknown) => {} },
-    providerConfig: vi.fn(async (_spaceId: string): Promise<unknown> => null),
-    updaterStatus: vi.fn(async (): Promise<unknown> => ({ installKind: "compose" })),
-    policyState: { managed: false },
-  }));
+const {
+  memoryConfigs,
+  memoryConfigChange,
+  providerConfig,
+  updaterStatus,
+  policyState,
+  orgGeneralState,
+  updateGeneralSettings,
+} = vi.hoisted(() => ({
+  memoryConfigs: [] as unknown[],
+  memoryConfigChange: { current: (_config: unknown) => {} },
+  providerConfig: vi.fn(async (_spaceId: string): Promise<unknown> => null),
+  updaterStatus: vi.fn(async (): Promise<unknown> => ({ installKind: "compose" })),
+  policyState: { managed: false },
+  orgGeneralState: {
+    organizationId: "org-1",
+    name: "Acme",
+    defaultChatLanguage: null as string | null,
+    canManage: true,
+  },
+  updateGeneralSettings: vi.fn(
+    async (input: { organizationId?: string; defaultChatLanguage: string | null }) => {
+      orgGeneralState.defaultChatLanguage = input.defaultChatLanguage;
+      return {
+        organizationId: input.organizationId ?? orgGeneralState.organizationId,
+        defaultChatLanguage: input.defaultChatLanguage,
+      };
+    },
+  ),
+}));
 vi.mock("../lib/rpc", () => ({
-  rpc: { updater: { status: updaterStatus } },
+  rpc: {
+    updater: { status: updaterStatus },
+    organizations: {
+      generalSettings: async () => ({ ...orgGeneralState }),
+      updateGeneralSettings,
+    },
+  },
   createSpaceRpc: () => ({
     audit: {
       events: async () => {
@@ -63,6 +98,10 @@ vi.mock("../lib/rpc", () => ({
       },
     },
     memory: { providerConfig: () => providerConfig("") },
+    organizations: {
+      generalSettings: async () => ({ ...orgGeneralState }),
+      updateGeneralSettings,
+    },
     models: {
       workspacePolicy: async () => ({
         canManage: false,
@@ -79,6 +118,10 @@ vi.mock("../lib/rpc", () => ({
       },
     },
     memory: { providerConfig: () => providerConfig(spaceId) },
+    organizations: {
+      generalSettings: async () => ({ ...orgGeneralState }),
+      updateGeneralSettings,
+    },
     models: {
       workspacePolicy: async () => ({
         canManage: false,
@@ -237,6 +280,7 @@ it("separates organization and personal settings in a managed workspace", async 
     );
     await act(async () => modelsButton?.click());
     expect(onSectionChange).toHaveBeenCalledWith("organization-models");
+    expect(container.querySelector('[data-testid="organization-general-settings"]')).not.toBeNull();
   } finally {
     policyState.managed = false;
     await cleanup();
@@ -527,6 +571,57 @@ it("wires organization-mail in managed organization view and mail in personal vi
     expect(mailPanels.at(-1)).toEqual({ scope: "personal", readOnly: false });
   } finally {
     policyState.managed = false;
+    await cleanup();
+  }
+});
+
+it("renders and saves default chat language in managed organization settings and shows read-only for members", async () => {
+  policyState.managed = true;
+  orgGeneralState.defaultChatLanguage = "en";
+  orgGeneralState.canManage = true;
+  updateGeneralSettings.mockClear();
+
+  const { container, rerender, cleanup } = await render({
+    section: "organization",
+    onSectionChange: () => undefined,
+  });
+  try {
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector('[data-testid="organization-general-settings"] select'),
+      ).not.toBeNull(),
+    );
+    const select = container.querySelector<HTMLSelectElement>(
+      '[data-testid="organization-general-settings"] select',
+    )!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(
+        select,
+        "pl",
+      );
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await vi.waitFor(() =>
+      expect(updateGeneralSettings).toHaveBeenCalledWith({
+        organizationId: "org-1",
+        defaultChatLanguage: "pl",
+      }),
+    );
+
+    orgGeneralState.canManage = false;
+    orgGeneralState.defaultChatLanguage = "pl";
+    await rerender({ section: "general", onSectionChange: () => undefined });
+    await rerender({ section: "organization", onSectionChange: () => undefined });
+    await vi.waitFor(() => {
+      const text =
+        container.querySelector('[data-testid="organization-general-settings"]')?.textContent ?? "";
+      expect(text).toContain("Polski");
+      expect(text).toContain("Only organization admins can change these settings.");
+    });
+  } finally {
+    policyState.managed = false;
+    orgGeneralState.defaultChatLanguage = null;
+    orgGeneralState.canManage = true;
     await cleanup();
   }
 });

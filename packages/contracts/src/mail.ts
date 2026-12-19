@@ -104,6 +104,8 @@ export const MailAccountSchema = z.object({
   hasRelayApiKey: z.boolean(),
   enabled: z.boolean(),
   isDefault: z.boolean(),
+  allBots: z.boolean().default(true),
+  botIds: z.array(Id).default([]),
   lastCheckedAt: IsoDate.nullable(),
   lastStatus: MailAccountStatusSchema,
   lastError: z.string().nullable(),

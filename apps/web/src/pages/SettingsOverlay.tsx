@@ -13,6 +13,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApprovalRulesSettings } from "../components/ApprovalRulesSettings";
 import { AuditLog } from "../components/AuditLog";
 import { computersAreUnavailable } from "../components/ComputersUnavailableHint";
+import { OrganizationGeneralSettingsGroup } from "../components/OrganizationGeneralSettingsGroup";
 import { SETTINGS_CONTENT_WIDTH, SettingsGroup, SettingsRow } from "../components/SettingsRows";
 import { VaultSettings } from "../components/VaultSettings";
 
@@ -545,49 +546,52 @@ export function SettingsOverlay({
                         >{t`Retry`}</Button>
                       </div>
                     ) : modelPolicy.data?.managed ? (
-                      <div className="grid gap-4">
-                        <p className="text-sm text-muted-foreground">{t`Manage your organization, servers and people in Ork Accounts.`}</p>
-                        <Button
-                          variant="outline"
-                          className="w-fit"
-                          disabled={!accountsUrl}
-                          onClick={() => {
-                            if (accountsUrl)
-                              window.open(accountsUrl, "_blank", "noopener,noreferrer");
-                          }}
-                        >{t`Open Ork Accounts`}</Button>
-                        {onOpenIntegrations ? (
+                      <div className="grid gap-6">
+                        <OrganizationGeneralSettingsGroup onBusyChange={setVoiceBusy} />
+                        <div className="grid gap-4">
+                          <p className="text-sm text-muted-foreground">{t`Manage your organization, servers and people in Ork Accounts.`}</p>
                           <Button
                             variant="outline"
                             className="w-fit"
-                            onClick={onOpenIntegrations}
-                          >{t`Connect apps`}</Button>
-                        ) : null}
-                        <Button
-                          variant="outline"
-                          className="w-fit"
-                          disabled={!integrationsUrl}
-                          onClick={() => {
-                            if (integrationsUrl)
-                              window.open(integrationsUrl, "_blank", "noopener,noreferrer");
-                          }}
-                        >{t`Organization integrations`}</Button>
-                        <p className="text-sm text-muted-foreground">{t`Organization administrators manage integrations in Ork Accounts.`}</p>
-                        <Button
-                          variant="outline"
-                          className="w-fit"
-                          onClick={() => onSectionChange("organization-workspaces")}
-                        >{t`Workspaces`}</Button>
-                        <Button
-                          variant="outline"
-                          className="w-fit"
-                          onClick={() => onSectionChange("organization-models")}
-                        >{t`Organization models`}</Button>
-                        <Button
-                          variant="outline"
-                          className="w-fit"
-                          onClick={() => onSectionChange("organization-mail")}
-                        >{t`Organization email`}</Button>
+                            disabled={!accountsUrl}
+                            onClick={() => {
+                              if (accountsUrl)
+                                window.open(accountsUrl, "_blank", "noopener,noreferrer");
+                            }}
+                          >{t`Open Ork Accounts`}</Button>
+                          {onOpenIntegrations ? (
+                            <Button
+                              variant="outline"
+                              className="w-fit"
+                              onClick={onOpenIntegrations}
+                            >{t`Connect apps`}</Button>
+                          ) : null}
+                          <Button
+                            variant="outline"
+                            className="w-fit"
+                            disabled={!integrationsUrl}
+                            onClick={() => {
+                              if (integrationsUrl)
+                                window.open(integrationsUrl, "_blank", "noopener,noreferrer");
+                            }}
+                          >{t`Organization integrations`}</Button>
+                          <p className="text-sm text-muted-foreground">{t`Organization administrators manage integrations in Ork Accounts.`}</p>
+                          <Button
+                            variant="outline"
+                            className="w-fit"
+                            onClick={() => onSectionChange("organization-workspaces")}
+                          >{t`Workspaces`}</Button>
+                          <Button
+                            variant="outline"
+                            className="w-fit"
+                            onClick={() => onSectionChange("organization-models")}
+                          >{t`Organization models`}</Button>
+                          <Button
+                            variant="outline"
+                            className="w-fit"
+                            onClick={() => onSectionChange("organization-mail")}
+                          >{t`Organization email`}</Button>
+                        </div>
                       </div>
                     ) : (
                       <OrganizationSettingsPanel

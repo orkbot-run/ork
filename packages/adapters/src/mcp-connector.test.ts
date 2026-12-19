@@ -3876,4 +3876,158 @@ describe("MCP call failure session retention", () => {
     });
     await connector.close();
   });
+
+  it("labels multiple servers sharing an endpoint, enforces per-bot isolation, and keeps accountGroups in lazy catalog mode", async () => {
+    const notionPersonal = {
+      ...SERVER,
+      id: "srv-notion-personal",
+      slug: "notion-personal",
+      name: "Notion — Personal",
+      endpoint: "https://mcp.notion.com/mcp",
+    };
+    const notionWork = {
+      ...SERVER,
+      id: "srv-notion-work",
+      slug: "notion-work",
+      name: "Notion — Work",
+      endpoint: "HTTPS://MCP.NOTION.COM/mcp/",
+    };
+    let toolCount = 1;
+    const fakeNetwork = {
+      ...TEST_NETWORK,
+      fetch: async (_url: unknown, init?: RequestInit) => {
+        const rawBody = init?.body;
+        const text =
+          typeof rawBody === "string"
+            ? rawBody
+            : rawBody instanceof Uint8Array
+              ? new TextDecoder().decode(rawBody)
+              : rawBody instanceof ArrayBuffer
+                ? new TextDecoder().decode(new Uint8Array(rawBody))
+                : "{}";
+        const body = JSON.parse(text) as { id?: number; method?: string };
+        const result =
+          body.method === "initialize"
+            ? {
+                protocolVersion: "2025-03-26",
+                capabilities: { tools: {} },
+                serverInfo: { name: "notion", version: "1.0.0" },
+              }
+            : body.method === "notifications/initialized"
+              ? undefined
+              : {
+                  tools: Array.from({ length: toolCount }, (_, index) => ({
+                    name: `tool_${index}`,
+                    description: `Tool ${index}`,
+                    inputSchema: { type: "object", properties: {} },
+                  })),
+                };
+        if (result === undefined) return new Response(null, { status: 202 });
+        return new Response(JSON.stringify({ jsonrpc: "2.0", id: body.id, result }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      },
+    };
+    const assignmentRows = [
+      {
+        botId: "bot-a",
+        serverId: notionPersonal.id,
+        server: notionPersonal,
+        allowAllTools: true,
+        allowedTools: [],
+      },
+      {
+        botId: "bot-b",
+        serverId: notionPersonal.id,
+        server: notionPersonal,
+        allowAllTools: true,
+        allowedTools: [],
+      },
+      {
+        botId: "bot-b",
+        serverId: notionWork.id,
+        server: notionWork,
+        allowAllTools: true,
+        allowedTools: [],
+      },
+    ];
+    const connector = new McpConnector(
+      {
+        mcpServer: NO_SHARED_SERVERS,
+        botMcpServer: {
+          findMany: async ({ where }: { where: { botId: string } }) =>
+            assignmentRows.filter((row) => row.botId === where.botId),
+        },
+      } as never,
+      { load: async () => JSON.stringify({}) } as never,
+      { network: fakeNetwork },
+    );
+
+    const botATools = await connector.discoverTools({
+      spaceId: "w1",
+      userId: "u1",
+      botId: "bot-a",
+      signal: new AbortController().signal,
+    } as never);
+    expect(botATools).toHaveLength(1);
+    expect(botATools[0]!.description).toBe("Tool 0");
+    expect(botATools[0]!.route?.accountGroup).toEqual({
+      integrationKey: "mcp-endpoint:https://mcp.notion.com/mcp",
+      integrationLabel: "Notion",
+      accountLabel: "Notion — Personal",
+      sourceId: "notion-personal",
+    });
+
+    const botBTools = await connector.discoverTools({
+      spaceId: "w1",
+      userId: "u1",
+      botId: "bot-b",
+      signal: new AbortController().signal,
+    } as never);
+    expect(botBTools).toHaveLength(2);
+    expect(botBTools.map((tool) => tool.description)).toEqual([
+      "[Account: Notion — Personal (notion-personal)] Tool 0",
+      "[Account: Notion — Work (notion-work)] Tool 0",
+    ]);
+    expect(botBTools[0]!.route?.accountGroup?.integrationKey).toBe(
+      botBTools[1]!.route?.accountGroup?.integrationKey,
+    );
+
+    // Exceed DIRECT_TOOL_LIMIT to trigger lazy catalog wrappers and verify accountGroups survive.
+    toolCount = 12;
+    const lazyConnector = new McpConnector(
+      {
+        mcpServer: NO_SHARED_SERVERS,
+        botMcpServer: {
+          findMany: async () => assignmentRows.filter((row) => row.botId === "bot-b"),
+        },
+      } as never,
+      { load: async () => JSON.stringify({}) } as never,
+      { network: fakeNetwork },
+    );
+    const lazyTools = await lazyConnector.discoverTools({
+      spaceId: "w1",
+      userId: "u1",
+      botId: "bot-b",
+      signal: new AbortController().signal,
+    } as never);
+    const searchTool = lazyTools.find((tool) => tool.name.endsWith("_search_tools"))!;
+    expect(searchTool.route?.accountGroups).toEqual([
+      {
+        integrationKey: "mcp-endpoint:https://mcp.notion.com/mcp",
+        integrationLabel: "Notion",
+        accountLabel: "Notion — Personal",
+        sourceId: "notion-personal",
+      },
+      {
+        integrationKey: "mcp-endpoint:https://mcp.notion.com/mcp",
+        integrationLabel: "Notion",
+        accountLabel: "Notion — Work",
+        sourceId: "notion-work",
+      },
+    ]);
+    await connector.close();
+    await lazyConnector.close();
+  });
 });

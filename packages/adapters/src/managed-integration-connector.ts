@@ -22,7 +22,14 @@ const toolSchema = z.object({
   readOnly: z.boolean(),
 });
 const catalogSchema = z
-  .array(z.object({ connectionId: z.string().uuid(), tools: z.array(toolSchema).max(100) }))
+  .array(
+    z.object({
+      connectionId: z.string().uuid(),
+      provider: z.string().max(64).optional(),
+      accountLabel: z.string().max(200).optional(),
+      tools: z.array(toolSchema).max(100),
+    }),
+  )
   .max(100);
 const id = "managed-integration";
 
@@ -59,6 +66,7 @@ export class ManagedIntegrationConnector implements ConnectorProvider {
         where: { spaceId: context.spaceId },
       });
       if (binding?.state !== "ready" || binding.validUntil.getTime() <= Date.now()) return null;
+      const isShared = binding.organizationType === "shared";
       const [membership, bot] = await Promise.all([
         this.prisma.centralWorkspaceAccess.findUnique({
           where: { workspaceId_userId: { workspaceId: binding.id, userId: context.userId } },
@@ -67,7 +75,7 @@ export class ManagedIntegrationConnector implements ConnectorProvider {
           where: {
             id: context.botId,
             spaceId: context.spaceId,
-            userId: context.userId,
+            ...(isShared ? {} : { userId: context.userId }),
             archivedAt: null,
           },
         }),
@@ -121,15 +129,53 @@ export class ManagedIntegrationConnector implements ConnectorProvider {
 
   async discoverTools(context: AdapterContext): Promise<ConnectorTool[]> {
     const { connections } = await this.catalog(context);
-    return connections.flatMap((connection) =>
-      connection.tools.map((tool) => ({
+    const providerKeys = connections.map(
+      (connection) =>
+        connection.provider?.trim().toLowerCase() ||
+        (connection.tools.length > 0 && connection.tools.every((t) => t.name.startsWith("gmail_"))
+          ? "gmail"
+          : "managed"),
+    );
+    const countsByProvider = new Map<string, number>();
+    for (const providerKey of providerKeys) {
+      countsByProvider.set(providerKey, (countsByProvider.get(providerKey) ?? 0) + 1);
+    }
+    const seenByProvider = new Map<string, number>();
+    return connections.flatMap((connection, index) => {
+      const providerKey = providerKeys[index]!;
+      const providerCount = countsByProvider.get(providerKey) ?? 1;
+      const providerIndex = (seenByProvider.get(providerKey) ?? 0) + 1;
+      seenByProvider.set(providerKey, providerIndex);
+      const integrationLabel =
+        providerKey === "gmail" ? "Gmail" : providerKey === "managed" ? "Integration" : providerKey;
+      const shortId = connection.connectionId.slice(0, 8);
+      const explicitLabel = connection.accountLabel?.trim();
+      const accountLabel =
+        explicitLabel ||
+        (providerCount > 1
+          ? `${integrationLabel} #${providerIndex} (${shortId})`
+          : integrationLabel);
+      const accountGroup = {
+        integrationKey: `managed:${providerKey}`,
+        integrationLabel,
+        accountLabel,
+        sourceId: connection.connectionId,
+      };
+      return connection.tools.map((tool) => ({
         name: this.toolName(connection.connectionId, tool.name),
-        description: `${tool.description} (connection ${connection.connectionId.slice(0, 8)})`,
+        description: explicitLabel
+          ? `[Account: ${explicitLabel}] ${tool.description} (connection ${shortId})`
+          : `${tool.description} (connection ${shortId})`,
         inputSchema: tool.inputSchema,
         readOnly: tool.readOnly,
-        route: { connectorId: id, resourceId: connection.connectionId, toolName: tool.name },
-      })),
-    );
+        route: {
+          connectorId: id,
+          resourceId: connection.connectionId,
+          toolName: tool.name,
+          accountGroup,
+        },
+      }));
+    });
   }
 
   async *execute(call: ConnectorCall, context: AdapterContext): AsyncIterable<ConnectorEvent> {

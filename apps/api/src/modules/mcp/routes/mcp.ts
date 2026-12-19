@@ -516,6 +516,22 @@ export function mcpRoutes(ctx: RouterContext) {
         }),
         update: authed.mcp.servers.update.handler(async ({ context, input }) => {
           requireWorkspaceAdmin(context.actor);
+          if ("name" in input) {
+            const updated = await deps.prisma.$transaction(async (tx) => {
+              const existing = await tx.mcpServer.findFirst({
+                where: { id: input.id, ...availableInSpace(context.actor) },
+                select: { id: true },
+              });
+              if (!existing) throw new IsolationError();
+              return tx.mcpServer.update({
+                where: { id: existing.id },
+                data: { name: input.name.trim() },
+                include: { availableIn: AVAILABILITY_SELECT },
+              });
+            });
+            const oauth = await mcpOAuth.summaryFor(updated, context.actor);
+            return mcpServerDto(updated, oauth);
+          }
           for (let attempt = 0; attempt < 5; attempt++) {
             const { existing, existingSecret } = await deps.prisma.$transaction(async (tx) => {
               const existing = await tx.mcpServer.findFirst({

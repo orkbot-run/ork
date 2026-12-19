@@ -24,10 +24,16 @@ msgstr " (nieprzeczytane)"
 msgid "— = not reported"
 msgstr "— = brak danych"
 
+#. placeholder {0}: accounts.length
 #. placeholder {0}: personalMailAccounts.length
 #: src/pages/PluginsOverlay.tsx
 msgid "{0, plural, one {# account configured} other {# accounts configured}}"
 msgstr "{0, plural, one {# skonfigurowane konto} few {# skonfigurowane konta} many {# skonfigurowanych kont} other {# skonfigurowanego konta}}"
+
+#. placeholder {0}: connectedAccounts.length
+#: src/pages/PluginsOverlay.tsx
+msgid "{0, plural, one {# account connected} other {# accounts connected}}"
+msgstr "{0, plural, one {# połączone konto} few {# połączone konta} many {# połączonych kont} other {# połączonego konta}}"
 
 #. placeholder {0}: pinned.length
 #: src/pages/model-settings/space-bots-model.tsx
@@ -524,6 +530,10 @@ msgstr "Etykieta konta"
 #: src/components/SidebarFooter.tsx
 msgid "Account menu for {name}"
 msgstr "Menu konta {name}"
+
+#: src/pages/PluginsOverlay.tsx
+msgid "Account name"
+msgstr "Nazwa konta"
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Accounts"
@@ -1205,6 +1215,10 @@ msgstr "Automatycznie"
 msgid "Automated senders"
 msgstr "Automatyczni nadawcy"
 
+#: src/components/OrganizationGeneralSettingsGroup.tsx
+msgid "Automatic (user's language)"
+msgstr "Automatyczny (język użytkownika)"
+
 #: src/components/ServerUpdates.tsx
 msgid "Automatic updates"
 msgstr "Aktualizacje automatyczne"
@@ -1403,6 +1417,10 @@ msgstr "Boty"
 #: src/components/ModelCredits.tsx
 msgid "Bots and browser automation"
 msgstr "Boty i automatyzacja przeglądarki"
+
+#: src/components/OrganizationGeneralSettingsGroup.tsx
+msgid "Bots reply in this language by default. If a user asks a bot to use another language in a chat, the bot switches for the rest of that chat."
+msgstr "Boty odpowiadają domyślnie w tym języku. Jeśli użytkownik poprosi bota na czacie o użycie innego języka, bot przełączy się na ten język na resztę rozmowy."
 
 #: src/pages/Paywall.tsx
 msgid "Bots with their own computer and browser"
@@ -2106,6 +2124,10 @@ msgid "Connect a shared organization mailbox (IMAP / SMTP) for workspace bots."
 msgstr "Połącz współdzieloną skrzynkę organizacji (IMAP / SMTP) dla botów w przestrzeni roboczej."
 
 #: src/pages/PluginsOverlay.tsx
+msgid "Connect account"
+msgstr "Połącz konto"
+
+#: src/pages/PluginsOverlay.tsx
 msgid "Connect an MCP server, OpenAPI spec, or GraphQL endpoint with your own key."
 msgstr "Połącz serwer MCP, specyfikację OpenAPI lub endpoint GraphQL z własnym kluczem."
 
@@ -2374,6 +2396,11 @@ msgstr "Koszt (USD)"
 #: src/pages/ScratchpadSection.tsx
 msgid "Could not add"
 msgstr "Nie udało się dodać"
+
+#. placeholder {0}: preset.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not add {0} account"
+msgstr "Nie udało się dodać konta {0}"
 
 #: src/pages/McpServersOverlay.tsx
 msgid "Could not add MCP server"
@@ -2683,6 +2710,10 @@ msgstr "Nie udało się wczytać ustawień komputera"
 msgid "Could not load credentials."
 msgstr "Nie udało się wczytać danych uwierzytelniających."
 
+#: src/components/OrganizationGeneralSettingsGroup.tsx
+msgid "Could not load general settings."
+msgstr "Nie udało się wczytać ustawień ogólnych."
+
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not load Google integration"
 msgstr "Nie udało się wczytać integracji Google"
@@ -2870,6 +2901,11 @@ msgstr "Nie udało się usunąć danych uwierzytelniających"
 #: src/pages/OrganizationVaultSettings.tsx
 msgid "Could not remove the secret."
 msgstr "Nie udało się usunąć sekretu."
+
+#. placeholder {0}: server.name
+#: src/pages/PluginsOverlay.tsx
+msgid "Could not rename {0}"
+msgstr "Nie udało się zmienić nazwy {0}"
 
 #: src/pages/model-settings/providers-section.tsx
 #: src/pages/PluginsOverlay.tsx
@@ -3080,6 +3116,10 @@ msgstr "Nie udało się zaktualizować rozliczeń"
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not update bot access"
 msgstr "Nie udało się zaktualizować dostępu botów"
+
+#: src/pages/MailSettingsPanel.tsx
+msgid "Could not update bot access."
+msgstr "Nie udało się zaktualizować dostępu botów."
 
 #: src/components/ComputerMaintenanceActions.tsx
 msgid "Could not update computer"
@@ -3358,6 +3398,10 @@ msgstr "Domyślne ({0})"
 #: src/pages/MailSettingsPanel.tsx
 msgid "Default account"
 msgstr "Domyślne konto"
+
+#: src/components/OrganizationGeneralSettingsGroup.tsx
+msgid "Default chat language"
+msgstr "Domyślny język czatów"
 
 #: src/pages/shell/agent-import.tsx
 msgid "Default from Hermes"
@@ -4222,6 +4266,10 @@ msgstr "Adres URL bramy"
 msgid "General"
 msgstr "Ogólne"
 
+#: src/components/OrganizationGeneralSettingsGroup.tsx
+msgid "General settings"
+msgstr "Ogólne ustawienia"
+
 #: src/pages/PluginsOverlay.tsx
 msgid "Get key"
 msgstr "Pobierz klucz"
@@ -4563,6 +4611,10 @@ msgstr "Przeglądaj pliki projektowe Figma, ramki, komponenty i kontekst Dev Mod
 msgid "Inspect Sentry errors, stack traces, and releases."
 msgstr "Analizuj błędy, ślady stosu i wydania w Sentry."
 
+#: src/pages/PluginsOverlay.tsx
+msgid "Inspect tools"
+msgstr "Pokaż narzędzia"
+
 #: src/components/SidebarFooter.tsx
 msgid "Install update"
 msgstr "Zainstaluj aktualizację"
@@ -4855,6 +4907,10 @@ msgstr "Wczytywanie aktywności…"
 #: src/components/integrations/plugin-marketplace.tsx
 msgid "Loading connection…"
 msgstr "Ładowanie połączenia…"
+
+#: src/components/OrganizationGeneralSettingsGroup.tsx
+msgid "Loading general settings…"
+msgstr "Wczytywanie ustawień ogólnych…"
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Loading integrations…"
@@ -5951,6 +6007,10 @@ msgstr "Tylko administratorzy organizacji mogą łączyć integracje."
 #: src/pages/OrganizationVaultSettings.tsx
 msgid "Only organization administrators can manage the organization vault."
 msgstr "Tylko administratorzy organizacji mogą zarządzać sejfem organizacji."
+
+#: src/components/OrganizationGeneralSettingsGroup.tsx
+msgid "Only organization admins can change these settings."
+msgstr "Tylko administratorzy organizacji mogą zmieniać te ustawienia."
 
 #: src/pages/shell/message-cards.tsx
 msgid "Only workspace admins can approve integrations."
