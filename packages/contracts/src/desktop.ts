@@ -205,6 +205,7 @@ export interface ManagedWorkspaceIntegrationsSummary {
 export interface ManagedIntegrationsOverview {
   organizationId: string;
   currentWorkspaceId: string;
+  enabledProviders?: string[];
   connections: ManagedIntegrationConnection[];
   workspaces: ManagedWorkspaceIntegrationsSummary[];
 }
@@ -213,6 +214,8 @@ export interface ManagedGmailConnectResult {
   connectionId: string;
   authorizationUrl: string;
 }
+
+export type ManagedIntegrationConnectResult = ManagedGmailConnectResult;
 
 export interface OrkDesktop {
   /** Optional native identity connection, separate from the selected server's session. */
@@ -244,6 +247,11 @@ export interface OrkDesktop {
     restoreWorkspace?: (workspaceId: string) => Promise<void>;
     deleteWorkspace?: (workspaceId: string, confirmation: string) => Promise<void>;
     organizationIntegrationsOverview?: () => Promise<ManagedIntegrationsOverview | null>;
+    beginIntegrationConnect?: (
+      provider: string,
+      connectionId?: string,
+    ) => Promise<ManagedIntegrationConnectResult>;
+    disconnectIntegration?: (provider: string, connectionId: string) => Promise<void>;
     beginGmailConnect?: (connectionId?: string) => Promise<ManagedGmailConnectResult>;
     disconnectGmail?: (connectionId: string) => Promise<void>;
     setIntegrationBotAccess?: (

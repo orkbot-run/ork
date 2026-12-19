@@ -893,6 +893,49 @@ async fn native_command(
             ensure_current_workspace(&app, &state, &document, &authorization, &target)?;
             serde_json::to_value(overview).map_err(|_| "Could not continue".into())
         }
+        Command::AccountsBeginIntegrationConnect {
+            provider,
+            connection_id,
+        } => {
+            let Some((authorization, target)) =
+                managed_workspace_context(&app, &state, &document).await?
+            else {
+                return Err("Could not continue".into());
+            };
+            let result = server_directory::Directory::new()?
+                .begin_integration_connect(
+                    authorization.directory_bearer()?,
+                    &target,
+                    &provider,
+                    connection_id.as_deref(),
+                )
+                .await?;
+            ensure_current_workspace(&app, &state, &document, &authorization, &target)?;
+            app.opener()
+                .open_url(&result.authorization_url, None::<&str>)
+                .map_err(|_| "Could not open browser sign-in.".to_owned())?;
+            serde_json::to_value(result).map_err(|_| "Could not continue".into())
+        }
+        Command::AccountsDisconnectIntegration {
+            provider,
+            connection_id,
+        } => {
+            let Some((authorization, target)) =
+                managed_workspace_context(&app, &state, &document).await?
+            else {
+                return Err("Could not continue".into());
+            };
+            server_directory::Directory::new()?
+                .disconnect_integration(
+                    authorization.directory_bearer()?,
+                    &target,
+                    &provider,
+                    &connection_id,
+                )
+                .await?;
+            ensure_current_workspace(&app, &state, &document, &authorization, &target)?;
+            Ok(unit)
+        }
         Command::AccountsBeginGmailConnect { connection_id } => {
             let Some((authorization, target)) =
                 managed_workspace_context(&app, &state, &document).await?

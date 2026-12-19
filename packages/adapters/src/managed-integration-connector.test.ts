@@ -182,3 +182,53 @@ it("labels multiple Gmail connections with shared integrationKey and distinct ac
     sourceId: secondConnectionId,
   });
 });
+
+it("labels Slack/HubSpot/Asana/Google Workspace providers and wraps >20 tools in lazy catalog", async () => {
+  const f = fixture();
+  const manyTools = Array.from({ length: 22 }, (_, i) => ({
+    name: `slack_tool_${i}`,
+    description: `Slack tool ${i}`,
+    inputSchema: { type: "object", properties: {} },
+    readOnly: true,
+  }));
+  f.request.mockResolvedValueOnce([
+    {
+      connectionId,
+      provider: "slack",
+      tools: manyTools,
+    },
+  ]);
+  const discovered = await f.connector.discoverTools(context);
+  expect(discovered).toHaveLength(3);
+  expect(discovered.every((t) => t.name.startsWith("ork_integrations_"))).toBe(true);
+  expect(discovered[0]!.route?.accountGroups).toEqual([
+    {
+      integrationKey: "managed:slack",
+      integrationLabel: "Slack",
+      accountLabel: "Slack",
+      sourceId: connectionId,
+    },
+  ]);
+
+  // Search via lazy catalog control route.
+  f.request.mockResolvedValueOnce([
+    {
+      connectionId,
+      provider: "slack",
+      tools: manyTools,
+    },
+  ]);
+  const searchEvents = [];
+  for await (const event of f.connector.execute(
+    {
+      tool: discovered[0]!.route!.toolName,
+      args: { query: "slack_tool_5" },
+      executionId: "exec-lazy-search",
+      route: discovered[0]!.route,
+    },
+    context,
+  )) {
+    searchEvents.push(event);
+  }
+  expect(searchEvents[0]?.type).toBe("result");
+});

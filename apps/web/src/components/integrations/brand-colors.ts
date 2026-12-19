@@ -9,6 +9,13 @@ export const GOOGLE_BRAND_COLORS = {
   green: "#34A853",
 } as const;
 
+export const MANAGED_BRAND_COLORS = {
+  slack: { plate: "#4A154B", blue: "#36C5F0", green: "#2EB67D", yellow: "#ECB22E", red: "#E01E5A" },
+  hubspot: { plate: "#FF7A59", ink: "#FFFFFF" },
+  asana: { plate: "#F06A6A", ink: "#FFFFFF" },
+  microsoft: { red: "#F25022", green: "#7FBA00", blue: "#00A4EF", yellow: "#FFB900" },
+} as const;
+
 /** Blue envelope palette for the Email (IMAP / SMTP) card badge. */
 export const EMAIL_BRAND_COLORS = {
   envelope: "#0284C7",

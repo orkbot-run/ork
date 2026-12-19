@@ -12,6 +12,25 @@ import type {
 import type { PrismaClient } from "@orkbot/db";
 import { runAsSystem } from "@orkbot/db";
 import { z } from "zod";
+import {
+  CATALOG_EXECUTE,
+  catalogEntries,
+  DIRECT_TOOL_LIMIT,
+  executeLazyCatalogControl,
+  isLazyCatalogControlRoute,
+  lazyCatalogTools,
+  resolveCatalogCall,
+} from "./lazy-tool-catalog.js";
+
+const MANAGED_PROVIDER_LABELS: Record<string, string> = {
+  gmail: "Gmail",
+  "google-calendar": "Google Calendar",
+  "google-drive": "Google Drive",
+  slack: "Slack",
+  hubspot: "HubSpot",
+  asana: "Asana",
+  "microsoft-365": "Microsoft 365",
+};
 
 const toolSchema = z.object({
   name: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_.-]{0,127}$/),
@@ -127,8 +146,7 @@ export class ManagedIntegrationConnector implements ConnectorProvider {
       .slice(0, 24)}`;
   }
 
-  async discoverTools(context: AdapterContext): Promise<ConnectorTool[]> {
-    const { connections } = await this.catalog(context);
+  private buildDirectTools(connections: z.infer<typeof catalogSchema>): ConnectorTool[] {
     const providerKeys = connections.map(
       (connection) =>
         connection.provider?.trim().toLowerCase() ||
@@ -147,7 +165,8 @@ export class ManagedIntegrationConnector implements ConnectorProvider {
       const providerIndex = (seenByProvider.get(providerKey) ?? 0) + 1;
       seenByProvider.set(providerKey, providerIndex);
       const integrationLabel =
-        providerKey === "gmail" ? "Gmail" : providerKey === "managed" ? "Integration" : providerKey;
+        MANAGED_PROVIDER_LABELS[providerKey] ??
+        (providerKey === "managed" ? "Integration" : providerKey);
       const shortId = connection.connectionId.slice(0, 8);
       const explicitLabel = connection.accountLabel?.trim();
       const accountLabel =
@@ -178,7 +197,43 @@ export class ManagedIntegrationConnector implements ConnectorProvider {
     });
   }
 
+  async discoverTools(context: AdapterContext): Promise<ConnectorTool[]> {
+    const { connections } = await this.catalog(context);
+    const tools = this.buildDirectTools(connections);
+    if (tools.length <= DIRECT_TOOL_LIMIT) return tools;
+    return lazyCatalogTools(
+      "ork_integrations",
+      id,
+      "organization integrations",
+      catalogEntries(tools),
+    );
+  }
+
+  async resolveCall(
+    call: ConnectorCall,
+    context: AdapterContext,
+  ): Promise<{ call: ConnectorCall; tool: ConnectorTool } | undefined> {
+    if (!call.route || call.route.resourceId || call.route.toolName !== CATALOG_EXECUTE) {
+      return undefined;
+    }
+    const { connections } = await this.catalog(context);
+    return resolveCatalogCall(call, catalogEntries(this.buildDirectTools(connections)));
+  }
+
   async *execute(call: ConnectorCall, context: AdapterContext): AsyncIterable<ConnectorEvent> {
+    if (isLazyCatalogControlRoute(call.route)) {
+      try {
+        const { connections } = await this.catalog(context);
+        yield* executeLazyCatalogControl(
+          call,
+          catalogEntries(this.buildDirectTools(connections)),
+          (resolved) => this.execute(resolved, context),
+        );
+      } catch {
+        yield { type: "error", message: "Integration request could not be completed." };
+      }
+      return;
+    }
     try {
       const route = call.route;
       if (!route || route.connectorId !== id || !route.resourceId || call.tool !== route.toolName)

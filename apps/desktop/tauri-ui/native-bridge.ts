@@ -129,6 +129,13 @@ if (
       deleteWorkspace: (workspaceId, confirmation) =>
         call("accounts.deleteWorkspace", { workspace_id: workspaceId, confirmation }),
       organizationIntegrationsOverview: () => call("accounts.organizationIntegrationsOverview"),
+      beginIntegrationConnect: (provider, connectionId) =>
+        call("accounts.beginIntegrationConnect", {
+          provider,
+          ...(connectionId ? { connection_id: connectionId } : {}),
+        }),
+      disconnectIntegration: (provider, connectionId) =>
+        call("accounts.disconnectIntegration", { provider, connection_id: connectionId }),
       beginGmailConnect: (connectionId) =>
         call(
           "accounts.beginGmailConnect",

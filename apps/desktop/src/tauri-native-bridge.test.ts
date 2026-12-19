@@ -436,6 +436,9 @@ describe("Tauri native bridge", () => {
     await bridge.accounts?.restoreWorkspace?.("ws-1");
     await bridge.accounts?.deleteWorkspace?.("ws-1", "Renamed");
     await bridge.accounts?.organizationIntegrationsOverview?.();
+    await bridge.accounts?.beginIntegrationConnect?.("slack");
+    await bridge.accounts?.beginIntegrationConnect?.("slack", "conn-2");
+    await bridge.accounts?.disconnectIntegration?.("slack", "conn-2");
     await bridge.accounts?.beginGmailConnect?.();
     await bridge.accounts?.beginGmailConnect?.("conn-1");
     await bridge.accounts?.disconnectGmail?.("conn-1");
@@ -500,6 +503,9 @@ describe("Tauri native bridge", () => {
       { type: "accounts.restoreWorkspace", workspace_id: "ws-1" },
       { type: "accounts.deleteWorkspace", workspace_id: "ws-1", confirmation: "Renamed" },
       { type: "accounts.organizationIntegrationsOverview" },
+      { type: "accounts.beginIntegrationConnect", provider: "slack" },
+      { type: "accounts.beginIntegrationConnect", provider: "slack", connection_id: "conn-2" },
+      { type: "accounts.disconnectIntegration", provider: "slack", connection_id: "conn-2" },
       { type: "accounts.beginGmailConnect" },
       { type: "accounts.beginGmailConnect", connection_id: "conn-1" },
       { type: "accounts.disconnectGmail", connection_id: "conn-1" },
