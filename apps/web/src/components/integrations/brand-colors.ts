@@ -100,6 +100,7 @@ export const EXTRA_MCP_BRAND_COLORS = {
   pipedrive: { plate: "#151922", ink: "#2DD4BF" },
   browserbase: { plate: "#DC2626", ink: "#FFFFFF" },
   postiz: { plate: "#7C3AED", ink: "#FFFFFF" },
+  "health-vietnam": { plate: "#0F766E", ink: "#FFFFFF" },
 } as const;
 
 export const ATLASSIAN_ACCENT_BLUE = "#93C5FD";

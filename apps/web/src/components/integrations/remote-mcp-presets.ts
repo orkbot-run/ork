@@ -44,6 +44,7 @@ export type CuratedRemoteMcpId =
   | "cloudflare-docs"
   | "microsoft-learn"
   | "aws-knowledge"
+  | "health-vietnam"
   | "github"
   | "render"
   | "pagerduty"
@@ -494,6 +495,18 @@ export const CURATED_REMOTE_MCP_PRESETS: readonly CuratedRemoteMcpPreset[] = [
     keywords: ["docs", "aws", "cloud", "architecture"],
     auth: "none",
     group: "docs",
+  },
+  {
+    id: "health-vietnam",
+    slug: "health-vietnam",
+    name: "Health Vietnam",
+    endpoint: "https://healthvietnam.com/mcp",
+    description:
+      "WHO Asia-Pacific clinical calculators, medical guides, and healthcare directory (read-only).",
+    keywords: ["docs", "health", "medical", "clinical", "vietnam", "calculators"],
+    auth: "none",
+    group: "docs",
+    transport: "streamable_http",
   },
 
   // Stage 3 user-supplied API key / PAT remote MCP presets
