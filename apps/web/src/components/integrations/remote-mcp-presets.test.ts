@@ -36,6 +36,8 @@ function fakeServer(overrides: Partial<McpServer>): McpServer {
     fileKeys: [],
     verbatimResults: false,
     revision: 1,
+    permissionMode: "everything",
+    allowedTools: [],
     health: { status: "unknown", message: null, toolCount: null, checkedAt: null },
     createdAt: "2026-01-01",
     updatedAt: "2026-01-01",

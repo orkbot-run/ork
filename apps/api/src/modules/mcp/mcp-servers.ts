@@ -12,7 +12,11 @@ import {
   recordMcpServerHealth,
 } from "@orkbot/adapters";
 import type { Actor, McpServer, McpServerConfigInput } from "@orkbot/contracts";
-import { mcpOAuthEnvReferences } from "@orkbot/contracts";
+import {
+  mcpOAuthEnvReferences,
+  normalizeIntegrationAllowedTools,
+  normalizeIntegrationPermissionMode,
+} from "@orkbot/contracts";
 import type { McpServer as McpServerRow, Prisma } from "@orkbot/db";
 import { itemSecretIn, itemSecretSpace, spaceAvailability } from "@orkbot/db";
 import { getLogger } from "@orkbot/logging";
@@ -45,6 +49,8 @@ export function mcpServerDto(
     allSpaces?: boolean;
     availableIn?: Array<{ spaceId: string }>;
     allBots?: boolean;
+    permissionMode?: string;
+    allowedTools?: unknown;
     enabled: boolean;
     verbatimResults?: boolean;
     revision: number;
@@ -85,6 +91,8 @@ export function mcpServerDto(
     health: mcpServerHealthDto(row),
     availability: spaceAvailability({ ...row, allSpaces: row.allSpaces ?? false }),
     allBots: row.allBots ?? false,
+    permissionMode: normalizeIntegrationPermissionMode(row.permissionMode),
+    allowedTools: normalizeIntegrationAllowedTools(row.allowedTools),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

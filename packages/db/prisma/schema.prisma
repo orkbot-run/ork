@@ -1969,6 +1969,8 @@ model MailAccount {
   isDefault     Boolean   @default(false)
   allBots       Boolean   @default(true)
   assignments   BotMailAccount[]
+  permissionMode String   @default("everything")
+  allowedTools  Json      @default("[]")
   lastCheckedAt DateTime?
   lastStatus    String    @default("unknown")
   lastError     String?
@@ -2057,6 +2059,8 @@ model McpServer {
   availableIn   McpServerSpace[]
   /// Every agent of its owner can use it; otherwise only agents with an assignment.
   allBots       Boolean           @default(false)
+  permissionMode String           @default("everything")
+  allowedTools  Json              @default("[]")
 
   @@unique([spaceId, userId, slug])
   @@index([spaceId, userId])

@@ -443,6 +443,8 @@ describe("Tauri native bridge", () => {
     await bridge.accounts?.beginGmailConnect?.("conn-1");
     await bridge.accounts?.disconnectGmail?.("conn-1");
     await bridge.accounts?.setIntegrationBotAccess?.("conn-1", "ws-1", "bot-1", true);
+    await bridge.accounts?.listIntegrationTools?.("conn-1");
+    await bridge.accounts?.setIntegrationPermissions?.("conn-1", "custom", ["gmail_list_messages"]);
     await bridge.accounts?.logout();
     await bridge.accounts?.retryRevocations?.();
     await bridge.pairing?.sync();
@@ -515,6 +517,13 @@ describe("Tauri native bridge", () => {
         workspace_id: "ws-1",
         bot_id: "bot-1",
         allowed: true,
+      },
+      { type: "accounts.listIntegrationTools", connection_id: "conn-1" },
+      {
+        type: "accounts.setIntegrationPermissions",
+        connection_id: "conn-1",
+        permission_mode: "custom",
+        allowed_tools: ["gmail_list_messages"],
       },
       { type: "accounts.logout" },
       { type: "accounts.retryRevocations" },

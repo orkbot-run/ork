@@ -232,3 +232,179 @@ it("labels Slack/HubSpot/Asana/Google Workspace providers and wraps >20 tools in
   }
   expect(searchEvents[0]?.type).toBe("result");
 });
+
+it("attaches permissionPolicy metadata, emits a stand-in tool when 0 tools are allowed, and propagates denial errors", async () => {
+  const restrictedId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  const f = fixture();
+  f.request.mockResolvedValueOnce([
+    {
+      connectionId,
+      provider: "gmail",
+      accountLabel: "alice@company.test",
+      permissionMode: "read_only",
+      deniedTools: ["gmail_send_message"],
+      deniedToolCount: 1,
+      tools: [
+        {
+          name: "gmail_list_messages",
+          description: "List Gmail messages",
+          inputSchema: { type: "object", properties: {} },
+          readOnly: true,
+        },
+      ],
+    },
+    {
+      connectionId: restrictedId,
+      provider: "slack",
+      accountLabel: "eng-workspace",
+      permissionMode: "custom",
+      deniedTools: ["slack_post_message"],
+      deniedToolCount: 1,
+      tools: [],
+    },
+  ]);
+
+  const tools = await f.connector.discoverTools(context);
+  expect(tools).toHaveLength(2);
+  expect(tools[0]!.route?.accountGroup?.permissionPolicy).toEqual({
+    mode: "read_only",
+    blockedTools: ["gmail_send_message"],
+    blockedToolCount: 1,
+    allowedToolCount: 1,
+  });
+  expect(tools[1]!.route?.toolName).toBe("__orkbot_permissions_restricted");
+  expect(tools[1]!.route?.accountGroup?.permissionPolicy).toEqual({
+    mode: "custom",
+    blockedTools: ["slack_post_message"],
+    blockedToolCount: 1,
+    allowedToolCount: 0,
+  });
+
+  // Executing the stand-in tool denies locally without hitting /invoke.
+  f.request.mockResolvedValueOnce([
+    {
+      connectionId: restrictedId,
+      provider: "slack",
+      accountLabel: "eng-workspace",
+      permissionMode: "custom",
+      deniedTools: ["slack_post_message"],
+      deniedToolCount: 1,
+      tools: [],
+    },
+  ]);
+  const standInEvents = [];
+  for await (const event of f.connector.execute(
+    {
+      tool: "__orkbot_permissions_restricted",
+      args: {},
+      executionId: "exec-standin",
+      route: tools[1]!.route,
+    },
+    context,
+  )) {
+    standInEvents.push(event);
+  }
+  expect(standInEvents).toEqual([
+    expect.objectContaining({
+      type: "error",
+      code: "integration_permission_denied",
+      message: expect.stringContaining("regardless of role"),
+    }),
+  ]);
+  expect(f.request).toHaveBeenCalledTimes(2);
+
+  // Executing a denied tool on a restricted account denies locally.
+  f.request.mockResolvedValueOnce([
+    {
+      connectionId,
+      provider: "gmail",
+      accountLabel: "alice@company.test",
+      permissionMode: "read_only",
+      deniedTools: ["gmail_send_message"],
+      deniedToolCount: 1,
+      tools: [
+        {
+          name: "gmail_list_messages",
+          description: "List Gmail messages",
+          inputSchema: { type: "object", properties: {} },
+          readOnly: true,
+        },
+      ],
+    },
+  ]);
+  const localDenied = [];
+  for await (const event of f.connector.execute(
+    {
+      tool: "gmail_send_message",
+      args: {},
+      executionId: "exec-local-denied",
+      route: {
+        connectorId: "managed-integration",
+        resourceId: connectionId,
+        toolName: "gmail_send_message",
+      },
+    },
+    context,
+  )) {
+    localDenied.push(event);
+  }
+  expect(localDenied).toEqual([
+    expect.objectContaining({
+      type: "error",
+      code: "integration_permission_denied",
+      message: expect.stringContaining('"gmail_send_message" on Gmail (alice@company.test)'),
+    }),
+  ]);
+
+  // Remote TOCTOU 403 integration_permission_denied from /api/integrations/invoke propagates cleanly.
+  f.request
+    .mockResolvedValueOnce([
+      {
+        connectionId,
+        provider: "gmail",
+        accountLabel: "alice@company.test",
+        tools: [
+          {
+            name: "gmail_send_message",
+            description: "Send Gmail message",
+            inputSchema: { type: "object", properties: {} },
+            readOnly: false,
+          },
+        ],
+      },
+    ])
+    .mockRejectedValueOnce(
+      Object.assign(new Error("Denied"), {
+        status: 403,
+        code: "integration_permission_denied",
+        details: {
+          provider: "gmail",
+          tool: "gmail_send_message",
+          permissionMode: "read_only",
+        },
+      }),
+    );
+  const remoteDenied = [];
+  for await (const event of f.connector.execute(
+    {
+      tool: "gmail_send_message",
+      args: {},
+      executionId: "exec-remote-denied",
+      route: {
+        connectorId: "managed-integration",
+        resourceId: connectionId,
+        toolName: "gmail_send_message",
+      },
+    },
+    context,
+  )) {
+    remoteDenied.push(event);
+  }
+  expect(remoteDenied).toEqual([
+    expect.objectContaining({
+      type: "error",
+      code: "integration_permission_denied",
+      message: expect.stringContaining('"Read-only"'),
+    }),
+  ]);
+});

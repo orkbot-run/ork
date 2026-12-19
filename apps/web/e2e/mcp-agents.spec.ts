@@ -33,6 +33,8 @@ const server: McpServer = {
   enabled: true,
   verbatimResults: false,
   allBots: true,
+  permissionMode: "everything",
+  allowedTools: [],
   revision: 1,
   createdAt: "2026-10-30T00:00:00.000Z",
   updatedAt: "2026-10-30T00:00:00.000Z",

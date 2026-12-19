@@ -9,6 +9,7 @@ import type {
   ConnectionCatalogItem,
   IntegrationCatalogResult,
   IntegrationCatalogSurface,
+  IntegrationPermissionMode,
   ManagedIntegrationsOverview,
   McpServer,
   PluginMarketplaceEntry,
@@ -16,7 +17,10 @@ import type {
 } from "@orkbot/contracts";
 import {
   CONNECTION_LABEL_MAX_LENGTH,
+  isIntegrationToolAllowed,
   MCP_OAUTH_CLIENT_REQUIRED,
+  normalizeIntegrationAllowedTools,
+  normalizeIntegrationPermissionMode,
   organizationIntegrationsUrl,
   PluginPreviewSchema,
   SUBMIT_PLUGIN_URL,
@@ -72,6 +76,7 @@ import { queryOptions, skipToken, useQuery, useQueryClient } from "@tanstack/rea
 import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AccountPermissionsControl } from "../components/integrations/account-permissions";
 import type { AgentAccess } from "../components/integrations/agent-access";
 import { AgentAccessControl } from "../components/integrations/agent-access";
 import { EMAIL_BRAND_COLORS } from "../components/integrations/brand-colors";
@@ -1618,6 +1623,22 @@ export function PluginsOverlay({
     }
   }
 
+  async function setServerPermissions(
+    server: McpServer,
+    next: { permissionMode: IntegrationPermissionMode; allowedTools: string[] },
+  ) {
+    const origin = captureIntent();
+    const updated = await origin.client.mcp.servers.permissions({
+      id: server.id,
+      permissionMode: next.permissionMode,
+      allowedTools: next.allowedTools,
+    });
+    if (!origin.isCurrent()) return;
+    await writeSaved(queryClient, mcpOptions.queryKey, (current) =>
+      (current ?? []).map((item) => (item.id === server.id ? updated : item)),
+    );
+  }
+
   async function refreshManagedOverview() {
     const fetchOverview = desktopBridge()?.accounts?.organizationIntegrationsOverview;
     if (!fetchOverview) return;
@@ -2300,6 +2321,26 @@ export function PluginsOverlay({
                       </div>
                       {canManageWorkspace ? (
                         <div className="flex flex-wrap items-center gap-2">
+                          <AccountPermissionsControl
+                            accountName={account.name}
+                            permissionMode={account.permissionMode}
+                            allowedTools={account.allowedTools}
+                            canManage={canManageWorkspace}
+                            disabled={busy}
+                            loadTools={async () => {
+                              const origin = captureIntent();
+                              const loaded = await origin.client.mcp.servers.tools({
+                                id: account.id,
+                              });
+                              return loaded.map((tool) => ({
+                                name: tool.name,
+                                label: mcpToolLabel(tool.name, account.slug),
+                                description: tool.description,
+                                readOnly: tool.readOnly === true,
+                              }));
+                            }}
+                            onSave={(next) => setServerPermissions(account, next)}
+                          />
                           <AgentAccessControl
                             bots={bots}
                             access={accessOf(account)}
@@ -2537,6 +2578,17 @@ export function PluginsOverlay({
                       {tool.readOnly === true ? (
                         <Badge variant="secondary" className="h-5 px-2 text-[11px] font-normal">
                           <Trans>Read-only</Trans>
+                        </Badge>
+                      ) : null}
+                      {!isIntegrationToolAllowed(
+                        { name: tool.name, readOnly: tool.readOnly === true },
+                        {
+                          permissionMode: normalizeIntegrationPermissionMode(server.permissionMode),
+                          allowedTools: normalizeIntegrationAllowedTools(server.allowedTools),
+                        },
+                      ) ? (
+                        <Badge variant="destructive" className="h-5 px-2 text-[11px] font-normal">
+                          <Trans>Denied</Trans>
                         </Badge>
                       ) : null}
                       <code className="font-mono text-[11.5px] text-muted-foreground">
@@ -3186,6 +3238,36 @@ export function PluginsOverlay({
                     </div>
                     {canManageWorkspace && managedOverview ? (
                       <div className="flex flex-wrap items-center gap-2">
+                        <AccountPermissionsControl
+                          accountName={
+                            providerConnections.length === 1
+                              ? preset.name
+                              : t`${preset.name} #${index + 1}`
+                          }
+                          permissionMode={connection.permissionMode}
+                          allowedTools={connection.allowedTools}
+                          canManage={Boolean(accountsBridge?.setIntegrationPermissions)}
+                          disabled={managedBusy !== null}
+                          loadTools={
+                            accountsBridge?.listIntegrationTools
+                              ? async () => {
+                                  const response = await accountsBridge.listIntegrationTools!(
+                                    connection.id,
+                                  );
+                                  return response.tools;
+                                }
+                              : undefined
+                          }
+                          onSave={async (next) => {
+                            if (!accountsBridge?.setIntegrationPermissions) return;
+                            await accountsBridge.setIntegrationPermissions(
+                              connection.id,
+                              next.permissionMode,
+                              next.allowedTools,
+                            );
+                            await refreshManagedOverview();
+                          }}
+                        />
                         <AgentAccessControl
                           bots={bots}
                           access={access}

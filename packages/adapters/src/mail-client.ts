@@ -1,7 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Ork contributors
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
-import type { MailAccountTestResult, MailSendMode } from "@orkbot/contracts";
+import type {
+  IntegrationPermissionMode,
+  MailAccountTestResult,
+  MailSendMode,
+} from "@orkbot/contracts";
 import { cancelResponseBody } from "@orkbot/core";
 import nodemailer from "nodemailer";
 import { z } from "zod";
@@ -49,6 +53,8 @@ export interface MailAccountRecord {
   secretId: string;
   enabled: boolean;
   isDefault: boolean;
+  permissionMode?: IntegrationPermissionMode;
+  allowedTools?: string[];
 }
 
 export interface MailFolderSummary {

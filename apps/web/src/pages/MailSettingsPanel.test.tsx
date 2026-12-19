@@ -17,6 +17,7 @@ const mailApi = vi.hoisted(() => ({
     remove: vi.fn(),
     test: vi.fn(),
     agents: vi.fn(),
+    permissions: vi.fn(),
   },
   mcp: {
     info: vi.fn(),
@@ -117,6 +118,8 @@ vi.mock("@orkbot/ui-web", () => {
     Dialog: ({ open, children }: { open?: boolean; children?: ReactNode }) =>
       open ? <div>{children}</div> : null,
     DialogContent: Container,
+    DialogClose: ({ children, render }: { children?: ReactNode; render?: React.ReactElement }) =>
+      render ? <>{render}</> : <button type="button">{children}</button>,
     DialogDescription: Container,
     DialogFooter: Container,
     DialogHeader: Container,

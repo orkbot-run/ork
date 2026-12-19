@@ -11,6 +11,14 @@ import type {
   ConnectorTool,
   SecretStore,
 } from "@orkbot/adapter-kit";
+import type { IntegrationPermissionPolicy } from "@orkbot/contracts";
+import {
+  formatIntegrationPermissionDeniedMessage,
+  INTEGRATION_PERMISSION_DENIED_CODE,
+  isIntegrationToolAllowed,
+  normalizeIntegrationAllowedTools,
+  normalizeIntegrationPermissionMode,
+} from "@orkbot/contracts";
 import { outgoingDraftBindingForTool } from "@orkbot/core";
 import type { PrismaClient } from "@orkbot/db";
 import { currentDbContext, runAsTenant } from "@orkbot/db";
@@ -202,6 +210,21 @@ const MAIL_TOOL_SPECS: ReadonlyArray<{
   },
 ];
 
+class MailPermissionDeniedError extends Error {
+  readonly code = INTEGRATION_PERMISSION_DENIED_CODE;
+  constructor(message: string) {
+    super(message);
+    this.name = "MailPermissionDeniedError";
+  }
+}
+
+function mailAccountPermissionPolicy(account: MailAccountRecord): IntegrationPermissionPolicy {
+  return {
+    permissionMode: normalizeIntegrationPermissionMode(account.permissionMode),
+    allowedTools: normalizeIntegrationAllowedTools(account.allowedTools),
+  };
+}
+
 function normalizeMailScope(value: string | null | undefined): "personal" | "organization" {
   return value === "organization" ? "organization" : "personal";
 }
@@ -307,6 +330,8 @@ async function listMailAccounts(
         secretId: true,
         enabled: true,
         isDefault: true,
+        permissionMode: true,
+        allowedTools: true,
       },
     }),
   )) as MailAccountRecord[];
@@ -360,21 +385,43 @@ async function executeMailToolCall(
     return {
       secretValues: [],
       data: {
-        accounts: accounts.map((account) => ({
-          id: account.id,
-          scope: normalizeMailScope(account.scope),
-          label: account.label,
-          email: account.email,
-          displayName: account.displayName,
-          sendMode: account.sendMode,
-          isDefault: account.isDefault,
-        })),
+        accounts: accounts.map((account) => {
+          const policy = mailAccountPermissionPolicy(account);
+          const blockedActions = MAIL_TOOL_SPECS.filter(
+            (spec) =>
+              spec.name !== "mail_list_accounts" &&
+              !isIntegrationToolAllowed({ name: spec.name, readOnly: spec.readOnly }, policy),
+          ).map((spec) => spec.name);
+          return {
+            id: account.id,
+            scope: normalizeMailScope(account.scope),
+            label: account.label,
+            email: account.email,
+            displayName: account.displayName,
+            sendMode: account.sendMode,
+            isDefault: account.isDefault,
+            permissionMode: policy.permissionMode,
+            ...(blockedActions.length > 0 ? { blockedActions } : {}),
+          };
+        }),
       },
     };
   }
 
   const accountRef = "account" in parsedArgs ? parsedArgs.account : undefined;
   const account = resolveMailAccount(accounts, accountRef);
+  const spec = MAIL_TOOL_SPECS.find((candidate) => candidate.name === typedName);
+  const policy = mailAccountPermissionPolicy(account);
+  if (spec && !isIntegrationToolAllowed({ name: typedName, readOnly: spec.readOnly }, policy)) {
+    throw new MailPermissionDeniedError(
+      formatIntegrationPermissionDeniedMessage({
+        integrationName: "Email",
+        accountLabel: `${account.label} <${account.email}>`,
+        toolName: typedName,
+        mode: policy.permissionMode,
+      }),
+    );
+  }
   const { secrets, rawValues } = await loadAccountSecrets(
     prisma,
     secretStore,
@@ -490,14 +537,47 @@ export class MailMcpConnector implements ConnectorProvider {
           `${item.label} <${item.email}> [${normalizeMailScope(item.scope)}]${item.isDefault ? " [default]" : ""} (${item.sendMode})`,
       )
       .join(", ");
-    const accountGroups = accounts.map((item) => ({
-      integrationKey: "mail",
-      integrationLabel: "Email",
-      accountLabel: `${item.label} <${item.email}>`,
-      sourceId: item.email,
-    }));
+    const accountGroups = accounts.map((item) => {
+      const policy = mailAccountPermissionPolicy(item);
+      const actionSpecs = MAIL_TOOL_SPECS.filter((spec) => spec.name !== "mail_list_accounts");
+      const allowedCount = actionSpecs.filter((spec) =>
+        isIntegrationToolAllowed({ name: spec.name, readOnly: spec.readOnly }, policy),
+      ).length;
+      const blockedTools = actionSpecs
+        .filter(
+          (spec) => !isIntegrationToolAllowed({ name: spec.name, readOnly: spec.readOnly }, policy),
+        )
+        .map((spec) => spec.name);
+      return {
+        integrationKey: "mail",
+        integrationLabel: "Email",
+        accountLabel: `${item.label} <${item.email}>`,
+        sourceId: item.email,
+        ...(policy.permissionMode !== "everything"
+          ? {
+              permissionPolicy: {
+                mode: policy.permissionMode,
+                blockedTools,
+                blockedToolCount: blockedTools.length,
+                allowedToolCount: allowedCount,
+              },
+            }
+          : {}),
+      };
+    });
 
-    return MAIL_TOOL_SPECS.map((spec) => {
+    const visibleSpecs = MAIL_TOOL_SPECS.filter(
+      (spec) =>
+        spec.name === "mail_list_accounts" ||
+        accounts.some((account) =>
+          isIntegrationToolAllowed(
+            { name: spec.name, readOnly: spec.readOnly },
+            mailAccountPermissionPolicy(account),
+          ),
+        ),
+    );
+
+    return visibleSpecs.map((spec) => {
       const schema = MAIL_TOOL_SCHEMAS[spec.name];
       const description =
         spec.name === "mail_list_accounts"
@@ -543,6 +623,14 @@ export class MailMcpConnector implements ConnectorProvider {
       );
       yield { type: "result", data: redactConnectorPayload(data, secretValues) };
     } catch (error) {
+      if (error instanceof MailPermissionDeniedError) {
+        yield {
+          type: "error",
+          code: error.code,
+          message: error.message,
+        };
+        return;
+      }
       yield {
         type: "error",
         message: sanitizeConnectorError(error),

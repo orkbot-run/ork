@@ -150,6 +150,14 @@ if (
           bot_id: botId,
           allowed,
         }),
+      listIntegrationTools: (connectionId) =>
+        call("accounts.listIntegrationTools", { connection_id: connectionId }),
+      setIntegrationPermissions: (connectionId, permissionMode, allowedTools) =>
+        call("accounts.setIntegrationPermissions", {
+          connection_id: connectionId,
+          permission_mode: permissionMode,
+          allowed_tools: allowedTools,
+        }),
       logout: () => call("accounts.logout"),
       retryRevocations: () => call("accounts.retryRevocations"),
       ...(config.transport

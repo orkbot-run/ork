@@ -3,11 +3,13 @@
 
 import { useLingui } from "@lingui/react/macro";
 import type {
+  IntegrationPermissionMode,
   MailAccount,
   MailAccountScope,
   MailAccountTestResult,
   MailSendMode,
 } from "@orkbot/contracts";
+import { MAIL_ACCOUNT_TOOLS } from "@orkbot/contracts";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,6 +36,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckIcon, CopyIcon, MailIcon, PlusIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { AccountPermissionsControl } from "../components/integrations/account-permissions";
 import type { AgentAccess } from "../components/integrations/agent-access";
 import { AgentAccessControl } from "../components/integrations/agent-access";
 import { SettingsGroup, SettingsRow } from "../components/SettingsRows";
@@ -422,6 +425,19 @@ export function MailSettingsPanel({
     }
   }
 
+  async function handleUpdateAccountPermissions(
+    account: MailAccount,
+    next: { permissionMode: IntegrationPermissionMode; allowedTools: string[] },
+  ) {
+    setError(null);
+    await rpc.mail.accounts.permissions({
+      id: account.id,
+      permissionMode: next.permissionMode,
+      allowedTools: next.allowedTools,
+    });
+    await refreshAccounts();
+  }
+
   async function handleConfirmRemove() {
     if (!removingAccount) return;
     setError(null);
@@ -544,8 +560,25 @@ export function MailSettingsPanel({
                     </div>
                   }
                   control={
-                    readOnly ? undefined : (
+                    readOnly ? (
+                      <AccountPermissionsControl
+                        accountName={account.label}
+                        permissionMode={account.permissionMode}
+                        allowedTools={account.allowedTools}
+                        canManage={false}
+                        onSave={async () => undefined}
+                      />
+                    ) : (
                       <div className="flex flex-wrap items-center gap-2">
+                        <AccountPermissionsControl
+                          accountName={account.label}
+                          permissionMode={account.permissionMode}
+                          allowedTools={account.allowedTools}
+                          canManage={!readOnly}
+                          disabled={isBusy}
+                          tools={MAIL_ACCOUNT_TOOLS}
+                          onSave={(next) => handleUpdateAccountPermissions(account, next)}
+                        />
                         <AgentAccessControl
                           bots={bots}
                           access={{

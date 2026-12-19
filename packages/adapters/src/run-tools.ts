@@ -4,6 +4,7 @@
 // Inherited dispatch remains Apache-2.0; Ork self-target and replay taint guards are PolyForm-covered.
 
 import type { AgentToolExecutionObserver } from "@orkbot/adapter-kit";
+import { INTEGRATION_PERMISSION_DENIED_CODE } from "@orkbot/contracts";
 import { toolResultTaintsRun } from "@orkbot/core";
 import { isTerminatingReplyResult } from "./approval-effect.js";
 import { IMAGE_RETURNING_COMPUTER_TOOLS, MODEL_CANNOT_SEE_MESSAGE } from "./model-vision.js";
@@ -115,16 +116,31 @@ export async function applyTool(
     noteComputerTaskStep(ctx.state.reply, request.name);
     const gate = await gateToolCall(ctx, request, observer);
     if ("result" in gate) return gate.result;
-    if (!gate.call.applied) return await toolHandler(gate.call.name)(ctx, gate.call);
-    let outcome: "success" | "failure" = "failure";
+    if (!gate.call.applied) {
+      const result = await toolHandler(gate.call.name)(ctx, gate.call);
+      if (isPermissionDeniedResult(result)) {
+        await auditToolCall(ctx, gate.call.name, "denied", {
+          reason: INTEGRATION_PERMISSION_DENIED_CODE,
+        });
+      }
+      return result;
+    }
+    let outcome: "success" | "failure" | "denied" = "failure";
+    let permissionDenied = false;
     try {
       const result = await toolHandler(gate.call.name)(ctx, gate.call);
-      if (!isToolError(result)) outcome = "success";
+      if (isPermissionDeniedResult(result)) {
+        outcome = "denied";
+        permissionDenied = true;
+      } else if (!isToolError(result)) {
+        outcome = "success";
+      }
       return result;
     } finally {
       await auditToolCall(ctx, gate.call.name, outcome, {
         effectId: gate.call.applied.effect.id,
         autoApproved: gate.call.bypassApproval,
+        ...(permissionDenied ? { reason: INTEGRATION_PERMISSION_DENIED_CODE } : {}),
       });
     }
   } finally {
@@ -135,6 +151,14 @@ export async function applyTool(
     const backgroundStart = name === "run_subagent" && resolvedArgs.background === true;
     if (toolResultTaintsRun(name) && !ownProfile && !backgroundStart) ctx.state.tainted = true;
   }
+}
+
+function isPermissionDeniedResult(result: unknown): boolean {
+  return (
+    typeof result === "object" &&
+    result !== null &&
+    (result as { permissionDenied?: unknown }).permissionDenied === true
+  );
 }
 
 export function isToolError(result: unknown): boolean {

@@ -371,3 +371,69 @@ describe("background helper dispatch boundary", () => {
     expect(result).toEqual({ error: "This tool is unavailable to background helpers." });
   });
 });
+
+it("publishes a chat alert and audits integration permission denials as denied", async () => {
+  const base = dispatchContext(false);
+  const publishChatAlert = vi.fn(async () => undefined);
+  const append = vi.fn(async () => undefined);
+  const message =
+    'Action denied by integration permissions: "send" on Demo MCP is set to "Read-only".';
+  const ctx = {
+    ...base,
+    deps: {
+      ...base.deps,
+      events: { append, publishChatAlert },
+      connector: {
+        execute: async function* () {
+          yield {
+            type: "error",
+            code: "integration_permission_denied",
+            message,
+          };
+        },
+      },
+    },
+    run: {
+      ...base.run,
+      id: "run-1",
+      threadId: "thread-1",
+      botId: "bot-1",
+      trigger: "user",
+    },
+    thread: { id: "thread-1", groupId: null },
+    tools: {
+      ...base.tools,
+      connector: new Map([
+        [
+          "mcp__demo__send",
+          {
+            name: "mcp__demo__send",
+            route: { connectorId: "mcp", resourceId: "srv-1", toolName: "send" },
+          },
+        ],
+      ]),
+    },
+    state: { ...base.state, reply: { stepCount: 0 } },
+  };
+
+  const result = await applyTool(ctx as never, "mcp__demo__send", {}, "call-1");
+  expect(result).toEqual({
+    error: expect.stringContaining("Action denied"),
+    permissionDenied: true,
+  });
+  expect(audited).toContainEqual({
+    tool: "mcp__demo__send",
+    outcome: "denied",
+    metadata: expect.objectContaining({ reason: "integration_permission_denied" }),
+  });
+  await vi.waitFor(() =>
+    expect(publishChatAlert).toHaveBeenCalledWith(
+      "user-1",
+      expect.objectContaining({
+        kind: "failure",
+        title: "Action denied by integration permissions",
+        threadId: "thread-1",
+      }),
+    ),
+  );
+});

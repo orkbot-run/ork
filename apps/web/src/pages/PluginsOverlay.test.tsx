@@ -1600,3 +1600,212 @@ it("supports multiple accounts per curated MCP preset with renaming, independent
     expect(container.querySelector('[data-testid="mcp-account-srv-notion-1"]')).not.toBeNull();
   });
 });
+
+it("configures Read-only and Custom per-account permissions on managed and MCP accounts", async () => {
+  const org = "11111111-1111-4111-8111-111111111111";
+  const srv = "22222222-2222-4222-8222-222222222222";
+  const ws = "33333333-3333-4333-8333-333333333333";
+  const conn = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  let managedMode = "everything";
+  let managedAllowed: string[] = [];
+  const listIntegrationTools = vi.fn(async () => ({
+    permissionMode: managedMode,
+    allowedTools: managedAllowed,
+    tools: [
+      { name: "gmail_list_messages", description: "List messages", readOnly: true },
+      { name: "gmail_send_message", description: "Send messages", readOnly: false },
+    ],
+  }));
+  const setIntegrationPermissions = vi.fn(
+    async (_connectionId: string, permissionMode: string, allowedTools: string[]) => {
+      managedMode = permissionMode;
+      managedAllowed = allowedTools;
+      return {
+        id: conn,
+        provider: "gmail",
+        connected: true,
+        permissionMode,
+        allowedTools,
+      };
+    },
+  );
+  const overview = vi.fn(async () => ({
+    organizationId: org,
+    currentWorkspaceId: ws,
+    connections: [
+      {
+        id: conn,
+        provider: "gmail",
+        connected: true,
+        permissionMode: managedMode,
+        allowedTools: managedAllowed,
+      },
+    ],
+    workspaces: [
+      {
+        workspaceId: ws,
+        workspaceName: "Default",
+        state: "ready",
+        integrations: [
+          {
+            connectionId: conn,
+            provider: "gmail",
+            connected: true,
+            bots: [{ id: "bot-1", name: "Alpha" }],
+          },
+        ],
+      },
+    ],
+  }));
+
+  const notionServer = {
+    id: "srv-notion-1",
+    name: "Notion — Work",
+    slug: "notion",
+    transport: "streamable_http",
+    endpoint: "https://mcp.notion.com/mcp",
+    installId: null,
+    allBots: true,
+    availability: "space",
+    enabled: true,
+    oauthStatus: "connected",
+    permissionMode: "everything",
+    allowedTools: [] as string[],
+    hasSecret: true,
+    hasArgs: false,
+    headerKeys: [],
+    envKeys: [],
+    fileKeys: [],
+    verbatimResults: false,
+    health: { status: "ok", message: null, toolCount: 2, checkedAt: "2026-01-01" },
+    createdAt: "2026-01-01T00:00:00Z",
+    updatedAt: "2026-01-01T00:00:00Z",
+  };
+  let servers = [notionServer];
+
+  const original = state.call.getMockImplementation()!;
+  state.call.mockImplementation(async (path: string, input: unknown) => {
+    if (path === "models/workspacePolicy") return { managed: true };
+    if (path === "bots/list") return [{ id: "bot-1", name: "Alpha", archivedAt: null }];
+    if (path === "mcp/servers/list") return servers;
+    if (path === "mcp/assignments/all") return [];
+    if (path === "mcp/servers/tools") {
+      return [
+        { name: "notion_search", description: "Search pages", readOnly: true },
+        { name: "notion_create_page", description: "Create a page", readOnly: false },
+      ];
+    }
+    if (path === "mcp/servers/permissions") {
+      const payload = input as { id: string; permissionMode: string; allowedTools: string[] };
+      servers = servers.map((row) =>
+        row.id === payload.id
+          ? {
+              ...row,
+              permissionMode: payload.permissionMode,
+              allowedTools: payload.allowedTools,
+            }
+          : row,
+      );
+      return servers.find((row) => row.id === payload.id);
+    }
+    return original(path, input);
+  });
+
+  window.orkbotDesktop = {
+    platform: "linux",
+    window: {
+      close: vi.fn(async () => {}),
+      minimize: vi.fn(async () => {}),
+      toggleMaximize: vi.fn(async () => {}),
+      state: vi.fn(async () => ({ minimized: false, maximized: false, fullScreen: false })),
+    },
+    update: {
+      state: vi.fn(),
+      check: vi.fn(),
+      download: vi.fn(),
+      install: vi.fn(),
+    } as never,
+    oauth: { onCallback: () => () => {} },
+    accounts: {
+      signIn: vi.fn(),
+      session: vi.fn(),
+      logout: vi.fn(),
+      workspaceTarget: async () => ({
+        organizationId: org,
+        serverId: srv,
+        workspaceId: ws,
+        bindingVersion: 1,
+        keyFingerprint: "a".repeat(64),
+      }),
+      organizationIntegrationsOverview: overview,
+      beginGmailConnect: vi.fn(),
+      listIntegrationTools,
+      setIntegrationPermissions,
+    } as never,
+  };
+
+  try {
+    await render();
+
+    // 1. Managed integration account -> Read-only
+    const gmailCard = container.querySelector('[data-testid="managed-integration-card-gmail"]')!;
+    await vi.waitFor(() => expect(gmailCard.textContent).toContain("Connected"));
+    await act(async () => gmailCard.querySelector("button")!.click());
+    await vi.waitFor(() =>
+      expect(container.querySelector(`[data-testid="managed-connection-${conn}"]`)).not.toBeNull(),
+    );
+    const gmailRow = container.querySelector(`[data-testid="managed-connection-${conn}"]`)!;
+    const openManagedPerm = [...gmailRow.querySelectorAll("button")].find(
+      (node) => node.textContent === "Everything",
+    )!;
+    await act(async () => openManagedPerm.click());
+    const readOnlyRadio = gmailRow.querySelector<HTMLInputElement>('input[value="read_only"]')!;
+    await act(async () => readOnlyRadio.click());
+    const saveManagedBtn = [...gmailRow.querySelectorAll("button")].find(
+      (node) => node.textContent === "Save permissions",
+    )!;
+    await act(async () => saveManagedBtn.click());
+    await vi.waitFor(() =>
+      expect(setIntegrationPermissions).toHaveBeenCalledWith(conn, "read_only", []),
+    );
+    await vi.waitFor(() => expect(gmailRow.textContent).toContain("Read-only"));
+
+    // Return to main view, open Notion MCP detail -> Custom skill toggle
+    const backBtn = container.querySelector<HTMLButtonElement>('button[aria-label="Back"]')!;
+    await act(async () => backBtn.click());
+    await vi.waitFor(() =>
+      expect(container.querySelector('[data-testid="curated-mcp-card-notion"]')).not.toBeNull(),
+    );
+    const notionCard = container.querySelector('[data-testid="curated-mcp-card-notion"]')!;
+    await act(async () => notionCard.querySelector("button")!.click());
+    await vi.waitFor(() =>
+      expect(container.querySelector('[data-testid="mcp-account-srv-notion-1"]')).not.toBeNull(),
+    );
+    const notionRow = container.querySelector('[data-testid="mcp-account-srv-notion-1"]')!;
+    const openMcpPerm = [...notionRow.querySelectorAll("button")].find(
+      (node) => node.textContent === "Everything",
+    )!;
+    await act(async () => openMcpPerm.click());
+    const customRadio = notionRow.querySelector<HTMLInputElement>('input[value="custom"]')!;
+    await act(async () => customRadio.click());
+    await vi.waitFor(() => expect(notionRow.textContent).toContain("notion_create_page"));
+    const switches = [...notionRow.querySelectorAll<HTMLElement>('[role="switch"]')];
+    expect(switches).toHaveLength(2);
+    // Toggle off the write tool (notion_create_page)
+    await act(async () => switches[1]!.click());
+    const saveMcpBtn = [...notionRow.querySelectorAll("button")].find(
+      (node) => node.textContent === "Save permissions",
+    )!;
+    await act(async () => saveMcpBtn.click());
+    await vi.waitFor(() =>
+      expect(state.call).toHaveBeenCalledWith("mcp/servers/permissions", {
+        id: "srv-notion-1",
+        permissionMode: "custom",
+        allowedTools: ["notion_search"],
+      }),
+    );
+    await vi.waitFor(() => expect(notionRow.textContent).toContain("Custom (1)"));
+  } finally {
+    delete window.orkbotDesktop;
+  }
+});

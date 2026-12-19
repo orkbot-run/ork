@@ -650,6 +650,83 @@ export function multiAccountIntegrationsInstruction(parts: {
   ].join("\n");
 }
 
+function formatPermissionModeLabel(mode: string): string {
+  switch (mode) {
+    case "read_only":
+      return "Read-only";
+    case "write_only":
+      return "Write-only";
+    case "custom":
+      return "Custom";
+    default:
+      return "Everything";
+  }
+}
+
+/**
+ * Tell the model which integration accounts have restricted permissions so it notifies the user
+ * directly instead of attempting workarounds when asked for a blocked action.
+ */
+export function integrationPermissionsInstruction(
+  connectorTools: readonly ConnectorTool[],
+): string | undefined {
+  const restricted = new Map<
+    string,
+    {
+      label: string;
+      mode: string;
+      blockedTools: readonly string[];
+      blockedToolCount: number;
+      allowedToolCount?: number;
+    }
+  >();
+  const add = (group: ConnectorAccountGroup) => {
+    const policy = group.permissionPolicy;
+    if (!policy || policy.mode === "everything") return;
+    const integrationLabel = sanitizePromptSourceLabel(group.integrationLabel);
+    const accountLabel = sanitizePromptSourceLabel(group.accountLabel);
+    if (!integrationLabel || !accountLabel) return;
+    const label =
+      accountLabel !== integrationLabel
+        ? `${integrationLabel} (${accountLabel})`
+        : integrationLabel;
+    const key = `${group.integrationKey}::${group.sourceId ?? accountLabel}`;
+    if (!restricted.has(key)) {
+      restricted.set(key, {
+        label,
+        mode: policy.mode,
+        blockedTools: policy.blockedTools ?? [],
+        blockedToolCount: policy.blockedToolCount ?? policy.blockedTools?.length ?? 0,
+        allowedToolCount: policy.allowedToolCount,
+      });
+    }
+  };
+  for (const tool of connectorTools) {
+    if (tool.route?.accountGroup) add(tool.route.accountGroup);
+    if (tool.route?.accountGroups) {
+      for (const group of tool.route.accountGroups) add(group);
+    }
+  }
+  if (restricted.size === 0) return undefined;
+  const lines = [...restricted.values()].map((entry) => {
+    const modeLabel = formatPermissionModeLabel(entry.mode);
+    const blockedPreview = entry.blockedTools.slice(0, 12).join(", ");
+    const remaining = entry.blockedToolCount - Math.min(entry.blockedTools.length, 12);
+    const blockedDetail =
+      blockedPreview.length > 0
+        ? ` Denied skills: ${blockedPreview}${remaining > 0 ? ` (+${remaining} more)` : ""}.`
+        : entry.allowedToolCount === 0
+          ? " All skills are currently disabled."
+          : "";
+    return `- ${entry.label}: ${modeLabel}.${blockedDetail}`;
+  });
+  return [
+    "Integration account permissions:",
+    ...lines,
+    "These integration permissions apply to every user regardless of role. When a user asks for an action that is denied by an account's permissions, do not attempt workarounds (such as using a browser or another tool) and immediately notify the user clearly that the action is denied by that integration account's permission settings.",
+  ].join("\n");
+}
+
 /**
  * Summarize all connected plugins, MCP servers, and API/MCP tool sources offered to the run
  * so the system prompt never tells the model "No plugins are connected yet" while MCP/API
@@ -695,6 +772,11 @@ export function connectedIntegrationsLine(parts: {
   const disambiguation = multiAccountIntegrationsInstruction(parts);
   if (disambiguation) {
     lines.push(disambiguation);
+  }
+
+  const permissions = integrationPermissionsInstruction(parts.connectorTools);
+  if (permissions) {
+    lines.push(permissions);
   }
 
   if (lines.length > 0) return lines.join(" ");

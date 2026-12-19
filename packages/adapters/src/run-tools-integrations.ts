@@ -1,3 +1,4 @@
+import { INTEGRATION_PERMISSION_DENIED_CODE } from "@orkbot/contracts";
 import { normalizedHttpUrl } from "@orkbot/core/egress";
 import { executeCloudAgentTool } from "./cloud-agent-service.js";
 import { collectLogIds } from "./composio-connector.js";
@@ -6,6 +7,7 @@ import { addMcpServerFromTool } from "./mcp-server-tool.js";
 import type { RunContext } from "./run-context.js";
 import { runScopedToolExecutionId } from "./run-effects.js";
 import { askMcpForm } from "./run-mcp-form.js";
+import { publishChatAlert } from "./run-notifications.js";
 import { flushProgress, publishMidTurnNarration, showNarrationStatus } from "./run-progress.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import { webFetchFromTool, webSearchFromTool } from "./web-tools.js";
@@ -52,7 +54,23 @@ export async function connectorTool(ctx: RunContext, call: ToolCall) {
         }
       }
       if (event.type === "error") {
-        result = { error: event.message };
+        if (event.code === INTEGRATION_PERMISSION_DENIED_CODE) {
+          result = { error: event.message, permissionDenied: true };
+          publishChatAlert(
+            deps.events,
+            run,
+            {
+              kind: "failure",
+              title: "Action denied by integration permissions",
+              body: event.message,
+              botId: bot.id,
+              threadId: thread.id,
+            },
+            thread.groupId,
+          );
+        } else {
+          result = { error: event.message };
+        }
         for (const logId of event.logIds ?? []) {
           await deps.events.append({
             spaceId: run.spaceId,

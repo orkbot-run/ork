@@ -3,6 +3,7 @@
 // Inherited Apache-2.0 material is preserved. Native auth and pairing are Ork additions.
 // Modified by Ork contributors to remove the legacy setup bridge.
 
+import type { IntegrationPermissionMode } from "./integration-permissions.js";
 import type { WorkspaceTarget } from "./workspace-selection.js";
 
 /** A native host can share its server session with an SSO popup without exposing commands. */
@@ -181,6 +182,20 @@ export interface ManagedIntegrationConnection {
   id: string;
   provider: string;
   connected: boolean;
+  permissionMode?: IntegrationPermissionMode;
+  allowedTools?: string[];
+}
+
+export interface ManagedIntegrationTool {
+  name: string;
+  description: string;
+  readOnly: boolean;
+}
+
+export interface ManagedIntegrationToolsResponse {
+  permissionMode: IntegrationPermissionMode;
+  allowedTools: string[];
+  tools: ManagedIntegrationTool[];
 }
 
 export interface ManagedIntegrationGrantBot {
@@ -260,6 +275,12 @@ export interface OrkDesktop {
       botId: string,
       allowed: boolean,
     ) => Promise<void>;
+    listIntegrationTools?: (connectionId: string) => Promise<ManagedIntegrationToolsResponse>;
+    setIntegrationPermissions?: (
+      connectionId: string,
+      permissionMode: IntegrationPermissionMode,
+      allowedTools: string[],
+    ) => Promise<ManagedIntegrationConnection>;
     logout: () => Promise<void>;
     /** Retry only captured retired credentials; live credentials remain native. */
     retryRevocations?: () => Promise<void>;

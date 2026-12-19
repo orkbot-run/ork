@@ -1085,6 +1085,8 @@ export type IntegrationCatalogResult = z.infer<typeof IntegrationCatalogResultSc
 
 export type { McpTransport } from "./mcp.js";
 
+import { IntegrationPermissionModeSchema } from "./integration-permissions.js";
+
 const McpServerBaseInput = z.object({
   slug: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/),
   name: z.string().trim().min(1).max(120),
@@ -1208,6 +1210,8 @@ export const McpServerSchema = z.object({
   availability: SpaceAvailabilitySchema.optional(),
   /** Every agent can use it; when false, only the agents assigned to it. */
   allBots: z.boolean().optional(),
+  permissionMode: IntegrationPermissionModeSchema.default("everything"),
+  allowedTools: z.array(z.string()).default([]),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

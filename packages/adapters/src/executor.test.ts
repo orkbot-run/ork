@@ -4874,4 +4874,86 @@ describe("connectedIntegrationsLine", () => {
     expect(mixedLine).toContain('- Gmail: "alice@company.test" (c1), "ops@company.test" (c2)');
     expect(mixedLine).toContain('- slack: "Slack Personal", "Slack Work"');
   });
+
+  it("includes integrationPermissionsInstruction only for restricted accounts", () => {
+    const unrestricted = connectedIntegrationsLine({
+      connectedPlugins: [],
+      connectorTools: [
+        {
+          name: "managed_1",
+          description: "List",
+          inputSchema: { type: "object", properties: {} },
+          route: {
+            connectorId: "managed-integration",
+            resourceId: "c1",
+            toolName: "gmail_list",
+            accountGroup: {
+              integrationKey: "managed:gmail",
+              integrationLabel: "Gmail",
+              accountLabel: "alice@company.test",
+              sourceId: "c1",
+            },
+          },
+        },
+      ],
+    });
+    expect(unrestricted).not.toContain("Integration account permissions:");
+
+    const restricted = connectedIntegrationsLine({
+      connectedPlugins: [],
+      connectorTools: [
+        {
+          name: "managed_1",
+          description: "List",
+          inputSchema: { type: "object", properties: {} },
+          route: {
+            connectorId: "managed-integration",
+            resourceId: "c1",
+            toolName: "gmail_list",
+            accountGroup: {
+              integrationKey: "managed:gmail",
+              integrationLabel: "Gmail",
+              accountLabel: "alice@company.test",
+              sourceId: "c1",
+              permissionPolicy: {
+                mode: "read_only",
+                blockedTools: ["gmail_send_message", "gmail_delete_message"],
+                blockedToolCount: 2,
+                allowedToolCount: 1,
+              },
+            },
+          },
+        },
+        {
+          name: "managed_2",
+          description: "Restricted",
+          inputSchema: { type: "object", properties: {} },
+          route: {
+            connectorId: "managed-integration",
+            resourceId: "c2",
+            toolName: "__orkbot_permissions_restricted",
+            accountGroup: {
+              integrationKey: "managed:slack",
+              integrationLabel: "Slack",
+              accountLabel: "eng",
+              sourceId: "c2",
+              permissionPolicy: {
+                mode: "custom",
+                blockedTools: [],
+                blockedToolCount: 0,
+                allowedToolCount: 0,
+              },
+            },
+          },
+        },
+      ],
+    });
+    expect(restricted).toContain("Integration account permissions:");
+    expect(restricted).toContain(
+      "- Gmail (alice@company.test): Read-only. Denied skills: gmail_send_message, gmail_delete_message.",
+    );
+    expect(restricted).toContain("- Slack (eng): Custom. All skills are currently disabled.");
+    expect(restricted).toContain("apply to every user regardless of role");
+    expect(restricted).toContain("do not attempt workarounds");
+  });
 });

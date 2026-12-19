@@ -26,10 +26,16 @@ import type {
   SecretStore,
 } from "@orkbot/adapter-kit";
 import { SecretStoreUnavailableError } from "@orkbot/adapter-kit";
-import type { McpOAuthEnvField } from "@orkbot/contracts";
+import type { IntegrationPermissionPolicy, McpOAuthEnvField } from "@orkbot/contracts";
 import {
+  formatIntegrationPermissionDeniedMessage,
+  INTEGRATION_PERMISSION_DENIED_CODE,
+  isIntegrationToolAllowed,
+  isIntegrationToolReadOnly,
   isLocalhostOrLoopbackIp,
   mcpOAuthEnvReferences,
+  normalizeIntegrationAllowedTools,
+  normalizeIntegrationPermissionMode,
   resolveMcpOAuthEnv,
   resolveMcpOAuthFileTemplate,
 } from "@orkbot/contracts";
@@ -234,6 +240,8 @@ function recoveredSince(
 
 /** Route name of the stand-in tool for an assigned server whose discovery failed. */
 const UNAVAILABLE_TOOL = UNAVAILABLE_CATALOG_TOOL;
+/** Route name of the stand-in tool for an assigned server whose account permissions block all tools. */
+const PERMISSIONS_RESTRICTED_TOOL = "__orkbot_permissions_restricted";
 /** Skip rewriting an unchanged health observation more often than this. */
 const HEALTH_REWRITE_MS = 60_000;
 
@@ -367,6 +375,42 @@ export function allowlistDrift(
     missing: stringAllowed.filter((name) => !names.has(name)),
     offered: names.size,
     stringAllowedCount: stringAllowed.length,
+  };
+}
+
+function permissionsRestrictedTool(
+  server: McpServer,
+  policy: IntegrationPermissionPolicy,
+  accountGroup: ConnectorAccountGroup,
+): ConnectorTool {
+  const message = formatIntegrationPermissionDeniedMessage({
+    integrationName: server.name,
+    accountLabel: server.name,
+    mode: policy.permissionMode,
+  });
+  return {
+    name: `mcp__${server.slug}__permissions_restricted`,
+    description: `${message} Calling this tool returns the same permission-denied error.`,
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    readOnly: true,
+    route: {
+      connectorId: "mcp",
+      resourceId: server.id,
+      resourceRevision: server.revision,
+      toolName: PERMISSIONS_RESTRICTED_TOOL,
+      catalogGroup: server.slug,
+      accountGroup,
+    },
+  };
+}
+
+function serverPermissionPolicy(server: {
+  permissionMode?: string | null;
+  allowedTools?: unknown;
+}): IntegrationPermissionPolicy {
+  return {
+    permissionMode: normalizeIntegrationPermissionMode(server.permissionMode),
+    allowedTools: normalizeIntegrationAllowedTools(server.allowedTools),
   };
 }
 
@@ -601,35 +645,70 @@ export class McpConnector implements ConnectorProvider {
             toolCount: listed.tools.length,
           });
           reportAllowlistDrift(assignment, listed.tools, context);
-          return listed.tools
-            .filter(
-              (tool) =>
-                assignment.allowAllTools ||
-                (assignment.allowedTools as unknown[]).includes(tool.name),
-            )
-            .map((tool) => {
-              const rawDescription = tool.description ?? tool.name;
-              const description = hasMultipleAccounts
-                ? `[Account: ${assignment.server.name?.trim() || assignment.server.slug} (${assignment.server.slug})] ${rawDescription}`
-                : rawDescription;
-              return {
-                name: `mcp__${assignment.server.slug}__${tool.name}`,
-                description,
-                label: tool.title ?? tool.annotations?.title,
-                inputSchema: tool.inputSchema as Record<string, unknown>,
-                readOnly: tool.annotations?.readOnlyHint,
-                batch: composioToolBatch(tool.name),
-                outgoingDraft: outgoingDraftBindingForTool(tool.name),
-                route: {
-                  connectorId: "mcp",
-                  resourceId: assignment.serverId,
-                  resourceRevision: assignment.server.revision,
-                  toolName: tool.name,
-                  catalogGroup: assignment.server.slug,
-                  ...(accountGroup ? { accountGroup } : {}),
-                },
-              };
-            });
+          const policy = serverPermissionPolicy(assignment.server);
+          const botPermitted = listed.tools.filter(
+            (tool) =>
+              assignment.allowAllTools ||
+              (assignment.allowedTools as unknown[]).includes(tool.name),
+          );
+          const allowedTools: McpToolDefinition[] = [];
+          const deniedTools: McpToolDefinition[] = [];
+          for (const tool of botPermitted) {
+            const readOnly = isIntegrationToolReadOnly(tool.name, tool.annotations?.readOnlyHint);
+            if (isIntegrationToolAllowed({ name: tool.name, readOnly }, policy)) {
+              allowedTools.push(tool);
+            } else {
+              deniedTools.push(tool);
+            }
+          }
+          const restricted = policy.permissionMode !== "everything";
+          const effectiveAccountGroup: ConnectorAccountGroup | undefined =
+            accountGroup || restricted
+              ? {
+                  integrationKey: accountGroup?.integrationKey ?? `mcp:${assignment.server.slug}`,
+                  integrationLabel: accountGroup?.integrationLabel ?? assignment.server.name,
+                  accountLabel:
+                    accountGroup?.accountLabel ??
+                    (assignment.server.name?.trim() || assignment.server.slug),
+                  sourceId: assignment.server.slug,
+                  ...(restricted
+                    ? {
+                        permissionPolicy: {
+                          mode: policy.permissionMode,
+                          blockedTools: deniedTools.slice(0, 40).map((tool) => tool.name),
+                          blockedToolCount: deniedTools.length,
+                          allowedToolCount: allowedTools.length,
+                        },
+                      }
+                    : {}),
+                }
+              : undefined;
+          if (restricted && allowedTools.length === 0 && effectiveAccountGroup) {
+            return [permissionsRestrictedTool(assignment.server, policy, effectiveAccountGroup)];
+          }
+          return allowedTools.map((tool) => {
+            const rawDescription = tool.description ?? tool.name;
+            const description = hasMultipleAccounts
+              ? `[Account: ${assignment.server.name?.trim() || assignment.server.slug} (${assignment.server.slug})] ${rawDescription}`
+              : rawDescription;
+            return {
+              name: `mcp__${assignment.server.slug}__${tool.name}`,
+              description,
+              label: tool.title ?? tool.annotations?.title,
+              inputSchema: tool.inputSchema as Record<string, unknown>,
+              readOnly: tool.annotations?.readOnlyHint,
+              batch: composioToolBatch(tool.name),
+              outgoingDraft: outgoingDraftBindingForTool(tool.name),
+              route: {
+                connectorId: "mcp",
+                resourceId: assignment.serverId,
+                resourceRevision: assignment.server.revision,
+                toolName: tool.name,
+                catalogGroup: assignment.server.slug,
+                ...(effectiveAccountGroup ? { accountGroup: effectiveAccountGroup } : {}),
+              },
+            };
+          });
         } catch (error) {
           if (error instanceof McpDiscoveryTimeoutError) listing.abort(error);
           // Capture material before eviction so the audited reason stays redacted, the
@@ -781,12 +860,39 @@ export class McpConnector implements ConnectorProvider {
       };
       return;
     }
+    if (assignment && call.route.toolName === PERMISSIONS_RESTRICTED_TOOL) {
+      const policy = serverPermissionPolicy(assignment.server);
+      yield {
+        type: "error",
+        code: INTEGRATION_PERMISSION_DENIED_CODE,
+        message: formatIntegrationPermissionDeniedMessage({
+          integrationName: assignment.server.name,
+          accountLabel: assignment.server.name,
+          mode: policy.permissionMode,
+        }),
+      };
+      return;
+    }
     if (
       !assignment ||
       (!assignment.allowAllTools &&
         !(assignment.allowedTools as unknown[]).includes(call.route.toolName))
     ) {
       yield { type: "error", message: "MCP tool is not assigned to this bot" };
+      return;
+    }
+    const policy = serverPermissionPolicy(assignment.server);
+    if (policy.permissionMode === "custom" && !policy.allowedTools.includes(call.route.toolName)) {
+      yield {
+        type: "error",
+        code: INTEGRATION_PERMISSION_DENIED_CODE,
+        message: formatIntegrationPermissionDeniedMessage({
+          integrationName: assignment.server.name,
+          accountLabel: assignment.server.name,
+          toolName: call.route.toolName,
+          mode: policy.permissionMode,
+        }),
+      };
       return;
     }
     // Capture material before callTool so a concurrent eviction/replace cannot
@@ -798,7 +904,25 @@ export class McpConnector implements ConnectorProvider {
     const sessionKey = this.sessionKey(assignment.server, context);
     try {
       const toolName = call.route.toolName;
+      let permissionDeniedMessage: string | undefined;
       const result = await this.withSession(assignment.server, context, async (session) => {
+        if (policy.permissionMode === "read_only" || policy.permissionMode === "write_only") {
+          const listed = await session.listTools({
+            signal: context.signal,
+            discoveryLimits: this.discoveryLimits,
+          });
+          const matched = listed.tools.find((candidate) => candidate.name === toolName);
+          const readOnly = isIntegrationToolReadOnly(toolName, matched?.annotations?.readOnlyHint);
+          if (!isIntegrationToolAllowed({ name: toolName, readOnly }, policy)) {
+            permissionDeniedMessage = formatIntegrationPermissionDeniedMessage({
+              integrationName: assignment.server.name,
+              accountLabel: assignment.server.name,
+              toolName,
+              mode: policy.permissionMode,
+            });
+            return undefined;
+          }
+        }
         const entry = this.sessions.get(sessionKey);
         usedEntry = entry?.session === session ? entry : undefined;
         material = usedEntry?.material;
@@ -841,6 +965,14 @@ export class McpConnector implements ConnectorProvider {
         }
         return session.callTool(toolName, call.args, { signal: context.signal, form });
       });
+      if (permissionDeniedMessage) {
+        yield {
+          type: "error",
+          code: INTEGRATION_PERMISSION_DENIED_CODE,
+          message: permissionDeniedMessage,
+        };
+        return;
+      }
       const secrets = [...(material ? oauthMaterialSecrets(material) : []), ...launchSecrets];
       const redacted = redactConnectorPayload(result, secrets);
       yield { type: "result", data: prepareMcpImageResult(redacted) ?? redacted };
@@ -992,9 +1124,7 @@ export class McpConnector implements ConnectorProvider {
     return listed.tools.map((tool) => ({
       name: tool.name,
       description: tool.description ?? "",
-      ...(tool.annotations?.readOnlyHint !== undefined
-        ? { readOnly: tool.annotations.readOnlyHint }
-        : {}),
+      readOnly: isIntegrationToolReadOnly(tool.name, tool.annotations?.readOnlyHint),
     }));
   }
 

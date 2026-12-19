@@ -3,6 +3,7 @@
 
 import * as z from "zod";
 import { Id, IsoDate } from "./ids.js";
+import { IntegrationPermissionModeSchema } from "./integration-permissions.js";
 
 function hasControlOrWhitespace(value: string, allowSpace: boolean): boolean {
   for (let index = 0; index < value.length; index += 1) {
@@ -106,6 +107,8 @@ export const MailAccountSchema = z.object({
   isDefault: z.boolean(),
   allBots: z.boolean().default(true),
   botIds: z.array(Id).default([]),
+  permissionMode: IntegrationPermissionModeSchema.default("everything"),
+  allowedTools: z.array(z.string()).default([]),
   lastCheckedAt: IsoDate.nullable(),
   lastStatus: MailAccountStatusSchema,
   lastError: z.string().nullable(),

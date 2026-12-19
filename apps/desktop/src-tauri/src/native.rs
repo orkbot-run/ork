@@ -154,6 +154,14 @@ pub enum Command {
         bot_id: String,
         allowed: bool,
     },
+    #[serde(rename = "accounts.listIntegrationTools")]
+    AccountsListIntegrationTools { connection_id: String },
+    #[serde(rename = "accounts.setIntegrationPermissions")]
+    AccountsSetIntegrationPermissions {
+        connection_id: String,
+        permission_mode: String,
+        allowed_tools: Vec<String>,
+    },
     #[serde(rename = "accounts.logout")]
     AccountsLogout,
     #[serde(rename = "accounts.retryRevocations")]
