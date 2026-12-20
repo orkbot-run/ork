@@ -82,9 +82,8 @@ impl DroppedFiles {
 
     pub fn cancel_owner(&self, owner: &str) {
         if let Ok(mut pending) = self.pending.lock() {
-            pending.retain(|_, entry| {
-                entry.owner != owner && entry.created_at.elapsed() <= DROP_TTL
-            });
+            pending
+                .retain(|_, entry| entry.owner != owner && entry.created_at.elapsed() <= DROP_TTL);
         }
     }
 
@@ -164,7 +163,7 @@ pub fn read_dropped_files(paths: &[PathBuf]) -> Vec<DroppedFile> {
         files.push(DroppedFile {
             name: name.to_owned(),
             mime_type: infer_mime_type(path).to_owned(),
-            data_base64: STANDARD.encode(&bytes),
+            data_base64: STANDARD.encode(bytes),
         });
     }
     files
@@ -178,7 +177,9 @@ mod tests {
     fn stores_and_takes_drops_once_per_owner_and_rejects_invalid_ids() {
         let store = DroppedFiles::default();
         let path = PathBuf::from("/tmp/example.png");
-        let id = store.store("win:doc-a", std::slice::from_ref(&path)).unwrap();
+        let id = store
+            .store("win:doc-a", std::slice::from_ref(&path))
+            .unwrap();
         assert_eq!(id.len(), 32);
         assert!(store.take("win:doc-a", "bad").is_err());
         assert!(store.take("win:doc-b", &id).is_err());
