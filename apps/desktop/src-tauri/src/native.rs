@@ -84,6 +84,8 @@ pub enum Command {
     TransportWsClose { id: String },
     #[serde(rename = "clipboard.readImage")]
     ClipboardReadImage,
+    #[serde(rename = "files.readDrop")]
+    FilesReadDrop { id: String },
     #[serde(rename = "accounts.session")]
     AccountsSession,
     #[serde(rename = "accounts.workspaceTarget")]

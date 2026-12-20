@@ -1832,3 +1832,23 @@ it("uses native desktop clipboard fallback on empty paste or Ctrl+V without DOM 
     delete (window as { orkbotDesktop?: unknown }).orkbotDesktop;
   }
 });
+
+it("prevents dropping raw file:// URI paths into the composer textarea", () => {
+  const onAttachmentPick = vi.fn(() => true);
+  const textarea = renderComposer(async () => true, { onAttachmentPick });
+  const dropEvent = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(dropEvent, "dataTransfer", {
+    value: {
+      types: ["text/uri-list", "text/plain"],
+      items: [],
+      files: [],
+      getData: (type: string) =>
+        type === "text/uri-list" ? "file:///home/user/screenshot.png\r\n" : "",
+    },
+  });
+  act(() => {
+    textarea.dispatchEvent(dropEvent);
+  });
+  expect(dropEvent.defaultPrevented).toBe(true);
+  expect(onAttachmentPick).not.toHaveBeenCalled();
+});

@@ -9,6 +9,7 @@ mod browser_auth;
 mod clipboard;
 mod credentials;
 mod document;
+mod file_drop;
 mod host_computer;
 mod host_device;
 mod host_runner;
@@ -96,6 +97,7 @@ struct DesktopState {
     opening_server: Mutex<Option<OpeningServer>>,
     pending_bookmark: Mutex<Option<server_link::Bookmark>>,
     bookmark_sync: tokio::sync::Mutex<()>,
+    file_drops: file_drop::DroppedFiles,
 }
 
 #[derive(Default)]
@@ -471,6 +473,59 @@ fn send_native_event(
     }
 }
 
+fn handle_file_drop(window: &tauri::Window, event: &tauri::DragDropEvent) {
+    let app = window.app_handle();
+    let Some(state) = app.try_state::<DesktopState>() else {
+        return;
+    };
+    let Some(document) = active_document(app) else {
+        return;
+    };
+    if document.label != window.label() {
+        return;
+    }
+    match event {
+        tauri::DragDropEvent::Enter { paths, .. } => {
+            if !paths.is_empty() {
+                send_native_event(
+                    app,
+                    &document,
+                    "fileDrop",
+                    serde_json::json!({ "type": "enter", "count": paths.len() }),
+                );
+            }
+        }
+        tauri::DragDropEvent::Leave => {
+            send_native_event(
+                app,
+                &document,
+                "fileDrop",
+                serde_json::json!({ "type": "leave" }),
+            );
+        }
+        tauri::DragDropEvent::Drop { paths, .. } => {
+            if paths.is_empty() {
+                send_native_event(
+                    app,
+                    &document,
+                    "fileDrop",
+                    serde_json::json!({ "type": "leave" }),
+                );
+                return;
+            }
+            if let Ok(id) = state.file_drops.store(&document.owner(), paths) {
+                send_native_event(
+                    app,
+                    &document,
+                    "fileDrop",
+                    serde_json::json!({ "type": "drop", "id": id, "count": paths.len() }),
+                );
+            }
+        }
+        _ => {}
+    }
+}
+
 fn cancel_native_document(app: &tauri::AppHandle, label: &str) {
     if let Some(state) = app.try_state::<DesktopState>() {
         state.transport.remove(label);
@@ -478,6 +533,7 @@ fn cancel_native_document(app: &tauri::AppHandle, label: &str) {
             let owner = native::owner(label, &document);
             state.browser_auth.cancel_owner(&owner);
             state.speech.cancel_owner(&owner);
+            state.file_drops.cancel_owner(&owner);
             if let Some(host) = &state.host_computer {
                 if host.intent(&owner).is_some() {
                     host.activate(None);
@@ -493,6 +549,7 @@ pub(crate) fn shutdown_native(app: &tauri::AppHandle) {
         state.deactivate_stack();
         state.browser_auth.cancel_all();
         state.speech.shutdown();
+        state.file_drops.clear();
         if let Some(host) = &state.host_computer {
             host.close();
         }
@@ -633,6 +690,13 @@ async fn native_command(
         }
         Command::ClipboardReadImage => serde_json::to_value(clipboard::read_image(&app).await?)
             .map_err(|_| "Clipboard unavailable.".to_owned()),
+        Command::FilesReadDrop { id } => {
+            let paths = state.file_drops.take(&owner, &id)?;
+            let files = tokio::task::spawn_blocking(move || file_drop::read_dropped_files(&paths))
+                .await
+                .map_err(|_| "Could not read dropped files.".to_owned())?;
+            serde_json::to_value(files).map_err(|_| "Could not read dropped files.".to_owned())
+        }
         Command::AccountsSignInToServer => {
             installation_login::sign_in(&app, &state, &document).await
         }
@@ -3335,12 +3399,14 @@ async fn open_server(
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true)
         .traffic_light_position(tauri::LogicalPosition::new(16.0, 16.0));
-    let next = builder
+    let builder = builder
         .title("Ork")
         .inner_size(1100.0, 760.0)
         .min_inner_size(640.0, 480.0)
-        .visible(false)
-        .disable_drag_drop_handler()
+        .visible(false);
+    #[cfg(not(target_os = "linux"))]
+    let builder = builder.disable_drag_drop_handler();
+    let next = builder
         .initialization_script(PROTOTYPE_GUARD)
         // An explicit legacy workspace link opens its verified entry instead of the last Space.
         .initialization_script(
@@ -4636,6 +4702,7 @@ fn main() {
                 opening_server: Mutex::new(None),
                 pending_bookmark: Mutex::new(None),
                 bookmark_sync: tokio::sync::Mutex::new(()),
+                file_drops: file_drop::DroppedFiles::default(),
             });
             app.state::<DesktopState>().accounts.retry_revocations();
             app.manage(updates::UpdateCheck::default());
@@ -4659,6 +4726,10 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if let tauri::WindowEvent::DragDrop(drag_drop) = event {
+                handle_file_drop(window, drag_drop);
+                return;
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "setup" && focus_active(window.app_handle()) {
                     api.prevent_close();
@@ -4801,6 +4872,7 @@ mod tests {
             opening_server: Mutex::new(None),
             pending_bookmark: Mutex::new(None),
             bookmark_sync: tokio::sync::Mutex::new(()),
+            file_drops: file_drop::DroppedFiles::default(),
         }
     }
 

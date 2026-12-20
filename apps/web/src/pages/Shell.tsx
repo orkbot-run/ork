@@ -69,7 +69,12 @@ import { computersAreUnavailable } from "../lib/computer-sandbox";
 import { desktopBridge } from "../lib/desktop";
 import { hasOpenDialog } from "../lib/has-open-dialog";
 import { PagesProvider, usePagesForChat } from "../lib/pages";
-import { extractDroppedFiles, isFileDrag } from "../lib/pending-attachments";
+import {
+  extractDroppedFiles,
+  isFileDrag,
+  isLocalFileUriDrop,
+  readDesktopDroppedFiles,
+} from "../lib/pending-attachments";
 import { markAfterPaint, markOnce } from "../lib/performance";
 import { usePreloadRecoveryState } from "../lib/preload-recovery";
 import { lastChatKey, lastChatOf, queryClient, spaceQueries, spaceSeedKey } from "../lib/query";
@@ -361,7 +366,9 @@ function SpaceShell() {
   const [chatDraggingFiles, setChatDraggingFiles] = useState(false);
   useEffect(() => {
     const preventFileNavigation = (event: globalThis.DragEvent) => {
-      if (isFileDrag(event.dataTransfer)) event.preventDefault();
+      if (isFileDrag(event.dataTransfer) || isLocalFileUriDrop(event.dataTransfer)) {
+        event.preventDefault();
+      }
     };
     const resetDrag = () => {
       chatDragDepth.current = 0;
@@ -867,6 +874,41 @@ function SpaceShell() {
     flushPendingBrowserNotifications,
   });
   const { sending, sendError, stopRun } = composer;
+  const canNativeDrop = Boolean((active || activeGroup) && !recordingSkill && !computerOpen);
+  const canNativeDropRef = useRef(canNativeDrop);
+  canNativeDropRef.current = canNativeDrop;
+  const onAttachmentPickRef = useRef(composer.onAttachmentPick);
+  onAttachmentPickRef.current = composer.onAttachmentPick;
+  useEffect(() => {
+    const filesBridge = desktopBridge()?.files;
+    if (!filesBridge?.onDrop) return;
+    let mounted = true;
+    const canAcceptDrop = () =>
+      canNativeDropRef.current && !document.querySelector('[role="dialog"], [aria-modal="true"]');
+    const unsubscribe = filesBridge.onDrop((event) => {
+      if (event.type === "enter") {
+        if (canAcceptDrop()) setChatDraggingFiles(true);
+        return;
+      }
+      if (event.type === "leave") {
+        chatDragDepth.current = 0;
+        setChatDraggingFiles(false);
+        return;
+      }
+      chatDragDepth.current = 0;
+      setChatDraggingFiles(false);
+      if (!canAcceptDrop()) return;
+      void readDesktopDroppedFiles(event.id).then((files) => {
+        if (mounted && files.length > 0 && canAcceptDrop()) {
+          onAttachmentPickRef.current(files);
+        }
+      });
+    });
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
+  }, []);
   function openChatSettings(kind: "bot" | "group", id: string) {
     const destKey =
       userId && currentSpaceId ? rightPanelStorageKey(userId, currentSpaceId, kind, id) : null;
@@ -1322,7 +1364,12 @@ function SpaceShell() {
           chatDragDepth.current = 0;
           setChatDraggingFiles(false);
           const canDrop = Boolean((active || activeGroup) && !recordingSkill);
-          if (event.defaultPrevented || !canDrop || !isFileDrag(event.dataTransfer)) return;
+          if (event.defaultPrevented) return;
+          if (!isFileDrag(event.dataTransfer)) {
+            if (isLocalFileUriDrop(event.dataTransfer)) event.preventDefault();
+            return;
+          }
+          if (!canDrop) return;
           event.preventDefault();
           const files = extractDroppedFiles(event.dataTransfer);
           if (files.length > 0) composer.onAttachmentPick(files);
