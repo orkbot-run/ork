@@ -59,6 +59,17 @@ export interface OrkDesktopClipboardImage {
   dataBase64: string;
 }
 
+export interface OrkDesktopDroppedFile {
+  name: string;
+  mimeType: string;
+  dataBase64: string;
+}
+
+export type OrkDesktopFileDropEvent =
+  | { type: "enter"; count: number }
+  | { type: "leave" }
+  | { type: "drop"; id: string; count: number };
+
 export type OrkDesktopWebSocketMessage =
   | { kind: "text"; data: string }
   | { kind: "binary"; data: Uint8Array };
@@ -388,6 +399,10 @@ export interface OrkDesktop {
   };
   clipboard?: {
     readImage: () => Promise<OrkDesktopClipboardImage | null>;
+  };
+  files?: {
+    onDrop: (listener: (event: OrkDesktopFileDropEvent) => void) => () => void;
+    readDrop: (id: string) => Promise<OrkDesktopDroppedFile[]>;
   };
   transport?: {
     openWebSocket: (

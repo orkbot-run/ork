@@ -445,6 +445,7 @@ describe("Tauri native bridge", () => {
     await bridge.accounts?.setIntegrationBotAccess?.("conn-1", "ws-1", "bot-1", true);
     await bridge.accounts?.listIntegrationTools?.("conn-1");
     await bridge.accounts?.setIntegrationPermissions?.("conn-1", "custom", ["gmail_list_messages"]);
+    await bridge.files?.readDrop("drop-1");
     await bridge.accounts?.logout();
     await bridge.accounts?.retryRevocations?.();
     await bridge.pairing?.sync();
@@ -525,6 +526,7 @@ describe("Tauri native bridge", () => {
         permission_mode: "custom",
         allowed_tools: ["gmail_list_messages"],
       },
+      { type: "files.readDrop", id: "drop-1" },
       { type: "accounts.logout" },
       { type: "accounts.retryRevocations" },
       { type: "pairing.sync" },
@@ -664,22 +666,27 @@ describe("Tauri native bridge", () => {
     const settings = vi.fn();
     const oauth = vi.fn();
     const speech = vi.fn();
+    const fileDrop = vi.fn();
     const unsubscribe = [
       bridge.menu?.onCommand(menu),
       bridge.settings?.onOpen(settings),
       bridge.oauth.onCallback(oauth),
       bridge.speech?.onEvent(speech),
+      bridge.files?.onDrop(fileDrop),
     ];
     const callback = { code: "fixture-code", state: "fixture-state" };
     const spoken: OrkDesktopSpeechEvent = { type: "end", session: 3 };
+    const dropped = { type: "drop", id: "drop-1", count: 2 };
     harness.signal("menu", "new");
     harness.signal("settings");
     harness.signal("oauth", callback);
     harness.signal("speech", spoken);
+    harness.signal("fileDrop", dropped);
     expect(menu).toHaveBeenCalledExactlyOnceWith("new");
     expect(settings).toHaveBeenCalledTimes(1);
     expect(oauth).toHaveBeenCalledExactlyOnceWith(callback);
     expect(speech).toHaveBeenCalledExactlyOnceWith(spoken);
+    expect(fileDrop).toHaveBeenCalledExactlyOnceWith(dropped);
     for (const remove of unsubscribe) {
       remove?.();
       remove?.();
@@ -688,10 +695,12 @@ describe("Tauri native bridge", () => {
     harness.signal("settings");
     harness.signal("oauth", callback);
     harness.signal("speech", spoken);
+    harness.signal("fileDrop", dropped);
     expect(menu).toHaveBeenCalledTimes(1);
     expect(settings).toHaveBeenCalledTimes(1);
     expect(oauth).toHaveBeenCalledTimes(1);
     expect(speech).toHaveBeenCalledTimes(1);
+    expect(fileDrop).toHaveBeenCalledTimes(1);
   });
 
   it.each(["darwin", "win32", "linux"])(

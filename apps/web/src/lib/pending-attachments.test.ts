@@ -6,8 +6,10 @@ import {
   extractDroppedFiles,
   isFileDrag,
   isFilePaste,
+  isLocalFileUriDrop,
   normalizeAttachmentFile,
   readDesktopClipboardImage,
+  readDesktopDroppedFiles,
   revokePendingAttachmentPreviews,
 } from "./pending-attachments.js";
 
@@ -133,5 +135,65 @@ describe("extractClipboardFiles and extractDroppedFiles", () => {
       },
     };
     expect(await readDesktopClipboardImage()).toBeNull();
+  });
+
+  it("decodes dropped files returned by the native desktop files bridge", async () => {
+    const readDrop = vi.fn(async () => [
+      {
+        name: "photo.png",
+        mimeType: "image/png",
+        dataBase64: btoa("PNG"),
+      },
+      {
+        name: "report.pdf",
+        mimeType: "application/pdf",
+        dataBase64: btoa("PDFDATA"),
+      },
+    ]);
+    (window as { orkbotDesktop?: unknown }).orkbotDesktop = {
+      files: {
+        onDrop: () => () => {},
+        readDrop,
+      },
+    };
+
+    const files = await readDesktopDroppedFiles("drop-123");
+    expect(readDrop).toHaveBeenCalledWith("drop-123");
+    expect(files).toHaveLength(2);
+    expect(files[0]!.name).toBe("photo.png");
+    expect(files[0]!.type).toBe("image/png");
+    expect(files[0]!.size).toBe(3);
+    expect(files[1]!.name).toBe("report.pdf");
+    expect(files[1]!.type).toBe("application/pdf");
+    expect(files[1]!.size).toBe(7);
+  });
+
+  it("detects local file:// URI drops without intercepting web links or plain text", () => {
+    const makeUriTransfer = (types: string[], map: Record<string, string>) =>
+      ({
+        types,
+        getData: (type: string) => map[type] ?? "",
+      }) as unknown as DataTransfer;
+
+    expect(
+      isLocalFileUriDrop(
+        makeUriTransfer(["text/uri-list"], {
+          "text/uri-list": "# comment\r\nfile:///home/user/pic.png\r\n",
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isLocalFileUriDrop(
+        makeUriTransfer(["text/uri-list"], { "text/plain": "file:///home/user/pic.png" }),
+      ),
+    ).toBe(true);
+    expect(
+      isLocalFileUriDrop(
+        makeUriTransfer(["text/uri-list"], { "text/uri-list": "https://example.com/pic.png" }),
+      ),
+    ).toBe(false);
+    expect(
+      isLocalFileUriDrop(makeUriTransfer(["text/plain"], { "text/plain": "file:///tmp/a.png" })),
+    ).toBe(false);
   });
 });

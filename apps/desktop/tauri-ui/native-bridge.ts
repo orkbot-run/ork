@@ -9,6 +9,8 @@ import type {
   DesktopMenuCommand,
   OrkDesktop,
   OrkDesktopClipboardImage,
+  OrkDesktopDroppedFile,
+  OrkDesktopFileDropEvent,
   OrkDesktopOAuthCallback,
   OrkDesktopSpeechEvent,
   OrkDesktopWebSocket,
@@ -238,6 +240,11 @@ if (
       : {}),
     clipboard: {
       readImage: () => call<OrkDesktopClipboardImage | null>("clipboard.readImage"),
+    },
+    files: {
+      onDrop: (listener: (event: OrkDesktopFileDropEvent) => void) =>
+        subscribe<OrkDesktopFileDropEvent>("fileDrop", listener),
+      readDrop: (id: string) => call<OrkDesktopDroppedFile[]>("files.readDrop", { id }),
     },
     ...(config.transport
       ? {

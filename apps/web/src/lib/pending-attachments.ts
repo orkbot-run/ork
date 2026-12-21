@@ -68,22 +68,74 @@ export function isFilePaste(
   return (clipboardData.files?.length ?? 0) > 0 || extractClipboardFiles(clipboardData).length > 0;
 }
 
+export function isLocalFileUriDrop(
+  dataTransfer: Pick<DataTransfer, "types" | "getData"> | null | undefined,
+): boolean {
+  if (!dataTransfer || typeof dataTransfer.getData !== "function") return false;
+  const types = Array.from(dataTransfer.types ?? []);
+  const uriList = dataTransfer.getData("text/uri-list");
+  if (
+    uriList
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .some((line) => line.length > 0 && !line.startsWith("#") && line.startsWith("file://"))
+  ) {
+    return true;
+  }
+  if (types.includes("text/uri-list") || types.includes("text/x-moz-url")) {
+    const plain = dataTransfer.getData("text/plain");
+    return plain
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .some((line) => line.startsWith("file://"));
+  }
+  return false;
+}
+
+function decodeDesktopBinaryFile(
+  item: { name: string; mimeType: string; dataBase64: string },
+  fallbackName: string,
+): File | null {
+  if (!item?.dataBase64) return null;
+  const raw = atob(item.dataBase64);
+  const bytes = new Uint8Array(raw.length);
+  for (let index = 0; index < raw.length; index += 1) {
+    bytes[index] = raw.charCodeAt(index);
+  }
+  return new File([bytes], item.name || fallbackName, {
+    type: item.mimeType || undefined,
+  });
+}
+
 export async function readDesktopClipboardImage(): Promise<File | null> {
   const readImage = desktopBridge()?.clipboard?.readImage;
   if (!readImage) return null;
   try {
     const image = await readImage();
-    if (!image?.dataBase64) return null;
-    const raw = atob(image.dataBase64);
-    const bytes = new Uint8Array(raw.length);
-    for (let index = 0; index < raw.length; index += 1) {
-      bytes[index] = raw.charCodeAt(index);
-    }
-    return new File([bytes], image.name || "pasted-image.png", {
-      type: image.mimeType || "image/png",
-    });
+    if (!image) return null;
+    return decodeDesktopBinaryFile(
+      { ...image, mimeType: image.mimeType || "image/png" },
+      "pasted-image.png",
+    );
   } catch {
     return null;
+  }
+}
+
+export async function readDesktopDroppedFiles(dropId: string): Promise<File[]> {
+  const readDrop = desktopBridge()?.files?.readDrop;
+  if (!readDrop) return [];
+  try {
+    const dropped = await readDrop(dropId);
+    if (!Array.isArray(dropped)) return [];
+    const files: File[] = [];
+    for (let index = 0; index < dropped.length; index += 1) {
+      const file = decodeDesktopBinaryFile(dropped[index]!, `dropped-file-${index + 1}`);
+      if (file) files.push(file);
+    }
+    return files;
+  } catch {
+    return [];
   }
 }
 

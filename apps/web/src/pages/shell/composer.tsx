@@ -71,6 +71,7 @@ import {
   extractClipboardFiles,
   extractDroppedFiles,
   isFileDrag,
+  isLocalFileUriDrop,
   readDesktopClipboardImage,
 } from "../../lib/pending-attachments";
 import { TRANSCRIPT_CONTENT_PADDING } from "../../lib/transcript-layout";
@@ -743,7 +744,17 @@ const ComposerBody = memo(function Composer({
 
   function handleDrop(event: DragEvent<HTMLFieldSetElement>) {
     const dataTransfer = event.dataTransfer;
-    if (!isFileDrag(dataTransfer)) return;
+    if (!isFileDrag(dataTransfer)) {
+      if (isLocalFileUriDrop(dataTransfer)) {
+        event.preventDefault();
+        event.stopPropagation();
+        windowDragDepth.current = 0;
+        dragDepth.current = 0;
+        setFileDragActive(false);
+        setDraggingFiles(false);
+      }
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     windowDragDepth.current = 0;
