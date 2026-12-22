@@ -101,7 +101,12 @@ import type { RuntimeContextDecision } from "./runtime-context.js";
 import { createRuntimeContextPolicy } from "./runtime-context.js";
 import { deliverFinishedShells } from "./shell-command-stream.js";
 import { withoutThinkingFrom } from "./thinking-signatures.js";
-import { advanceToolResultStreak, MAX_CONSECUTIVE_SIMILAR_TOOL_CALLS } from "./tool-loop.js";
+import {
+  advanceTurnToolResultStreak,
+  isFailedToolResultFingerprint,
+  MAX_CONSECUTIVE_IDENTICAL_TOOL_CALLS,
+  MAX_CONSECUTIVE_SIMILAR_TOOL_CALLS,
+} from "./tool-loop.js";
 import type { ComputerModeCheckpoint } from "./turn-checkpoint.js";
 import {
   restoreTurnCheckpoint,
@@ -466,7 +471,7 @@ export class PiAgentRuntime implements AgentRuntime {
         let activeStreamTarget = host.activeModel;
         // A tool result that ended the turn carries the reply the user must still see.
         let terminatedReply: string | undefined;
-        let toolResultStreak: ReturnType<typeof advanceToolResultStreak> | undefined;
+        let toolResultStreak: ReturnType<typeof advanceTurnToolResultStreak>;
         let stoppedForRepeatedResults = false;
         let fallbackState: FallbackStreamState = {
           request,
@@ -652,13 +657,9 @@ export class PiAgentRuntime implements AgentRuntime {
               : async () => apiKey,
           finishTurn: async (turn, turnSignal) => {
             const calls = turn.message.content.filter((part) => part.type === "toolCall");
-            const [call] = calls;
-            const [result] = turn.toolResults;
             if (
-              calls.length === 1 &&
-              turn.toolResults.length === 1 &&
-              call &&
-              result?.toolCallId === call.id &&
+              calls.length >= 1 &&
+              turn.toolResults.length === calls.length &&
               turn.message.stopReason !== "length" &&
               !host.pausePending &&
               !terminatedReply &&
@@ -666,20 +667,46 @@ export class PiAgentRuntime implements AgentRuntime {
               !signal.aborted &&
               !turnSignal?.aborted
             ) {
-              const name =
-                call.name === USE_TOOL && typeof call.arguments.name === "string"
-                  ? call.arguments.name
-                  : call.name;
-              toolResultStreak = advanceToolResultStreak(toolResultStreak, { name, result });
-              if (toolResultStreak.count >= MAX_CONSECUTIVE_SIMILAR_TOOL_CALLS) {
-                stoppedForRepeatedResults = true;
-                queue.push({
-                  type: "tool_loop_stop",
-                  name,
-                  executionId: JSON.stringify(["pi-tool", host.agentNamespace ?? "main", call.id]),
-                  count: toolResultStreak.count,
-                });
-                return { action: "end" };
+              const resultsById = new Map(
+                turn.toolResults.map((entry) => [entry.toolCallId, entry]),
+              );
+              const entries = calls.map((call) => {
+                const result = resultsById.get(call.id);
+                if (!result) return undefined;
+                const name =
+                  call.name === USE_TOOL && typeof call.arguments.name === "string"
+                    ? call.arguments.name
+                    : call.name;
+                return { call, name, result };
+              });
+              if (
+                entries.every((entry): entry is NonNullable<typeof entry> => entry !== undefined)
+              ) {
+                toolResultStreak = advanceTurnToolResultStreak(
+                  toolResultStreak,
+                  entries.map(({ name, result }) => ({ name, result })),
+                );
+                const limit =
+                  toolResultStreak && isFailedToolResultFingerprint(toolResultStreak.fingerprint)
+                    ? MAX_CONSECUTIVE_IDENTICAL_TOOL_CALLS
+                    : MAX_CONSECUTIVE_SIMILAR_TOOL_CALLS;
+                if (toolResultStreak && toolResultStreak.count >= limit) {
+                  const last = entries.at(-1)!;
+                  stoppedForRepeatedResults = true;
+                  queue.push({
+                    type: "tool_loop_stop",
+                    name: last.name,
+                    executionId: JSON.stringify([
+                      "pi-tool",
+                      host.agentNamespace ?? "main",
+                      last.call.id,
+                    ]),
+                    count: toolResultStreak.count,
+                  });
+                  return { action: "end" };
+                }
+              } else {
+                toolResultStreak = undefined;
               }
             } else {
               toolResultStreak = undefined;

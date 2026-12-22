@@ -86,7 +86,7 @@ function flattenRequestSecretWireParameters(
 
   if (isPlainRecord(properties.purpose) && !properties.purpose.description) {
     properties.purpose.description =
-      'Use "api_key" for reusable API tokens (with credential, never oneTimeCode), "password" for website logins (with credential), and "otp" for short 4-12 char one-time browser verification codes (with oneTimeCode or connectionId).';
+      'Use "api_key" for reusable API tokens (with credential, never oneTimeCode), "password" for website logins (with credential: {name, origin, auth: {type: "login"}}, never oneTimeCode), and "otp" for short 4-12 char one-time browser verification codes (with oneTimeCode or connectionId).';
   }
   if (isPlainRecord(properties.connectionId) && !properties.connectionId.description) {
     properties.connectionId.description =
@@ -94,19 +94,19 @@ function flattenRequestSecretWireParameters(
   }
   if (isPlainRecord(properties.oneTimeCode) && !properties.oneTimeCode.description) {
     properties.oneTimeCode.description =
-      "Short 4-12 char SMS/email 2FA code for an active browser sign-in ({origin}), typed once with browser_act fill_code. Never use oneTimeCode for API keys or tokens (its form disables submit on long tokens); use credential instead.";
+      "Short 4-12 char SMS/email 2FA code for an active browser sign-in ({origin}), typed once with browser_act fill_code. Never use oneTimeCode for API keys or tokens, or for website logins or passwords (its form only accepts 4-12 char OTP codes); use credential instead.";
   }
 
   const credential = isPlainRecord(properties.credential) ? properties.credential : undefined;
   if (!credential) return schema;
   if (!credential.description) {
     credential.description =
-      'Required to save a reusable API key, bearer token, login, or command secret in the vault: {name: "lowercase-slug", origin: "https://api.example.com", auth: {type: "bearer" | "header" | "basic" | "login" | "command" | "card" | "contact"}}.';
+      'Required for website logins (purpose "password", for example {name: "site-login", origin: "https://example.com", auth: {type: "login"}}) and reusable API keys, bearer tokens, or command secrets in the vault: {name: "lowercase-slug", origin: "https://api.example.com", auth: {type: "bearer" | "header" | "basic" | "login" | "command" | "card" | "contact"}}.';
   }
   const credentialProps = isPlainRecord(credential.properties) ? credential.properties : undefined;
   if (credentialProps && isPlainRecord(credentialProps.name) && !credentialProps.name.description) {
     credentialProps.name.description =
-      'Lowercase slug matching ^[a-z][a-z0-9_-]{0,63}$ (for example "directus-api-token"), never spaces or uppercase.';
+      'Lowercase slug matching ^[a-z][a-z0-9_-]{0,63}$ (for example "directus-api-token" or "site-google"), never spaces or uppercase.';
   }
   const auth =
     credentialProps && isPlainRecord(credentialProps.auth) ? credentialProps.auth : undefined;

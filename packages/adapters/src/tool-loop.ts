@@ -38,7 +38,7 @@ export function isLoopGuardStopText(text: string): boolean {
 }
 
 // Same tool, same arguments, failing this many times in a row means the agent is stuck.
-const MAX_CONSECUTIVE_IDENTICAL_TOOL_CALLS = 6;
+export const MAX_CONSECUTIVE_IDENTICAL_TOOL_CALLS = 6;
 // Arguments that differ only by digits in their text (`echo noop-1`, `echo noop-2`) can be a real
 // sequence such as reading a file in chunks or paging through a site, so they get more room. So
 // does an identical call that keeps succeeding with the same answer: it may be waiting on a page.
@@ -114,6 +114,10 @@ export function toolResultFingerprint(result: unknown, error?: unknown): string 
 
 type ToolResultStreak = { name: string; fingerprint: string; count: number };
 
+export function isFailedToolResultFingerprint(fingerprint: string): boolean {
+  return fingerprint.startsWith(FAILED_RESULT);
+}
+
 /** A step is the result of one completed model response with exactly one tool call. */
 export function advanceToolResultStreak(
   previous: ToolResultStreak | undefined,
@@ -124,6 +128,32 @@ export function advanceToolResultStreak(
   const count =
     previous?.name === name && previous.fingerprint === fingerprint ? previous.count + 1 : 1;
   return { name, fingerprint, count };
+}
+
+/**
+ * Advances the result streak across one completed model response. Multi-call batches also advance
+ * when every call targets the same tool and returns the exact same failure fingerprint.
+ */
+export function advanceTurnToolResultStreak(
+  previous: ToolResultStreak | undefined,
+  completed: ReadonlyArray<{ name: string; result: unknown }>,
+): ToolResultStreak | undefined {
+  if (completed.length === 0) return undefined;
+  if (completed.length === 1) return advanceToolResultStreak(previous, completed[0]!);
+  const [first, ...rest] = completed;
+  if (!first) return undefined;
+  const fingerprint = toolResultFingerprint(first.result);
+  if (!isFailedToolResultFingerprint(fingerprint)) return undefined;
+  if (
+    rest.some(
+      (entry) => entry.name !== first.name || toolResultFingerprint(entry.result) !== fingerprint,
+    )
+  ) {
+    return undefined;
+  }
+  const count =
+    previous?.name === first.name && previous.fingerprint === fingerprint ? previous.count + 1 : 1;
+  return { name: first.name, fingerprint, count };
 }
 
 /** Model arguments are JSON values: object order and absent optional fields are not intent. */

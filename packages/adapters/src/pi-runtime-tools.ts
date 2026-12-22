@@ -433,8 +433,11 @@ export function prepareRequestSecretArguments(raw: Record<string, unknown>) {
     purpose,
     ...(connectionId ? { connectionId } : {}),
     ...(credential !== undefined ? { credential } : {}),
-    ...(raw.oneTimeCode != null ? { oneTimeCode: oneTimeCodeArgument(raw.oneTimeCode) } : {}),
+    ...(credential === undefined && raw.oneTimeCode != null
+      ? { oneTimeCode: oneTimeCodeArgument(raw.oneTimeCode) }
+      : {}),
     ...(raw.replace === true ? { replace: true } : {}),
+    ...(raw.newAccount === true ? { newAccount: true } : {}),
     ...(raw.fields != null ? { fields: loginFieldLabelsArgument(raw.fields) } : {}),
   };
 }

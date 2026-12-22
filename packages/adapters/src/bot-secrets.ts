@@ -470,7 +470,13 @@ export function resolveRequestSecretDestination(
   }
   if (connectionId) return { connectionId };
   if (hasOneTimeCode) {
-    if (args.purpose === "api_key" || args.purpose === "password") {
+    if (args.purpose === "password") {
+      return {
+        error:
+          'oneTimeCode is only for short one-time verification codes (purpose "otp"), never for website logins or passwords. Omit oneTimeCode and pass credential with auth.type "login" instead, for example: {"label": "Site login", "purpose": "password", "credential": {"name": "site-login", "origin": "https://example.com", "auth": {"type": "login"}}, "fields": ["Email", "Password"]}. Call list_secrets to check already-saved logins.',
+      };
+    }
+    if (args.purpose === "api_key") {
       return {
         error:
           'oneTimeCode is only for short one-time verification codes (purpose "otp"). To use an already-saved API credential, call list_secrets and secret_request; to save a reusable API key, token, or website login in the vault, pass credential ({name, origin, auth: {type: "bearer" | "header" | "basic" | "login" | "command"}}) instead of oneTimeCode.',
@@ -484,6 +490,12 @@ export function resolveRequestSecretDestination(
         typeof origin === "string" && URL.canParse(origin) && new URL(origin).protocol === "http:"
           ? NOT_HTTPS_CODE
           : "oneTimeCode needs the HTTPS origin of the page that asked for the code.",
+    };
+  }
+  if (args.purpose === "password") {
+    return {
+      error:
+        'Missing required credential destination for a website login (purpose "password"). Pass credential with auth.type "login", for example: {"label": "Site login", "purpose": "password", "credential": {"name": "site-login", "origin": "https://example.com", "auth": {"type": "login"}}, "fields": ["Email", "Password"]}.',
     };
   }
   return {
@@ -580,7 +592,10 @@ function destinationMetadata(record: Record<string, unknown>): Record<string, un
  * original fields: an invalid method or header can still carry a secret, and the effect
  * row is written before destination validation.
  */
+const FIELDLESS_AUTH_TYPES = new Set(["bearer", "login", "command", "card", "contact"]);
+
 function authMetadata(value: unknown): unknown {
+  if (typeof value === "string" && FIELDLESS_AUTH_TYPES.has(value)) return { type: value };
   const parsed = BotSecretAuth.safeParse(value);
   if (parsed.success) return parsed.data;
   if (!isPlainObject(value)) return undefined;
