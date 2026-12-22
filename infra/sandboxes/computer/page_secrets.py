@@ -374,7 +374,7 @@ EVAL_HELPERS = r"""
         throw refused(card
           ? "The page is not on the merchant's site for this purchase. Open the merchant's checkout with browser_navigate, then fill again."
           : code ? "The page is not on the site this code was asked for. Open that site with browser_navigate, then fill again."
-          : `This login is saved for ${saved.origin}; the page is on ${location.origin}. Open the saved site with browser_navigate, then fill again.`);
+          : `This login is saved for ${saved.origin}; the page is on ${location.origin}. Open the saved site with browser_navigate, or if this page is a trusted sign-in provider (such as Google or Microsoft) or login subdomain for the chosen sign-in method, check list_secrets for a login saved for ${location.origin} (or ask the user with request_secret for ${location.origin}). If ${location.origin} is unexpected or untrusted, use request_takeover or ask the user.`);
       }
       const el = focused();
       if (!el) throw refused("The field did not keep focus, so nothing was typed. Take a fresh snapshot and fill again.");

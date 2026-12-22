@@ -186,7 +186,7 @@ export class PageBrowserSession {
       throw new FillRefused(
         card
           ? `The page is not on the merchant's site for this purchase. ${REOPEN_MERCHANT_SITE}`
-          : `This login is saved for ${saved.origin}; the page is on ${page.origin}. ${REOPEN_SAVED_SITE}`,
+          : `This login is saved for ${saved.origin}; the page is on ${page.origin}. Open the saved site with browser_navigate, or if this page is a trusted sign-in provider (such as Google or Microsoft) or login subdomain for the chosen sign-in method, check list_secrets for a login saved for ${page.origin} (or ask the user with request_secret for ${page.origin}). If ${page.origin} is unexpected or untrusted, use request_takeover or ask the user.`,
       );
     }
   }

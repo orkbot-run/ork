@@ -173,10 +173,26 @@ export const secretTools: ToolHandlers = {
       ) {
         return call.finish(known ?? { error: "The saved credential is no longer available." });
       }
+      if (
+        args.newAccount === true &&
+        args.replace !== true &&
+        destination.auth.type === "login" &&
+        !held &&
+        existing &&
+        sameSecretDestination(existing, destination)
+      ) {
+        return call.finish({
+          error: `A login named ${existing.name} is already saved for ${existing.origin}. Use another name for a different account.`,
+        });
+      }
       if (known && args.replace !== true) return call.finish(known);
-      // A login saved for this exact site under another name is the one to fill.
+      // A login saved for this exact site under another name is the one to fill, unless the bot
+      // explicitly asks to save a separate account on the same site.
       const siteLogin =
-        !known && destination.auth.type === "login" && args.replace !== true
+        !known &&
+        destination.auth.type === "login" &&
+        args.replace !== true &&
+        args.newAccount !== true
           ? await findSiteLogin(deps.prisma, run, destination.origin)
           : null;
       if (siteLogin) return call.finish({ saved: true, ...botSecretToolView(siteLogin) });
