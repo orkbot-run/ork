@@ -686,8 +686,13 @@ export class PiAgentRuntime implements AgentRuntime {
                   toolResultStreak,
                   entries.map(({ name, result }) => ({ name, result })),
                 );
+                const hasAssistantText = turn.message.content.some(
+                  (part) => part.type === "text" && part.text.trim().length > 0,
+                );
                 const limit =
-                  toolResultStreak && isFailedToolResultFingerprint(toolResultStreak.fingerprint)
+                  toolResultStreak &&
+                  !hasAssistantText &&
+                  isFailedToolResultFingerprint(toolResultStreak.fingerprint)
                     ? MAX_CONSECUTIVE_IDENTICAL_TOOL_CALLS
                     : MAX_CONSECUTIVE_SIMILAR_TOOL_CALLS;
                 if (toolResultStreak && toolResultStreak.count >= limit) {

@@ -613,4 +613,20 @@ describe("repeated tool results through the real Pi run loop", () => {
     expect(run.finalText).toBe("Positions checked.");
     expect(isLoopGuardStopText(run.finalText)).toBe(false);
   }, 30_000);
+
+  it("stops silent multi-call batches of the same tool that fail identically at 6 turns", async () => {
+    const run = await runLoop(
+      () => ({
+        calls: [
+          { name: "list_files", args: { path: "a/downloads" } },
+          { name: "list_files", args: { path: "b/downloads" } },
+        ],
+      }),
+      { listing: unreadable },
+    );
+
+    expect(run.requests).toHaveLength(6);
+    expect(run.finalText).toContain("List files with the same result 6 times");
+    expect(isLoopGuardStopText(run.finalText)).toBe(true);
+  }, 30_000);
 });
