@@ -215,7 +215,7 @@ function secretGuidance(disabled?: ReadonlySet<string>): string[] {
       : "";
     const oauthGuidance = builtinOffered(disabled, "browser_act")
       ? builtinOffered(disabled, "ask_user")
-        ? " When a site offers multiple sign-in options (such as email/password, Google, or Microsoft) and the user has not said which one their account uses, ask which provider to use with ask_user first, open that provider's actual sign-in form, check list_secrets for that origin, and save any new login under the sign-in form's HTTPS origin with the main service in the name (pass newAccount true to add a separate account on the same origin)."
+        ? " Always open the site's actual sign-in page before calling request_secret for a website login (even if the user asked to save credentials in the Vault). When that page offers multiple sign-in options (such as email/password, Google, or Microsoft) and the user has not said which one their account uses, ask which provider to use with ask_user first, open that provider's actual sign-in form, check list_secrets for that origin, and save any new login under the sign-in form's HTTPS origin with the main service in the name (pass newAccount true to add a separate account on the same origin)."
         : " Save website logins under the actual sign-in form's HTTPS origin (including OAuth providers such as accounts.google.com), include the main service in the name, and pass newAccount true to add a separate account on the same origin."
       : "";
     clauses.push(

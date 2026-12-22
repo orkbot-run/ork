@@ -204,11 +204,14 @@ describe("request_secret parameters", () => {
     expect(forbiddenKeys).toEqual([]);
 
     expect(wire.properties.purpose?.description).toContain("never oneTimeCode");
-    expect(wire.properties.credential?.description).toEqual(expect.stringMatching(/\S/));
+    expect(wire.properties.purpose?.description).toContain("website logins");
+    expect(wire.properties.credential?.description).toContain("website logins");
+    expect(wire.properties.credential?.description).toContain('"login"');
     expect(wire.properties.connectionId?.description).toEqual(expect.stringMatching(/\S/));
     expect(wire.properties.oneTimeCode?.description).toContain(
       "Never use oneTimeCode for API keys or tokens",
     );
+    expect(wire.properties.oneTimeCode?.description).toContain("website logins or passwords");
 
     const credentialProps = wire.properties.credential?.properties as Record<
       string,
@@ -451,6 +454,84 @@ describe("prepareRequestSecretArguments", () => {
       replace: true,
     });
     expect(out).toMatchObject({ replace: true, credential });
+  });
+
+  it("forwards newAccount when true and omits it when false", () => {
+    const credential = {
+      name: "site-google",
+      origin: "https://accounts.google.com",
+      auth: { type: "login" },
+    };
+    expect(
+      prepareRequestSecretArguments({
+        label: "Google login",
+        purpose: "password",
+        credential,
+        newAccount: true,
+      }),
+    ).toEqual({ label: "Google login", purpose: "password", credential, newAccount: true });
+    expect(
+      prepareRequestSecretArguments({
+        label: "Google login",
+        purpose: "password",
+        credential,
+        newAccount: false,
+      }),
+    ).toEqual({ label: "Google login", purpose: "password", credential });
+  });
+
+  it("drops oneTimeCode when credential is present", () => {
+    const credential = {
+      name: "site-google",
+      origin: "https://accounts.google.com",
+      auth: { type: "login" },
+    };
+    expect(
+      prepareRequestSecretArguments({
+        label: "Google login",
+        purpose: "password",
+        credential,
+        oneTimeCode: { origin: "https://accounts.google.com" },
+      }),
+    ).toEqual({ label: "Google login", purpose: "password", credential });
+  });
+
+  it("coerces shorthand fieldless auth strings and passes wire validation", () => {
+    const tool = toolNamed("request_secret");
+    const piTool = {
+      name: tool.name,
+      description: tool.description,
+      parameters: parametersFor(tool),
+    };
+    const prepared = prepareRequestSecretArguments({
+      label: "Site login",
+      purpose: "password",
+      credential: {
+        name: "site-login",
+        origin: "https://example.com",
+        auth: "login",
+      },
+    });
+    expect(prepared).toEqual({
+      label: "Site login",
+      purpose: "password",
+      credential: {
+        name: "site-login",
+        origin: "https://example.com",
+        auth: { type: "login" },
+      },
+    });
+    expect(() =>
+      validateToolArguments(
+        piTool as never,
+        {
+          type: "toolCall",
+          id: "test-shorthand",
+          name: tool.name,
+          arguments: prepared,
+        } as never,
+      ),
+    ).not.toThrow();
   });
 
   it("keeps only the labels of a login's fields, never a hidden choice or a value", () => {

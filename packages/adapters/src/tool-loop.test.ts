@@ -8,8 +8,11 @@ import {
   advanceOverLimitActionCalls,
   advanceToolCallLoopGuard,
   advanceToolResultStreak,
+  advanceTurnToolResultStreak,
+  isFailedToolResultFingerprint,
   isLoopGuardStopText,
   loopGuardStopText,
+  MAX_CONSECUTIVE_IDENTICAL_TOOL_CALLS,
   MAX_CONSECUTIVE_OVER_LIMIT_ACTION_CALLS,
   overLimitStopText,
   sameToolResultStopText,
@@ -31,6 +34,66 @@ it("counts a repeated model-visible result only for the same tool", () => {
       .count,
   ).toBe(1);
   expect(isLoopGuardStopText(sameToolResultStopText("Read file", 25))).toBe(true);
+});
+
+describe("advanceTurnToolResultStreak", () => {
+  const errResult = (text = "bad request") => ({
+    content: [{ type: "text", text }],
+    details: { error: text },
+    isError: true,
+  });
+  const okResult = (text = "unchanged") => ({ content: [{ type: "text", text }] });
+
+  it("delegates single-call turns for both success and failure", () => {
+    const ok1 = advanceTurnToolResultStreak(undefined, [{ name: "read_file", result: okResult() }]);
+    const ok2 = advanceTurnToolResultStreak(ok1, [{ name: "read_file", result: okResult() }]);
+    expect(ok2?.count).toBe(2);
+    expect(isFailedToolResultFingerprint(ok2?.fingerprint ?? "")).toBe(false);
+
+    const err1 = advanceTurnToolResultStreak(ok2, [
+      { name: "request_secret", result: errResult() },
+    ]);
+    expect(err1?.count).toBe(1);
+    expect(isFailedToolResultFingerprint(err1?.fingerprint ?? "")).toBe(true);
+  });
+
+  it("advances multi-call batches when every call fails identically on the same tool", () => {
+    let streak: ReturnType<typeof advanceTurnToolResultStreak>;
+    for (let turn = 1; turn <= MAX_CONSECUTIVE_IDENTICAL_TOOL_CALLS; turn += 1) {
+      streak = advanceTurnToolResultStreak(streak, [
+        { name: "request_secret", result: errResult("oneTimeCode rejected") },
+        { name: "request_secret", result: errResult("oneTimeCode rejected") },
+      ]);
+      expect(streak?.count).toBe(turn);
+    }
+    expect(streak?.count).toBe(MAX_CONSECUTIVE_IDENTICAL_TOOL_CALLS);
+    expect(isFailedToolResultFingerprint(streak?.fingerprint ?? "")).toBe(true);
+  });
+
+  it("resets on empty, non-failing, mixed-tool, or distinct-error multi-call batches", () => {
+    const failed = advanceTurnToolResultStreak(undefined, [
+      { name: "request_secret", result: errResult("oneTimeCode rejected") },
+    ]);
+    expect(advanceTurnToolResultStreak(failed, [])).toBeUndefined();
+    expect(
+      advanceTurnToolResultStreak(failed, [
+        { name: "request_secret", result: okResult("saved") },
+        { name: "request_secret", result: okResult("saved") },
+      ]),
+    ).toBeUndefined();
+    expect(
+      advanceTurnToolResultStreak(failed, [
+        { name: "request_secret", result: errResult("oneTimeCode rejected") },
+        { name: "list_secrets", result: errResult("oneTimeCode rejected") },
+      ]),
+    ).toBeUndefined();
+    expect(
+      advanceTurnToolResultStreak(failed, [
+        { name: "request_secret", result: errResult("oneTimeCode rejected") },
+        { name: "request_secret", result: errResult("different error") },
+      ]),
+    ).toBeUndefined();
+  });
 });
 
 /** The call that stops one command repeated with `seen(call)` as each call's answer, if any. */

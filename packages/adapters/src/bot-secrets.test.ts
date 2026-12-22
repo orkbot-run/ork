@@ -438,20 +438,78 @@ describe("resolveRequestSecretDestination", () => {
     expect(resolved.error).toContain("Pass only one of credential, connectionId, or oneTimeCode");
   });
 
-  it.each(["api_key", "password"] as const)(
-    "rejects oneTimeCode when purpose is %s and guides back to list_secrets/credential",
-    (purpose) => {
+  it("rejects oneTimeCode when purpose is api_key and guides back to list_secrets/credential", () => {
+    const resolved = resolveRequestSecretDestination({
+      label: "Directus API Token for Zakopane.com",
+      purpose: "api_key",
+      oneTimeCode: { origin: "https://zakopane-com-directus.234.studio" },
+    });
+    expect(resolved.oneTimeCodeOrigin).toBeUndefined();
+    expect(resolved.error).toContain('purpose "otp"');
+    expect(resolved.error).toContain("list_secrets and secret_request");
+    expect(resolved.error).toContain("credential");
+  });
+
+  it("rejects oneTimeCode when purpose is password with a concrete login example", () => {
+    const resolved = resolveRequestSecretDestination({
+      label: "Site login",
+      purpose: "password",
+      oneTimeCode: { origin: "https://example.com" },
+    });
+    expect(resolved.oneTimeCodeOrigin).toBeUndefined();
+    expect(resolved.error).toContain('purpose "otp"');
+    expect(resolved.error).toContain('"auth": {"type": "login"}');
+    expect(resolved.error).toContain("list_secrets");
+  });
+
+  it("returns a concrete login example when purpose is password omits destination", () => {
+    const resolved = resolveRequestSecretDestination({
+      label: "Site login",
+      purpose: "password",
+    });
+    expect(resolved.destination).toBeUndefined();
+    expect(resolved.error).toContain('"auth": {"type": "login"}');
+    expect(resolved.error).not.toContain("oneTimeCode");
+  });
+
+  it("coerces shorthand fieldless auth strings only", () => {
+    expect(
+      resolveRequestSecretDestination({
+        label: "Site login",
+        purpose: "password",
+        credential: { name: "site-login", origin: "https://example.com", auth: "login" },
+      }),
+    ).toEqual({
+      destination: {
+        name: "site-login",
+        origin: "https://example.com",
+        auth: { type: "login" },
+      },
+    });
+    expect(
+      resolveRequestSecretDestination({
+        label: "API token",
+        purpose: "api_key",
+        credential: { name: "api-token", origin: "https://api.example.com", auth: "bearer" },
+      }),
+    ).toEqual({
+      destination: {
+        name: "api-token",
+        origin: "https://api.example.com",
+        auth: { type: "bearer" },
+      },
+    });
+    for (const auth of ["header", "basic", "unknown-secret"]) {
       const resolved = resolveRequestSecretDestination({
-        label: "Directus API Token for Zakopane.com",
-        purpose,
-        oneTimeCode: { origin: "https://zakopane-com-directus.234.studio" },
+        label: "Credential",
+        purpose: "api_key",
+        credential: { name: "api-token", origin: "https://api.example.com", auth },
       });
-      expect(resolved.oneTimeCodeOrigin).toBeUndefined();
-      expect(resolved.error).toContain('purpose "otp"');
-      expect(resolved.error).toContain("list_secrets and secret_request");
-      expect(resolved.error).toContain("credential");
-    },
-  );
+      expect(resolved.destination).toBeUndefined();
+      expect(resolved.error).toMatch(/Invalid credential destination/);
+      expect(resolved.error).not.toContain("unknown-secret");
+    }
+  });
 
   it("names the failing credential field instead of asking for a destination again", () => {
     const resolved = resolveRequestSecretDestination({
