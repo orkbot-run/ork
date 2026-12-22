@@ -213,8 +213,13 @@ function secretGuidance(disabled?: ReadonlySet<string>): string[] {
     const fill = builtinOffered(disabled, "browser_act")
       ? "; fill it with browser_act fill_secret, which only works on the saved site"
       : "";
+    const oauthGuidance = builtinOffered(disabled, "browser_act")
+      ? builtinOffered(disabled, "ask_user")
+        ? " When a site offers multiple sign-in options (such as email/password, Google, or Microsoft) and the user has not said which one their account uses, ask which provider to use with ask_user first, open that provider's actual sign-in form, check list_secrets for that origin, and save any new login under the sign-in form's HTTPS origin with the main service in the name (pass newAccount true to add a separate account on the same origin)."
+        : " Save website logins under the actual sign-in form's HTTPS origin (including OAuth providers such as accounts.google.com), include the main service in the name, and pass newAccount true to add a separate account on the same origin."
+      : "";
     clauses.push(
-      `Use request_secret with a credential destination to save reusable API credentials, or with auth type login when the user wants a website login saved${fill}. When your shell commands need a secret value, use request_secret with auth type command; it is exported as the environment variable that request_secret and list_secrets report.`,
+      `Use request_secret with a credential destination to save reusable API credentials, or with auth type login when the user wants a website login saved${fill}.${oauthGuidance} When your shell commands need a secret value, use request_secret with auth type command; it is exported as the environment variable that request_secret and list_secrets report.`,
     );
   }
   if (builtinOffered(disabled, "request_secret") && builtinOffered(disabled, "browser_act")) {

@@ -380,6 +380,44 @@ describe("request_secret for a website login", () => {
       expect(toolResults).toMatchObject(paused);
     });
 
+    it("opens a fresh card for a new account on the same site when newAccount is true", async () => {
+      const { toolResults, calls, cards } = await runTool(requestLogin({ newAccount: true }), {
+        vault: [savedLogin],
+      });
+      expect(toolResults).toMatchObject(paused);
+      expect(cards).toEqual([
+        expect.objectContaining({
+          kind: "ask",
+          input: "secret",
+          credential: DESTINATION,
+        }),
+      ]);
+      expect(cards[0]).not.toHaveProperty("replaces");
+      expect(JSON.stringify(calls)).not.toMatch(/"vaultCredential","(create|update|delete)"/);
+    });
+
+    it("refuses newAccount when a login with the same name is already saved for the same site", async () => {
+      const { toolResults, cards } = await runTool(
+        requestLogin({ credential: savedLogin, newAccount: true }),
+        { vault: [savedLogin] },
+      );
+      expect(toolResults).toEqual([
+        {
+          error: `A login named ${savedLogin.name} is already saved for ${savedLogin.origin}. Use another name for a different account.`,
+        },
+      ]);
+      expect(cards).toEqual([]);
+    });
+
+    it("returns the newly saved login after a newAccount card is answered", async () => {
+      const { toolResults, cards } = await runTool(requestLogin({ newAccount: true }), {
+        answered: { result: { credentialSaved: DESTINATION } },
+        vault: [savedLogin, DESTINATION],
+      });
+      expect(toolResults).toEqual([{ saved: true, ...DESTINATION }]);
+      expect(cards).toEqual([]);
+    });
+
     it("leaves other credentials of the site to their own names", async () => {
       const { toolResults } = await runTool(
         requestLogin({ credential: { ...DESTINATION, auth: { type: "bearer" } } }),

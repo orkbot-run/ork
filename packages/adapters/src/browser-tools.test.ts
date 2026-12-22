@@ -644,7 +644,7 @@ describe("browser tools", () => {
       expect(acted).toMatchObject({ ok: false, completed: 0, uncertain: false });
       expect(acted).toMatchObject({
         error:
-          "This login is saved for https://login.example.test; the page is on https://phish.example.test. Open the saved site with browser_navigate, then fill again.",
+          "This login is saved for https://login.example.test; the page is on https://phish.example.test. Open the saved site with browser_navigate, or if this page is a trusted sign-in provider (such as Google or Microsoft) or login subdomain for the chosen sign-in method, check list_secrets for a login saved for https://phish.example.test (or ask the user with request_secret for https://phish.example.test). If https://phish.example.test is unexpected or untrusted, use request_takeover or ask the user.",
       });
       // A refusal is settled: nothing points the bot at desktop tools or takeover.
       expect(acted).not.toHaveProperty("fallback");
