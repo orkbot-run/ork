@@ -50,8 +50,10 @@ import { Hono } from "hono";
 import { reconcileDeploymentFiles, stageDeploymentFiles } from "./deployment-files.js";
 import type { DeploymentOperation } from "./deployment-journal.js";
 import { DeploymentJournal } from "./deployment-journal.js";
+import { cleanupOldDockerResources, resolveCleanupTargets } from "./docker-cleanup.js";
 import type { UpdaterConfig } from "./updater-logic.js";
 import {
+  DEFAULT_BUILD_CACHE_KEEP_STORAGE_GB,
   missingSecretAssignments,
   readTagState,
   resolveUpdaterConfig,
@@ -894,6 +896,7 @@ export function createUpdaterApp(
         fromBranch: checkout.branch,
         toCommit: null,
         restoreRemoteUrl: null,
+        skipCleanup: true,
         steps,
         restartAdvice: `Rolled back to ${decision.tag}. Database migrations are not reversed: if the newer version added a migration, roll forward again or restore a database backup.`,
       }),
@@ -921,6 +924,7 @@ export function createUpdaterApp(
     restoreRemoteUrl: string | null;
     restoreTemplates?: () => Promise<void>;
     onPhase?: (phase: ServerUpdatePhase) => Promise<void>;
+    skipCleanup?: boolean;
     steps: ComposeUpdateStep[];
     restartAdvice: string;
   }): Promise<ServerUpdateRun> {
@@ -1050,6 +1054,41 @@ export function createUpdaterApp(
       }
       record.ok = true;
       record.restart = "recreated";
+      if (!input.skipCleanup) {
+        try {
+          const envContents = await readEnvFile().catch(() => "");
+          const targets = resolveCleanupTargets({
+            config,
+            envContents,
+            keepTags: [toTag, input.fromTag],
+          });
+          const cleaned = await cleanupOldDockerResources({
+            run,
+            cwd: config.deployDir,
+            projectName: config.projectName,
+            repositories: targets.repositories,
+            keepTags: targets.keepTags,
+            buildCacheKeepStorageGb:
+              config.buildCacheKeepStorageGb ?? DEFAULT_BUILD_CACHE_KEEP_STORAGE_GB,
+          });
+          record.steps.push({
+            id: "cleanup",
+            label: "Clean up unused Docker images and stopped bot containers",
+            ok: cleaned.ok,
+            exitCode: cleaned.exitCode,
+            output: cleaned.output,
+          });
+          if (!cleaned.ok) {
+            options.logger?.warn("post-update docker cleanup completed with warnings", {
+              output: cleaned.output,
+            });
+          }
+        } catch (error) {
+          options.logger?.warn("post-update docker cleanup failed", {
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
       return record;
     } finally {
       if (!record.ok && input.restoreTemplates) await input.restoreTemplates();

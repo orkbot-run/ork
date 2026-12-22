@@ -910,6 +910,92 @@ describe("updater orchestration", () => {
     expect(calls.find((args) => args.includes("up"))).toEqual(
       expect.arrayContaining(["--pull", "never"]),
     );
+    expect(record.steps.some((step) => step.id === "cleanup")).toBe(false);
+    expect(calls.some((args) => args[0] === "image" && args[1] === "prune")).toBe(false);
+  });
+
+  it("cleans up exited bot containers and stale image tags after a successful apply while keeping active and rollback tags", async () => {
+    const fixture = await deployment(
+      [
+        "ORKBOT_IMAGE_TAG=v1.0.0",
+        "ORKBOT_COMPUTER_IMAGE_TAG=sha-comp-active",
+        "ORKBOT_UPDATER_IMAGE_TAG=sha-upd-active",
+      ].join("\n"),
+    );
+    const calls: string[][] = [];
+    const run: UpdaterCommandRunner = async (command, args) => {
+      if (command === "git") return ok(`${targetCommit}\trefs/tags/v1.1.0\n`);
+      calls.push(args);
+      if (args[0] === "ps") return ok("111111111111\n222222222222\n");
+      if (args[0] === "images") {
+        const repo = args.at(-1);
+        if (repo === "ghcr.io/orkbot-run/ork/app") {
+          return ok(`${repo}:sha-${targetCommit}\n${repo}:v1.0.0\n${repo}:sha-stale-app\n`);
+        }
+        if (repo === "ghcr.io/orkbot-run/ork/computer") {
+          return ok(`${repo}:sha-comp-active\n${repo}:sha-stale-comp\n`);
+        }
+        return ok(`${repo}:sha-upd-active\n${repo}:sha-stale-upd\n`);
+      }
+      return ok();
+    };
+    const response = await request(createUpdaterApp(fixture.config, { run }), "/apply", {
+      repoUrl: "https://github.com/orkbot-run/ork",
+      branch: "main",
+    });
+    const record = (await response.json()) as ServerUpdateRun;
+    expect(record.ok).toBe(true);
+    expect(record.steps.find((step) => step.id === "cleanup")).toMatchObject({ ok: true });
+    expect(calls).toContainEqual(["rm", "111111111111", "222222222222"]);
+    expect(calls).toContainEqual([
+      "rmi",
+      "ghcr.io/orkbot-run/ork/app:sha-stale-app",
+      "ghcr.io/orkbot-run/ork/computer:sha-stale-comp",
+      "ghcr.io/orkbot-run/ork/updater:sha-stale-upd",
+    ]);
+    expect(calls).toContainEqual(["image", "prune", "--force"]);
+    expect(calls).toContainEqual(["builder", "prune", "--force", "--keep-storage", "4GB"]);
+  });
+
+  it("keeps apply successful when post-update docker cleanup fails", async () => {
+    const fixture = await deployment();
+    const run: UpdaterCommandRunner = async (command, args) => {
+      if (command === "git") return ok(`${targetCommit}\trefs/tags/v1.1.0\n`);
+      if (args[0] === "images") return ok("ghcr.io/orkbot-run/ork/app:sha-old\n");
+      if (args[0] === "rmi") return failed("image in use");
+      if (args[0] === "image" && args[1] === "prune") return failed("prune failed");
+      return ok();
+    };
+    const response = await request(createUpdaterApp(fixture.config, { run }), "/apply", {
+      repoUrl: "https://github.com/orkbot-run/ork",
+      branch: "main",
+    });
+    const record = (await response.json()) as ServerUpdateRun;
+    expect(record).toMatchObject({ ok: true, restart: "recreated" });
+    expect(record.steps.find((step) => step.id === "cleanup")).toMatchObject({ ok: false });
+  });
+
+  it("skips docker cleanup when recreate fails", async () => {
+    const fixture = await deployment();
+    const calls: string[][] = [];
+    let upCalls = 0;
+    const run: UpdaterCommandRunner = async (command, args) => {
+      if (command === "git") return ok(`${targetCommit}\trefs/tags/v1.1.0\n`);
+      calls.push(args);
+      if (args.includes("up")) {
+        upCalls += 1;
+        return upCalls === 1 ? failed("unhealthy") : ok();
+      }
+      return ok();
+    };
+    const response = await request(createUpdaterApp(fixture.config, { run }), "/apply", {
+      repoUrl: "https://github.com/orkbot-run/ork",
+      branch: "main",
+    });
+    const record = (await response.json()) as ServerUpdateRun;
+    expect(record.ok).toBe(false);
+    expect(record.steps.some((step) => step.id === "cleanup")).toBe(false);
+    expect(calls.some((args) => args[0] === "image" && args[1] === "prune")).toBe(false);
   });
 
   it("preserves the environment owner and surrounding values with mode 0600", async () => {

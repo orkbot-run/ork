@@ -52,6 +52,17 @@ const moveCheckout = (commit, branch, revision) => {
   fs.writeFileSync(fixture.serviceEnv, "REVISION=" + revision + "\n");
 };
 if (command === "docker") {
+  if (
+    args[0] === "ps" ||
+    args[0] === "rm" ||
+    args[0] === "images" ||
+    args[0] === "rmi" ||
+    args[0] === "image" ||
+    args[0] === "builder"
+  ) {
+    log();
+    process.exit(0);
+  }
   call.compose = fs.readFileSync(args[args.indexOf("--file") + 1], "utf8");
   call.serviceEnv = fs.readFileSync(fixture.serviceEnv, "utf8");
   call.envFile = fs.readFileSync(args[args.indexOf("--env-file") + 1], "utf8");
@@ -219,7 +230,10 @@ describe.skipIf(process.platform === "win32")("fork recovery through fake execut
       error: "Build the new images and recreate the services failed.",
     });
     expect(fixture.record.restartAdvice).toMatch(/skipped.*checkout could not be restored/);
-    expect(fixture.calls.filter((call) => call.command === "docker")).toHaveLength(1);
+    expect(
+      fixture.calls.filter((call) => call.command === "docker" && call.args.includes("up")),
+    ).toHaveLength(1);
+    expect(fixture.record.steps.some((step) => step.id === "cleanup")).toBe(false);
     expect(fixture.record.steps.filter((step) => step.id === "restore-checkout")).toEqual([
       expect.objectContaining({ ok: false }),
     ]);
@@ -288,7 +302,10 @@ describe.skipIf(process.platform === "win32")("fork recovery through fake execut
     expect(
       fixture.record.steps.some((step) => step.id.startsWith("restore") || step.id === "recover"),
     ).toBe(false);
-    expect(fixture.calls.filter((call) => call.command === "docker")).toHaveLength(1);
+    expect(
+      fixture.calls.filter((call) => call.command === "docker" && call.args.includes("up")),
+    ).toHaveLength(1);
+    expect(fixture.record.steps.some((step) => step.id === "cleanup")).toBe(true);
     expect(fixture.state).toEqual({ commit: targetCommit, branch: "main", remote: nextRemote });
     expect(await readFile(fixture.config.envFile, "utf8")).toContain(
       `ORKBOT_IMAGE_TAG=local-${targetCommit}\n`,

@@ -141,6 +141,40 @@ describe("resolveUpdaterConfig", () => {
     );
   });
 
+  it("defaults and validates cleanup image names and build cache retention", () => {
+    expect(resolveUpdaterConfig({ ...base })).toMatchObject({
+      computerImage: "ghcr.io/orkbot-run/ork/computer",
+      updaterImage: "ghcr.io/orkbot-run/ork/updater",
+      buildCacheKeepStorageGb: 4,
+    });
+    expect(
+      resolveUpdaterConfig({
+        ...base,
+        ORKBOT_COMPUTER_IMAGE: "ghcr.io/me/computer",
+        ORKBOT_UPDATER_IMAGE: "ghcr.io/me/updater",
+        ORKBOT_UPDATER_BUILD_CACHE_GB: "8",
+      }),
+    ).toMatchObject({
+      computerImage: "ghcr.io/me/computer",
+      updaterImage: "ghcr.io/me/updater",
+      buildCacheKeepStorageGb: 8,
+    });
+    expect(
+      resolveUpdaterConfig({ ...base, ORKBOT_UPDATER_BUILD_CACHE_GB: "0" }).buildCacheKeepStorageGb,
+    ).toBe(0);
+    expect(() => resolveUpdaterConfig({ ...base, ORKBOT_COMPUTER_IMAGE: "Bad Name" })).toThrow(
+      /ORKBOT_COMPUTER_IMAGE/,
+    );
+    expect(() => resolveUpdaterConfig({ ...base, ORKBOT_UPDATER_IMAGE: "Bad Name" })).toThrow(
+      /ORKBOT_UPDATER_IMAGE/,
+    );
+    for (const bad of ["-1", "4GB", "04", "101", "abc"]) {
+      expect(() => resolveUpdaterConfig({ ...base, ORKBOT_UPDATER_BUILD_CACHE_GB: bad })).toThrow(
+        /ORKBOT_UPDATER_BUILD_CACHE_GB/,
+      );
+    }
+  });
+
   it("refuses a port that is not a port", () => {
     expect(() => resolveUpdaterConfig({ ...base, ORKBOT_UPDATER_PORT: "0" })).toThrow(/port/);
     expect(() => resolveUpdaterConfig({ ...base, ORKBOT_UPDATER_PORT: "seven" })).toThrow(/port/);
