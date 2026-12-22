@@ -18,6 +18,9 @@ import {
 } from "@orkbot/core";
 
 export const DEFAULT_UPDATER_PORT = 7092;
+export const DEFAULT_COMPUTER_IMAGE = "ghcr.io/orkbot-run/ork/computer";
+export const DEFAULT_UPDATER_IMAGE = "ghcr.io/orkbot-run/ork/updater";
+export const DEFAULT_BUILD_CACHE_KEEP_STORAGE_GB = 4;
 export const DEFAULT_COMPOSE_FILE = "infra/compose/docker-compose.prod.yml";
 /** Compose's own convention for a multi-file list, matching COMPOSE_FILE. */
 export const DEFAULT_COMPOSE_PATH_SEPARATOR = ":";
@@ -38,6 +41,9 @@ export interface UpdaterConfig {
   /** Passed as `docker compose -p`. Compose injects this into running services. */
   projectName: string;
   image: string;
+  computerImage?: string;
+  updaterImage?: string;
+  buildCacheKeepStorageGb?: number;
   token: string;
   host: string;
   port: number;
@@ -57,6 +63,20 @@ export function resolveUpdaterConfig(env: NodeJS.ProcessEnv): UpdaterConfig {
   const image = env.ORKBOT_IMAGE?.trim() || OFFICIAL_SERVER_IMAGE;
   if (!isValidImageName(image))
     throw new Error(`ORKBOT_IMAGE is not a usable image name: ${image}`);
+  const computerImage = env.ORKBOT_COMPUTER_IMAGE?.trim() || DEFAULT_COMPUTER_IMAGE;
+  if (!isValidImageName(computerImage))
+    throw new Error(`ORKBOT_COMPUTER_IMAGE is not a usable image name: ${computerImage}`);
+  const updaterImage = env.ORKBOT_UPDATER_IMAGE?.trim() || DEFAULT_UPDATER_IMAGE;
+  if (!isValidImageName(updaterImage))
+    throw new Error(`ORKBOT_UPDATER_IMAGE is not a usable image name: ${updaterImage}`);
+  const rawBuildCacheGb = env.ORKBOT_UPDATER_BUILD_CACHE_GB?.trim() ?? "";
+  let buildCacheKeepStorageGb = DEFAULT_BUILD_CACHE_KEEP_STORAGE_GB;
+  if (rawBuildCacheGb !== "") {
+    if (!/^(?:0|[1-9][0-9]*)$/.test(rawBuildCacheGb) || Number(rawBuildCacheGb) > 100) {
+      throw new Error("ORKBOT_UPDATER_BUILD_CACHE_GB must be a whole number between 0 and 100.");
+    }
+    buildCacheKeepStorageGb = Number(rawBuildCacheGb);
+  }
   // Compose itself takes a list here (COMPOSE_FILE with COMPOSE_PATH_SEPARATOR), and a deployment
   // that layers an overlay must be reconciled with the same list the operator runs by hand. Every
   // entry is validated separately: one bad path in a list is still a path escape.
@@ -109,6 +129,9 @@ export function resolveUpdaterConfig(env: NodeJS.ProcessEnv): UpdaterConfig {
     envFile: path.posix.join(deployDir, ".env"),
     projectName: resolveComposeProjectName(env),
     image,
+    computerImage,
+    updaterImage,
+    buildCacheKeepStorageGb,
     token: resolveUpdaterToken(env),
     host: env.ORKBOT_UPDATER_HOST?.trim() || "127.0.0.1",
     port,
