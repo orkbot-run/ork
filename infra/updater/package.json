@@ -15,7 +15,7 @@
     "@orkbot/contracts": "workspace:*",
     "@orkbot/core": "workspace:*",
     "@orkbot/logging": "workspace:*",
-    "hono": "4.13.16",
+    "hono": "4.13.26",
     "tsx": "4.23.15"
   },
   "devDependencies": {
