@@ -109,7 +109,7 @@ describe("optional Keenable web provider", () => {
     });
     expect(peer.calls[0]).toMatchObject({
       name: "fetch_page_content",
-      arguments: { url: "https://example.test/page", max_chars: 101, output_format: "json" },
+      arguments: { urls: ["https://example.test/page"], max_chars: 101, output_format: "json" },
     });
   });
 
